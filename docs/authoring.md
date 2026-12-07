@@ -2,8 +2,15 @@
 
 A plugin is a directory with a `weft.yaml` (or `weft.json5`) and the component files it
 references. Manifests are parsed in YAML 1.2 core mode (so `no`/`yes`/`on`/`off` stay
-strings) or as JSON5, then validated by Zod. A JSON Schema for each manifest is published
-for editor autocomplete (`pnpm --filter @michaelfromyeg/weft-schema emit-schemas`).
+strings) or as JSON5, then validated by Zod. A JSON Schema for each file is published in
+the `@michaelfromyeg/weft-schema` package, for editor autocomplete and validators:
+
+```yaml
+# yaml-language-server: $schema=https://unpkg.com/@michaelfromyeg/weft-schema@1/dist/schemas/weft-yaml.schema.json
+```
+
+The others are `marketplace-yaml`, `cases-yaml`, `weft-lock` and `hooks-json`
+(`.schema.json` each, same directory).
 
 ## `weft.yaml`
 

@@ -16,8 +16,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup",
-    "emit-schemas": "bun scripts/emit-jsonschema.ts"
+    "build": "tsup && node scripts/emit-jsonschema.mjs"
   },
   "dependencies": {
     "json5": "^2.2.3",

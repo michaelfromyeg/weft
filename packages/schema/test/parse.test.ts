@@ -130,7 +130,7 @@ describe("JSON Schema export", () => {
   it("emits a draft-2020-12 schema per manifest", () => {
     expect(jsonSchemaFor("weft.yaml")).toBeTruthy();
     expect(Object.keys(allJsonSchemas()).sort()).toEqual(
-      ["cases.yaml", "weft.lock", "weft.yaml", "marketplace.yaml"].sort(),
+      ["cases.yaml", "hooks.json", "weft.lock", "weft.yaml", "marketplace.yaml"].sort(),
     );
   });
 });
