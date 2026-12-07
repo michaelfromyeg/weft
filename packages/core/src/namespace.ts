@@ -2,6 +2,11 @@
 export interface AliasInput {
   id: string;
   leaf: string;
+  /**
+   * The component kind. Harnesses keep each kind in its own namespace (a skill
+   * and a sub-agent may share a name), so a leaf collides only within a kind.
+   */
+  kind?: string;
 }
 
 export interface AliasResult {
@@ -18,18 +23,20 @@ export interface AliasResult {
  * Never silently last-wins.
  */
 export function resolveAliases(components: AliasInput[]): AliasResult {
-  const byLeaf = new Map<string, string[]>();
+  const byLeaf = new Map<string, AliasInput[]>();
   for (const c of components) {
-    const ids = byLeaf.get(c.leaf) ?? [];
-    ids.push(c.id);
-    byLeaf.set(c.leaf, ids);
+    const group = byLeaf.get(c.leaf) ?? [];
+    group.push(c);
+    byLeaf.set(c.leaf, group);
   }
 
   const aliases: Record<string, string> = {};
   const collisions: AliasResult["collisions"] = [];
-  for (const [leaf, ids] of byLeaf) {
-    if (ids.length === 1) aliases[leaf] = ids[0] as string;
-    else collisions.push({ leaf, ids: [...ids].sort() });
+  for (const [leaf, group] of byLeaf) {
+    const ids = new Set(group.map((c) => c.id));
+    const sameKindTwice = new Set(group.map((c) => c.kind)).size < group.length;
+    if (ids.size === 1 && !sameKindTwice) aliases[leaf] = group[0]?.id as string;
+    else collisions.push({ leaf, ids: group.map((c) => c.id).sort() });
   }
   return { aliases, collisions };
 }
