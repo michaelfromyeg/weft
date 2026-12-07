@@ -7,9 +7,12 @@ export {
   refOf,
   schemaForKind,
   targetsOf,
+  withRef,
 } from "./component";
 export type { DifferentialAssert, JudgeAssert, OutputAssert, TraceAssert } from "./evals";
 export { Assertion, Case, EvalFile } from "./evals";
+export type { HookGroup } from "./hooks";
+export { HooksFile } from "./hooks";
 export { Badge, IndexEntry, IndexFile, IndexVersion } from "./indexfile";
 export type { SchemaName } from "./jsonschema";
 export { allJsonSchemas, jsonSchemaFor, SCHEMAS } from "./jsonschema";
@@ -34,6 +37,7 @@ export {
   ConfigVar,
   Dependency,
   HookComponent,
+  InstructionsComponent,
   McpComponent,
   Namespace,
   Owner,
