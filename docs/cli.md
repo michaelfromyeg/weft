@@ -5,7 +5,7 @@ _Generated from the CLI definition by `weft docs` -- do not edit by hand._
 ## `weft`
 
 ```
-Author once, compile to every coding-agent harness. (weft v1.5.1)
+Author once, compile to every coding-agent harness. (weft v1.6.0)
 
 USAGE `weft init|validate|build|install|uninstall|apply|unapply|update|import|marketplace|eval|publish|sign|verify|index|docs`
 
@@ -36,7 +36,7 @@ Use `weft <command> --help` for more information about a command.
 Write a plugin into every harness's own config (skills, agents, instructions, MCP servers, hooks), for the user or a project, removing what an earlier apply placed that it no longer declares
 
 ```
-Write a plugin into every harness's own config (skills, agents, instructions, MCP servers, hooks), for the user or a project, removing what an earlier apply placed that it no longer declares (weft apply v1.5.1)
+Write a plugin into every harness's own config (skills, agents, instructions, MCP servers, hooks), for the user or a project, removing what an earlier apply placed that it no longer declares (weft apply v1.6.0)
 
 USAGE `weft apply [OPTIONS] [DIR]`
 
@@ -60,7 +60,7 @@ OPTIONS
 Compile a plugin (or a marketplace of plugins) to harness manifests
 
 ```
-Compile a plugin (or a marketplace of plugins) to harness manifests (weft build v1.5.1)
+Compile a plugin (or a marketplace of plugins) to harness manifests (weft build v1.6.0)
 
 USAGE `weft build [OPTIONS] [DIR]`
 
@@ -83,7 +83,7 @@ OPTIONS
 Print the full CLI reference (a CLI map), generated from the command tree
 
 ```
-Print the full CLI reference (a CLI map), generated from the command tree (weft docs v1.5.1)
+Print the full CLI reference (a CLI map), generated from the command tree (weft docs v1.6.0)
 
 USAGE `weft docs [OPTIONS] `
 
@@ -97,7 +97,7 @@ OPTIONS
 Run a component's evals against the real harnesses (reports UNTESTED honestly)
 
 ```
-Run a component's evals against the real harnesses (reports UNTESTED honestly) (weft eval v1.5.1)
+Run a component's evals against the real harnesses (reports UNTESTED honestly) (weft eval v1.6.0)
 
 USAGE `weft eval [OPTIONS] [DIR]`
 
@@ -117,7 +117,7 @@ OPTIONS
 Reverse-compile an existing native plugin/marketplace into a Weft plugin
 
 ```
-Reverse-compile an existing native plugin/marketplace into a Weft plugin (weft import v1.5.1)
+Reverse-compile an existing native plugin/marketplace into a Weft plugin (weft import v1.6.0)
 
 USAGE `weft import [OPTIONS] [DIR]`
 
@@ -137,7 +137,7 @@ OPTIONS
 Build a metadata index from plugin dirs (optionally federating the MCP Registry)
 
 ```
-Build a metadata index from plugin dirs (optionally federating the MCP Registry) (weft index v1.5.1)
+Build a metadata index from plugin dirs (optionally federating the MCP Registry) (weft index v1.6.0)
 
 USAGE `weft index [OPTIONS] [DIR]`
 
@@ -156,7 +156,7 @@ OPTIONS
 Scaffold a new plugin (weft.yaml + a sample skill)
 
 ```
-Scaffold a new plugin (weft.yaml + a sample skill) (weft init v1.5.1)
+Scaffold a new plugin (weft.yaml + a sample skill) (weft init v1.6.0)
 
 USAGE `weft init [OPTIONS] [DIR]`
 
@@ -175,7 +175,7 @@ OPTIONS
 Compile + place a plugin (or a whole marketplace) into harness scopes
 
 ```
-Compile + place a plugin (or a whole marketplace) into harness scopes (weft install v1.5.1)
+Compile + place a plugin (or a whole marketplace) into harness scopes (weft install v1.6.0)
 
 USAGE `weft install [OPTIONS] [DIR]`
 
@@ -198,7 +198,7 @@ OPTIONS
 Drive each harness's native marketplace CLI (register/install everywhere)
 
 ```
-Drive each harness's native marketplace CLI (register/install everywhere) (weft marketplace v1.5.1)
+Drive each harness's native marketplace CLI (register/install everywhere) (weft marketplace v1.6.0)
 
 USAGE `weft marketplace add|remove|install`
 
@@ -216,7 +216,7 @@ Use `weft marketplace <command> --help` for more information about a command.
 Run the deterministic publish gate (static valid + trace/output evals)
 
 ```
-Run the deterministic publish gate (static valid + trace/output evals) (weft publish v1.5.1)
+Run the deterministic publish gate (static valid + trace/output evals) (weft publish v1.6.0)
 
 USAGE `weft publish [OPTIONS] [DIR]`
 
@@ -234,7 +234,7 @@ OPTIONS
 Sign weft.lock's artifact set (ed25519) -> weft.sig + weft.pub (the signed badge)
 
 ```
-Sign weft.lock's artifact set (ed25519) -> weft.sig + weft.pub (the signed badge) (weft sign v1.5.1)
+Sign weft.lock's artifact set (ed25519) -> weft.sig + weft.pub (the signed badge) (weft sign v1.6.0)
 
 USAGE `weft sign [OPTIONS] [DIR]`
 
@@ -248,7 +248,7 @@ ARGUMENTS
 Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots)
 
 ```
-Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots) (weft unapply v1.5.1)
+Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots) (weft unapply v1.6.0)
 
 USAGE `weft unapply [OPTIONS] [ID]`
 
@@ -268,7 +268,7 @@ OPTIONS
 Remove what install placed into this project (read from its weft.lock)
 
 ```
-Remove what install placed into this project (read from its weft.lock) (weft uninstall v1.5.1)
+Remove what install placed into this project (read from its weft.lock) (weft uninstall v1.6.0)
 
 USAGE `weft uninstall [OPTIONS] [DIR]`
 
@@ -287,7 +287,7 @@ OPTIONS
 Re-resolve refs, recompile, and re-place only artifacts whose hash changed
 
 ```
-Re-resolve refs, recompile, and re-place only artifacts whose hash changed (weft update v1.5.1)
+Re-resolve refs, recompile, and re-place only artifacts whose hash changed (weft update v1.6.0)
 
 USAGE `weft update [OPTIONS] [DIR]`
 
@@ -307,7 +307,7 @@ OPTIONS
 Statically validate a plugin (the valid badge)
 
 ```
-Statically validate a plugin (the valid badge) (weft validate v1.5.1)
+Statically validate a plugin (the valid badge) (weft validate v1.6.0)
 
 USAGE `weft validate [OPTIONS] [DIR]`
 
@@ -321,7 +321,7 @@ ARGUMENTS
 Verify weft.sig against weft.lock and the on-disk artifacts
 
 ```
-Verify weft.sig against weft.lock and the on-disk artifacts (weft verify v1.5.1)
+Verify weft.sig against weft.lock and the on-disk artifacts (weft verify v1.6.0)
 
 USAGE `weft verify [OPTIONS] [DIR]`
 

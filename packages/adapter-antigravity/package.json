@@ -1,6 +1,6 @@
 {
   "name": "@michaelfromyeg/weft-adapter-antigravity",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "Weft adapter for Google Antigravity: user-config placement for skills, GEMINI.md and MCP servers.",
   "type": "module",
   "main": "./dist/index.js",
