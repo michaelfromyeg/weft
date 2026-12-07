@@ -1,6 +1,6 @@
 {
   "name": "@michaelfromyeg/weft-adapter-pi",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "Weft adapter for pi and oh-my-pi (omp): user-config placement for skills, agents, prompts, AGENTS.md and MCP servers.",
   "type": "module",
   "main": "./dist/index.js",
