@@ -11,6 +11,7 @@ export type {
   ConfigFormat,
   HomeAdapter,
   HomeCtx,
+  HomePlatform,
   McpLaunch,
   McpServer,
   OwnedElement,

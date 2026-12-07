@@ -14,6 +14,7 @@ function ctxWith(files: Record<string, string>): HomeCtx {
   return {
     plugin,
     home: "/home/me",
+    platform: { os: "linux" },
     read: (rel) => Buffer.from(files[rel] ?? ""),
     files: (ref) =>
       Object.entries(files)

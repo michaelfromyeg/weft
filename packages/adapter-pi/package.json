@@ -1,0 +1,49 @@
+{
+  "name": "@michaelfromyeg/weft-adapter-pi",
+  "version": "1.5.1",
+  "description": "Weft adapter for pi and oh-my-pi (omp): user-config placement for skills, agents, prompts, AGENTS.md and MCP servers.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup"
+  },
+  "dependencies": {
+    "@michaelfromyeg/weft-adapter-kit": "workspace:*",
+    "@michaelfromyeg/weft-schema": "workspace:*"
+  },
+  "license": "MIT",
+  "author": "Michael DeMarco",
+  "homepage": "https://github.com/michaelfromyeg/weft#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/michaelfromyeg/weft.git",
+    "directory": "packages/adapter-pi"
+  },
+  "bugs": {
+    "url": "https://github.com/michaelfromyeg/weft/issues"
+  },
+  "keywords": [
+    "weft",
+    "coding-agent",
+    "ai-agent",
+    "mcp",
+    "skill",
+    "pi",
+    "oh-my-pi",
+    "omp"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -44,7 +44,14 @@ import type { Scope, Target } from "@michaelfromyeg/weft-schema";
 import { defineCommand, runMain } from "citty";
 import { renderCliReference } from "./cli-docs";
 import { log } from "./logger";
-import { allDrivers, buildRegistry, homeAdapters, parseList, parseTargets } from "./registry";
+import {
+  allDrivers,
+  buildRegistry,
+  detectPlatform,
+  homeAdapters,
+  parseList,
+  parseTargets,
+} from "./registry";
 import { printComparison, printDiagnostics, printEvalReport, printTrustSummary } from "./report";
 import { scaffoldPlugin } from "./scaffold";
 
@@ -785,6 +792,7 @@ const applyCmd = defineCommand({
         adapters: homeAdapters(),
         home,
         dryRun,
+        platform: detectPlatform(),
         ...(args.target ? { targets: parseTargets(args.target) } : {}),
       });
       log.data({ id: res.id, dryRun, actions: res.actions, skipped: res.skipped });

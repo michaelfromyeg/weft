@@ -26,6 +26,8 @@
       "@michaelfromyeg/weft-adapter-kit": ["./packages/adapter-kit/src/index.ts"],
       "@michaelfromyeg/weft-adapter-claude": ["./packages/adapter-claude/src/index.ts"],
       "@michaelfromyeg/weft-adapter-codex": ["./packages/adapter-codex/src/index.ts"],
+      "@michaelfromyeg/weft-adapter-pi": ["./packages/adapter-pi/src/index.ts"],
+      "@michaelfromyeg/weft-adapter-antigravity": ["./packages/adapter-antigravity/src/index.ts"],
       "@michaelfromyeg/weft-adapter-cursor": ["./packages/adapter-cursor/src/index.ts"],
       "@michaelfromyeg/weft-adapter-copilot": ["./packages/adapter-copilot/src/index.ts"],
       "@michaelfromyeg/weft-adapter-opencode": ["./packages/adapter-opencode/src/index.ts"],

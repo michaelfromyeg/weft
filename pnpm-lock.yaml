@@ -42,6 +42,15 @@ importers:
         specifier: ^3.0.5
         version: 3.2.6(@types/node@22.19.20)(jiti@2.7.0)(yaml@2.9.0)
 
+  packages/adapter-antigravity:
+    dependencies:
+      '@michaelfromyeg/weft-adapter-kit':
+        specifier: workspace:*
+        version: link:../adapter-kit
+      '@michaelfromyeg/weft-schema':
+        specifier: workspace:*
+        version: link:../schema
+
   packages/adapter-claude:
     dependencies:
       '@michaelfromyeg/weft-adapter-kit':
@@ -112,8 +121,20 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/adapter-pi:
+    dependencies:
+      '@michaelfromyeg/weft-adapter-kit':
+        specifier: workspace:*
+        version: link:../adapter-kit
+      '@michaelfromyeg/weft-schema':
+        specifier: workspace:*
+        version: link:../schema
+
   packages/cli:
     dependencies:
+      '@michaelfromyeg/weft-adapter-antigravity':
+        specifier: workspace:*
+        version: link:../adapter-antigravity
       '@michaelfromyeg/weft-adapter-claude':
         specifier: workspace:*
         version: link:../adapter-claude
@@ -132,6 +153,9 @@ importers:
       '@michaelfromyeg/weft-adapter-opencode':
         specifier: workspace:*
         version: link:../adapter-opencode
+      '@michaelfromyeg/weft-adapter-pi':
+        specifier: workspace:*
+        version: link:../adapter-pi
       '@michaelfromyeg/weft-core':
         specifier: workspace:*
         version: link:../core

@@ -15,17 +15,21 @@ weft unapply                           # list the plugins applied here
 
 ## Where things go
 
-| kind           | Claude Code                       | Codex                                 |
-|----------------|-----------------------------------|---------------------------------------|
-| `skill`        | `~/.claude/skills/<leaf>/`        | `~/.agents/skills/<leaf>/`            |
-| `agent`        | `~/.claude/agents/<leaf>.md`      | `~/.codex/agents/<leaf>.toml`         |
-| `command`      | `~/.claude/commands/<leaf>.md`    | `~/.codex/prompts/<leaf>.md`          |
-| `instructions` | `~/.claude/CLAUDE.md`             | `~/.codex/AGENTS.md`                  |
-| `mcp`          | `~/.claude.json` `mcpServers`     | `~/.codex/config.toml` `[mcp_servers]` |
-| `hook` (.json) | `~/.claude/settings.json` `hooks` | `~/.codex/hooks.json` `hooks`         |
+| kind           | Claude Code                       | Codex                                  | pi                         | oh-my-pi                    | Antigravity                     | Claude Desktop |
+|----------------|-----------------------------------|----------------------------------------|----------------------------|-----------------------------|---------------------------------|----------------|
+| `skill`        | `~/.claude/skills/<leaf>/`        | `~/.agents/skills/<leaf>/`             | `~/.agents/skills/<leaf>/` | `~/.omp/agent/skills/`      | `~/.gemini/skills/`             | -              |
+| `agent`        | `~/.claude/agents/<leaf>.md`      | `~/.codex/agents/<leaf>.toml`          | -                          | `~/.omp/agent/agents/`      | -                               | -              |
+| `command`      | `~/.claude/commands/<leaf>.md`    | `~/.codex/prompts/<leaf>.md`           | `~/.pi/agent/prompts/`     | `~/.omp/agent/commands/`    | -                               | -              |
+| `instructions` | `~/.claude/CLAUDE.md`             | `~/.codex/AGENTS.md`                   | `~/.pi/agent/AGENTS.md`    | `~/.omp/agent/AGENTS.md`    | `~/.gemini/GEMINI.md`           | -              |
+| `mcp`          | `~/.claude.json`                  | `~/.codex/config.toml`                 | `~/.pi/agent/mcp.json`     | `~/.omp/agent/mcp.json`     | `~/.gemini/config/mcp_config.json` | `claude_desktop_config.json` (stdio only) |
+| `hook` (.json) | `~/.claude/settings.json`         | `~/.codex/hooks.json`                  | -                          | -                           | -                               | -              |
 
-A component a harness has no place for is skipped and listed with `--verbose`
-(e.g. an SSE-only MCP server on Codex, which speaks stdio and streamable HTTP only).
+A component a harness has no place for is skipped and listed with `--verbose`.
+Notable gaps: Codex and pi don't speak SSE MCP servers; pi and omp hooks are
+TypeScript extensions, not config; Claude Desktop takes only stdio servers (remote
+ones are connectors added in the app), lives in `~/Library/Application Support/Claude`
+on macOS, and is configured from WSL in the Windows profile, where its commands run
+on Windows.
 
 ## Ownership
 

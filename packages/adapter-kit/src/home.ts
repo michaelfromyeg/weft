@@ -50,10 +50,21 @@ export interface SourceFile {
   executable: boolean;
 }
 
+/**
+ * The machine being applied to, for harnesses whose config lives in an
+ * OS-specific place. On WSL, `windowsHome` is the Windows user profile as a
+ * Linux path (e.g. /mnt/c/Users/me), for Windows apps such as Claude Desktop.
+ */
+export interface HomePlatform {
+  os: "darwin" | "linux" | "win32" | "other";
+  windowsHome?: string;
+}
+
 export interface HomeCtx {
   plugin: Plugin;
   /** The home directory being applied into (the real one, or a test dir). */
   home: string;
+  platform: HomePlatform;
   /** Read one plugin file, relative to the plugin root. */
   read(relPath: string): Buffer;
   /** Every file under a plugin directory (or the single file `ref` names). */

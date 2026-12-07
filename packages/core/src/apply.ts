@@ -17,6 +17,7 @@ import type {
   ConfigFormat,
   HomeAdapter,
   HomeCtx,
+  HomePlatform,
   Placement,
   SourceFile,
 } from "@michaelfromyeg/weft-adapter-kit";
@@ -65,6 +66,8 @@ export interface ApplyOptions {
   home?: string;
   /** Compute and return the actions without touching disk. */
   dryRun?: boolean;
+  /** The machine being applied to; default = this process's OS, with no Windows home. */
+  platform?: HomePlatform;
 }
 
 export interface UnapplyOptions {
@@ -105,7 +108,7 @@ export function apply(opts: ApplyOptions): ApplyResult {
   if (pass.diagnostics.hasErrors)
     throw new CompileError("validation failed", pass.diagnostics.errors);
 
-  const ctx = homeCtx(fb, home);
+  const ctx = homeCtx(fb, home, opts.platform ?? { os: currentOs() });
   const wanted = opts.targets ? new Set(opts.targets) : null;
   const placements: Placement[] = [];
   const skipped: ApplySkip[] = [];
@@ -145,10 +148,16 @@ function loadPlugin(dir: string): FetchedPlugin {
   return loaded.value;
 }
 
-function homeCtx(fb: FetchedPlugin, home: string): HomeCtx {
+function currentOs(): HomePlatform["os"] {
+  const os = process.platform;
+  return os === "darwin" || os === "linux" || os === "win32" ? os : "other";
+}
+
+function homeCtx(fb: FetchedPlugin, home: string, platform: HomePlatform): HomeCtx {
   return {
     plugin: fb.plugin,
     home,
+    platform,
     read: fb.read,
     files(ref: string): SourceFile[] {
       const abs = join(fb.root, ref);

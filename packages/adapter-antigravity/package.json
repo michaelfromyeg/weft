@@ -1,0 +1,48 @@
+{
+  "name": "@michaelfromyeg/weft-adapter-antigravity",
+  "version": "1.5.1",
+  "description": "Weft adapter for Google Antigravity: user-config placement for skills, GEMINI.md and MCP servers.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup"
+  },
+  "dependencies": {
+    "@michaelfromyeg/weft-adapter-kit": "workspace:*",
+    "@michaelfromyeg/weft-schema": "workspace:*"
+  },
+  "license": "MIT",
+  "author": "Michael DeMarco",
+  "homepage": "https://github.com/michaelfromyeg/weft#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/michaelfromyeg/weft.git",
+    "directory": "packages/adapter-antigravity"
+  },
+  "bugs": {
+    "url": "https://github.com/michaelfromyeg/weft/issues"
+  },
+  "keywords": [
+    "weft",
+    "coding-agent",
+    "ai-agent",
+    "mcp",
+    "skill",
+    "antigravity",
+    "gemini"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
