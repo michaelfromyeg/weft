@@ -27,7 +27,9 @@ weft apply --scope project --check    # CI: exit 1 if the files are stale or han
 
 Commit the generated files along with `.weft/applied.json`. Its paths are relative
 to the repo, and the next apply uses it to remove what `weft.yaml` dropped.
-`.weft/backup/` is gitignored.
+`.weft/backup/` is gitignored. weft rewrites the ledger on every apply, so exclude
+`.weft/` from formatters (Biome, Prettier) as you would other generated files. This repo
+applies its own `AGENTS.md`, `CLAUDE.md` and Claude hook this way; see its `weft.yaml`.
 
 Instructions go to the repo's `AGENTS.md`, which Codex, pi and omp read, and
 `CLAUDE.md` becomes the one line `@AGENTS.md`, so the text lives in one file. If

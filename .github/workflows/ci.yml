@@ -41,3 +41,8 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # Dogfood: this repo's agent config (AGENTS.md, CLAUDE.md, the Claude hook) is
+      # applied from weft.yaml. Fails if it was edited by hand or not re-applied.
+      - name: Agent config in sync with weft.yaml
+        run: node packages/cli/dist/index.js apply --scope project --check
