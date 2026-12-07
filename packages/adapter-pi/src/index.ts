@@ -1,6 +1,6 @@
 import {
-  type HomeAdapter,
-  type HomeCtx,
+  type ConfigAdapter,
+  type ConfigCtx,
   type McpLaunch,
   type Placement,
   placeTree,
@@ -9,14 +9,14 @@ import {
 import { type Component, kindOf, leafNameOf, refOf } from "@michaelfromyeg/weft-schema";
 
 /** A single Markdown file placed as `<dir>/<leaf>.md`; anything else has no place. */
-function placeMarkdownFile(ctx: HomeCtx, component: Component, dir: string): Placement[] {
+function placeMarkdownFile(ctx: ConfigCtx, component: Component, dir: string): Placement[] {
   const files = ctx.files(refOf(component));
   const file = files.length === 1 ? files[0] : undefined;
   if (!file?.rel.endsWith(".md")) return [];
   return [{ kind: "file", path: `${dir}/${leafNameOf(component)}.md`, contents: file.contents }];
 }
 
-function mcpEntry(ctx: HomeCtx, ref: string, file: string, render: (l: McpLaunch) => unknown) {
+function mcpEntry(ctx: ConfigCtx, ref: string, file: string, render: (l: McpLaunch) => unknown) {
   const server = readMcpServer(ctx, ref);
   const value = server && render(server.launch);
   if (!(server && value)) return [];
@@ -50,29 +50,36 @@ function ompMcpEntry(launch: McpLaunch): Record<string, unknown> {
   return entry;
 }
 
+/** Both read the AGENTS.md in their agent dir, and a project's at its root. */
+function instructionsPath(ctx: ConfigCtx, root: string): string {
+  return ctx.scope === "user" ? `${root}/AGENTS.md` : "AGENTS.md";
+}
+
 /**
- * pi's user config (~/.pi/agent): AGENTS.md, prompt templates in prompts/,
- * MCP servers in mcp.json, and skills on the shared ~/.agents/skills path.
+ * pi's config, in ~/.pi/agent or a project's .pi: prompt templates in
+ * prompts/, MCP servers in mcp.json, and skills on the shared .agents/skills
+ * path. Instructions are ~/.pi/agent/AGENTS.md or the project's AGENTS.md.
  * pi has no sub-agents, and its hooks are TypeScript extensions, so neither
  * kind has a place here.
  */
-export const piHome: HomeAdapter = {
+export const piConfig: ConfigAdapter = {
   target: "pi",
   name: "pi",
   // Formats checked against pi 1.8.0's docs.
   harness: { name: "pi", versionCommand: "pi --version", range: ">=1.0.0 <2.0.0" },
   place(component, ctx) {
     const ref = refOf(component);
+    const root = ctx.scope === "user" ? ".pi/agent" : ".pi";
     switch (kindOf(component)) {
       case "skill":
         return placeTree(ctx, ref, `.agents/skills/${leafNameOf(component)}`);
       case "command":
-        return placeMarkdownFile(ctx, component, ".pi/agent/prompts");
+        return placeMarkdownFile(ctx, component, `${root}/prompts`);
       case "instructions":
-        return [{ kind: "file", path: ".pi/agent/AGENTS.md", contents: ctx.read(ref) }];
+        return [{ kind: "file", path: instructionsPath(ctx, root), contents: ctx.read(ref) }];
       case "mcp":
         // Built-in MCP support (and mcp.json) arrived in pi 0.99.0.
-        return mcpEntry(ctx, ref, ".pi/agent/mcp.json", piMcpEntry).map((p) => ({
+        return mcpEntry(ctx, ref, `${root}/mcp.json`, piMcpEntry).map((p) => ({
           ...p,
           minVersion: "0.99.0",
         }));
@@ -83,29 +90,31 @@ export const piHome: HomeAdapter = {
 };
 
 /**
- * oh-my-pi's user config (~/.omp/agent): AGENTS.md, Markdown sub-agents in
- * agents/, commands in commands/, skills in skills/ (omp doesn't read
- * ~/.agents/skills), and MCP servers in mcp.json. Hooks are TypeScript
+ * oh-my-pi's config, in ~/.omp/agent or a project's .omp: Markdown
+ * sub-agents in agents/, commands in commands/, skills in skills/ (omp
+ * doesn't read .agents/skills), and MCP servers in mcp.json. Instructions are
+ * ~/.omp/agent/AGENTS.md or the project's AGENTS.md. Hooks are TypeScript
  * modules, so a hooks.json has no place.
  */
-export const ompHome: HomeAdapter = {
+export const ompConfig: ConfigAdapter = {
   target: "omp",
   name: "oh-my-pi",
   // Formats checked against the omp 19.4 sources.
   harness: { name: "oh-my-pi", versionCommand: "omp --version", range: ">=19.0.0 <20.0.0" },
   place(component, ctx) {
     const ref = refOf(component);
+    const root = ctx.scope === "user" ? ".omp/agent" : ".omp";
     switch (kindOf(component)) {
       case "skill":
-        return placeTree(ctx, ref, `.omp/agent/skills/${leafNameOf(component)}`);
+        return placeTree(ctx, ref, `${root}/skills/${leafNameOf(component)}`);
       case "agent":
-        return placeMarkdownFile(ctx, component, ".omp/agent/agents");
+        return placeMarkdownFile(ctx, component, `${root}/agents`);
       case "command":
-        return placeMarkdownFile(ctx, component, ".omp/agent/commands");
+        return placeMarkdownFile(ctx, component, `${root}/commands`);
       case "instructions":
-        return [{ kind: "file", path: ".omp/agent/AGENTS.md", contents: ctx.read(ref) }];
+        return [{ kind: "file", path: instructionsPath(ctx, root), contents: ctx.read(ref) }];
       case "mcp":
-        return mcpEntry(ctx, ref, ".omp/agent/mcp.json", ompMcpEntry);
+        return mcpEntry(ctx, ref, `${root}/mcp.json`, ompMcpEntry);
       default:
         return [];
     }

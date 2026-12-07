@@ -311,5 +311,5 @@ const codexAdapter: HarnessAdapter = {
   importNative: importCodex,
 };
 
-export { codexHome } from "./home";
+export { codexConfig } from "./config";
 export default codexAdapter;

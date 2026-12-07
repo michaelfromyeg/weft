@@ -186,6 +186,6 @@ const claudeAdapter: HarnessAdapter = {
   importNative: importClaude,
 };
 
-export { claudeDesktopHome } from "./desktop";
-export { claudeHome, claudeMcpEntry } from "./home";
+export { claudeConfig, claudeMcpEntry } from "./config";
+export { claudeDesktopConfig } from "./desktop";
 export default claudeAdapter;

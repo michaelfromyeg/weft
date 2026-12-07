@@ -1,9 +1,9 @@
-import type { HomeCtx, HomePlatform } from "@michaelfromyeg/weft-adapter-kit";
+import type { ConfigCtx, Platform } from "@michaelfromyeg/weft-adapter-kit";
 import type { Plugin } from "@michaelfromyeg/weft-schema";
 import { describe, expect, it } from "vitest";
-import { claudeDesktopHome } from "../src/index";
+import { claudeDesktopConfig } from "../src/index";
 
-function ctxOn(platform: HomePlatform, serverJson: unknown): HomeCtx {
+function ctxOn(platform: Platform, serverJson: unknown): ConfigCtx {
   const plugin: Plugin = {
     name: "p",
     version: "1.0.0",
@@ -12,7 +12,7 @@ function ctxOn(platform: HomePlatform, serverJson: unknown): HomeCtx {
   };
   return {
     plugin,
-    home: "/home/me",
+    scope: "user",
     platform,
     read: () => Buffer.from(JSON.stringify(serverJson)),
     files: () => [],
@@ -21,9 +21,9 @@ function ctxOn(platform: HomePlatform, serverJson: unknown): HomeCtx {
 
 const STDIO = { name: "com.me/beeminder", command: "uv", args: ["run", "beeminder"] };
 
-describe("claudeDesktopHome", () => {
+describe("claudeDesktopConfig", () => {
   it("writes to the macOS config under ~/Library", () => {
-    const [placed] = claudeDesktopHome.place({ mcp: "mcp/b" }, ctxOn({ os: "darwin" }, STDIO));
+    const [placed] = claudeDesktopConfig.place({ mcp: "mcp/b" }, ctxOn({ os: "darwin" }, STDIO));
 
     expect(placed).toEqual({
       kind: "entry",
@@ -35,7 +35,7 @@ describe("claudeDesktopHome", () => {
   });
 
   it("writes to the Windows app's config from WSL", () => {
-    const [placed] = claudeDesktopHome.place(
+    const [placed] = claudeDesktopConfig.place(
       { mcp: "mcp/b" },
       ctxOn({ os: "linux", windowsHome: "/mnt/c/Users/me" }, STDIO),
     );
@@ -44,7 +44,7 @@ describe("claudeDesktopHome", () => {
   });
 
   it("has no place on plain Linux, where the app doesn't run", () => {
-    expect(claudeDesktopHome.place({ mcp: "mcp/b" }, ctxOn({ os: "linux" }, STDIO))).toEqual([]);
+    expect(claudeDesktopConfig.place({ mcp: "mcp/b" }, ctxOn({ os: "linux" }, STDIO))).toEqual([]);
   });
 
   it("has no place for a remote server, which Desktop adds as a connector instead", () => {
@@ -53,6 +53,8 @@ describe("claudeDesktopHome", () => {
       remotes: [{ type: "streamable-http", url: "https://t.example/mcp" }],
     };
 
-    expect(claudeDesktopHome.place({ mcp: "mcp/t" }, ctxOn({ os: "darwin" }, remote))).toEqual([]);
+    expect(claudeDesktopConfig.place({ mcp: "mcp/t" }, ctxOn({ os: "darwin" }, remote))).toEqual(
+      [],
+    );
   });
 });

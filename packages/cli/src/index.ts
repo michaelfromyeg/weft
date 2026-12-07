@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createPrivateKey, createPublicKey } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import {
   type ApplyAction,
@@ -11,6 +11,7 @@ import {
   buildMarketplace,
   CompileError,
   type DriftReport,
+  defaultBase,
   generateSigningKeys,
   type HarnessCheck,
   hasMarketplaceManifest,
@@ -47,8 +48,8 @@ import { log } from "./logger";
 import {
   allDrivers,
   buildRegistry,
+  configAdapters,
   detectPlatform,
-  homeAdapters,
   parseList,
   parseTargets,
 } from "./registry";
@@ -760,28 +761,50 @@ const uninstallCmd = defineCommand({
 });
 
 /** Print apply's actions as `  op  path [key]`, with the home dir shown as ~. */
-function printApplyActions(actions: ApplyAction[], home: string): void {
-  const tilde = (p: string) => (p.startsWith(`${home}/`) ? `~/${p.slice(home.length + 1)}` : p);
+/** Print actions with paths relative to the base: `~/x` for the user scope, `x` in a project. */
+function printApplyActions(actions: ApplyAction[], base: string, scope: Scope): void {
+  const prefix = scope === "user" ? "~/" : "";
+  const short = (p: string) =>
+    p.startsWith(`${base}/`) ? `${prefix}${p.slice(base.length + 1)}` : p;
   for (const a of actions) {
     const key = a.key ? ` ${a.key.join(".")}` : "";
     const note = a.note ? `  (${a.note})` : "";
-    const line = `  ${a.op.padEnd(6)} ${tilde(a.path)}${key}${note}`;
+    const line = `  ${a.op.padEnd(6)} ${short(a.path)}${key}${note}`;
     if (a.op === "keep") log.warn(line);
     else log.info(line);
   }
+}
+
+function parseApplyScope(arg: string | undefined): Scope {
+  if (arg === "user" || arg === "project") return arg;
+  throw new Error(`--scope must be "user" or "project", not "${arg}"`);
 }
 
 const applyCmd = defineCommand({
   meta: {
     name: "apply",
     description:
-      "Write a plugin into every harness's own user config (skills, agents, instructions, MCP servers, hooks), removing what an earlier apply placed that it no longer declares",
+      "Write a plugin into every harness's own config (skills, agents, instructions, MCP servers, hooks), for the user or a project, removing what an earlier apply placed that it no longer declares",
   },
   args: {
     dir: { type: "positional", required: false, default: ".", description: "Plugin directory" },
+    scope: {
+      type: "string",
+      default: "user",
+      description: "user (under $HOME) | project (a repo's .claude/, .mcp.json, AGENTS.md, ...)",
+    },
+    into: {
+      type: "string",
+      description:
+        "Directory to apply into (default: $HOME for user, the current directory for project)",
+    },
     target: { type: "string", description: "Comma-separated harnesses (default: all)" },
     "dry-run": { type: "boolean", description: "Show what would change; write nothing" },
-    home: { type: "string", description: "Home directory to apply into (default: $HOME)" },
+    check: {
+      type: "boolean",
+      description:
+        "Write nothing; exit 1 if applying would change anything (CI: generated config is stale or hand-edited)",
+    },
     harness: {
       type: "string",
       description:
@@ -795,13 +818,16 @@ const applyCmd = defineCommand({
   },
   run({ args }) {
     try {
-      const home = resolve(args.home ?? homedir());
-      const dryRun = args["dry-run"] === true;
+      const scope = parseApplyScope(args.scope);
+      const base = resolve(args.into ?? defaultBase(scope));
+      const check = args.check === true;
+      const dryRun = check || args["dry-run"] === true;
       const harnessVersions = parseHarnessVersions(args.harness);
       const res = apply({
         pluginDir: resolve(args.dir),
-        adapters: homeAdapters(),
-        home,
+        adapters: configAdapters(),
+        scope,
+        base,
         dryRun,
         platform: detectPlatform(),
         detectVersions: true,
@@ -821,7 +847,7 @@ const applyCmd = defineCommand({
         log.debug(`  found  ${h.name} ${h.version ?? "(not installed)"}`);
       }
       reportHarness(res.harnesses);
-      printApplyActions(res.actions, home);
+      printApplyActions(res.actions, base, scope);
       for (const s of res.skipped)
         log.debug(`  skip   ${s.component} (${s.kind}): no place in ${s.target}`);
       for (const s of res.versionSkips) {
@@ -831,6 +857,12 @@ const applyCmd = defineCommand({
       }
       const verb = dryRun ? "would make" : "made";
       log.info(`${res.id}: ${verb} ${res.actions.length} change(s)`);
+      if (check && res.actions.length > 0) {
+        log.error(
+          `Out of date: run \`weft apply${scope === "project" ? " --scope project" : ""}\` and commit the result.`,
+        );
+        process.exitCode = 1;
+      }
     } catch (err) {
       fail(err);
     }
@@ -845,20 +877,26 @@ const unapplyCmd = defineCommand({
   args: {
     id: { type: "positional", required: false, description: "Plugin id; omit to list applied ids" },
     "dry-run": { type: "boolean", description: "Show what would change; write nothing" },
-    home: { type: "string", description: "Home directory (default: $HOME)" },
+    scope: { type: "string", default: "user", description: "user | project" },
+    into: {
+      type: "string",
+      description:
+        "Directory applied into (default: $HOME for user, the current directory for project)",
+    },
   },
   run({ args }) {
     try {
-      const home = resolve(args.home ?? homedir());
+      const scope = parseApplyScope(args.scope);
+      const base = resolve(args.into ?? defaultBase(scope));
       if (!args.id) {
-        const ids = appliedSources(home);
+        const ids = appliedSources(base);
         log.data({ applied: ids });
         for (const id of ids) log.info(id);
         return;
       }
-      const actions = unapply({ id: args.id, home, dryRun: args["dry-run"] === true });
+      const actions = unapply({ id: args.id, base, dryRun: args["dry-run"] === true });
       log.data({ id: args.id, actions });
-      printApplyActions(actions, home);
+      printApplyActions(actions, base, scope);
       log.info(`${args.id}: ${actions.length} change(s)`);
     } catch (err) {
       fail(err);

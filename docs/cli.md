@@ -11,32 +11,32 @@ USAGE `weft init|validate|build|install|uninstall|apply|unapply|update|import|ma
 
 COMMANDS
 
-         `init`    Scaffold a new plugin (weft.yaml + a sample skill)                                                                                                                      
-     `validate`    Statically validate a plugin (the valid badge)                                                                                                                          
-        `build`    Compile a plugin (or a marketplace of plugins) to harness manifests                                                                                                     
-      `install`    Compile + place a plugin (or a whole marketplace) into harness scopes                                                                                                   
-    `uninstall`    Remove what install placed into this project (read from its weft.lock)                                                                                                  
-        `apply`    Write a plugin into every harness's own user config (skills, agents, instructions, MCP servers, hooks), removing what an earlier apply placed that it no longer declares
-      `unapply`    Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots)                                                                                            
-       `update`    Re-resolve refs, recompile, and re-place only artifacts whose hash changed                                                                                              
-       `import`    Reverse-compile an existing native plugin/marketplace into a Weft plugin                                                                                                
-  `marketplace`    Drive each harness's native marketplace CLI (register/install everywhere)                                                                                               
-         `eval`    Run a component's evals against the real harnesses (reports UNTESTED honestly)                                                                                          
-      `publish`    Run the deterministic publish gate (static valid + trace/output evals)                                                                                                  
-         `sign`    Sign weft.lock's artifact set (ed25519) -> weft.sig + weft.pub (the signed badge)                                                                                       
-       `verify`    Verify weft.sig against weft.lock and the on-disk artifacts                                                                                                             
-        `index`    Build a metadata index from plugin dirs (optionally federating the MCP Registry)                                                                                        
-         `docs`    Print the full CLI reference (a CLI map), generated from the command tree                                                                                               
+         `init`    Scaffold a new plugin (weft.yaml + a sample skill)                                                                                                                                            
+     `validate`    Statically validate a plugin (the valid badge)                                                                                                                                                
+        `build`    Compile a plugin (or a marketplace of plugins) to harness manifests                                                                                                                           
+      `install`    Compile + place a plugin (or a whole marketplace) into harness scopes                                                                                                                         
+    `uninstall`    Remove what install placed into this project (read from its weft.lock)                                                                                                                        
+        `apply`    Write a plugin into every harness's own config (skills, agents, instructions, MCP servers, hooks), for the user or a project, removing what an earlier apply placed that it no longer declares
+      `unapply`    Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots)                                                                                                                  
+       `update`    Re-resolve refs, recompile, and re-place only artifacts whose hash changed                                                                                                                    
+       `import`    Reverse-compile an existing native plugin/marketplace into a Weft plugin                                                                                                                      
+  `marketplace`    Drive each harness's native marketplace CLI (register/install everywhere)                                                                                                                     
+         `eval`    Run a component's evals against the real harnesses (reports UNTESTED honestly)                                                                                                                
+      `publish`    Run the deterministic publish gate (static valid + trace/output evals)                                                                                                                        
+         `sign`    Sign weft.lock's artifact set (ed25519) -> weft.sig + weft.pub (the signed badge)                                                                                                             
+       `verify`    Verify weft.sig against weft.lock and the on-disk artifacts                                                                                                                                   
+        `index`    Build a metadata index from plugin dirs (optionally federating the MCP Registry)                                                                                                              
+         `docs`    Print the full CLI reference (a CLI map), generated from the command tree                                                                                                                     
 
 Use `weft <command> --help` for more information about a command.
 ```
 
 ## `weft apply`
 
-Write a plugin into every harness's own user config (skills, agents, instructions, MCP servers, hooks), removing what an earlier apply placed that it no longer declares
+Write a plugin into every harness's own config (skills, agents, instructions, MCP servers, hooks), for the user or a project, removing what an earlier apply placed that it no longer declares
 
 ```
-Write a plugin into every harness's own user config (skills, agents, instructions, MCP servers, hooks), removing what an earlier apply placed that it no longer declares (weft apply v1.5.1)
+Write a plugin into every harness's own config (skills, agents, instructions, MCP servers, hooks), for the user or a project, removing what an earlier apply placed that it no longer declares (weft apply v1.5.1)
 
 USAGE `weft apply [OPTIONS] [DIR]`
 
@@ -46,11 +46,13 @@ ARGUMENTS
 
 OPTIONS
 
-   `--target`    Comma-separated harnesses (default: all)                                                             
-  `--dry-run`    Show what would change; write nothing                                                                
-     `--home`    Home directory to apply into (default: $HOME)                                                        
-  `--harness`    Declare installed harness version(s), e.g. `codex@0.130` (comma-separated), instead of detecting them
-   `--strict`    Fail, writing nothing, if a harness is outside weft's verified range or too old for a component
+  `--scope="user"`    user (under $HOME) | project (a repo's .claude/, .mcp.json, AGENTS.md, ...)                           
+          `--into`    Directory to apply into (default: $HOME for user, the current directory for project)                  
+        `--target`    Comma-separated harnesses (default: all)                                                              
+       `--dry-run`    Show what would change; write nothing                                                                 
+         `--check`    Write nothing; exit 1 if applying would change anything (CI: generated config is stale or hand-edited)
+       `--harness`    Declare installed harness version(s), e.g. `codex@0.130` (comma-separated), instead of detecting them 
+        `--strict`    Fail, writing nothing, if a harness is outside weft's verified range or too old for a component
 ```
 
 ## `weft build`
@@ -256,8 +258,9 @@ ARGUMENTS
 
 OPTIONS
 
-  `--dry-run`    Show what would change; write nothing
-     `--home`    Home directory (default: $HOME)
+       `--dry-run`    Show what would change; write nothing                                              
+  `--scope="user"`    user | project                                                                     
+          `--into`    Directory applied into (default: $HOME for user, the current directory for project)
 ```
 
 ## `weft uninstall`

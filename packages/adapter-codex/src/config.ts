@@ -1,5 +1,5 @@
 import {
-  type HomeAdapter,
+  type ConfigAdapter,
   type McpLaunch,
   parseFrontmatter,
   placeTree,
@@ -28,12 +28,13 @@ function codexMcpTable(launch: McpLaunch): Record<string, unknown> | null {
 }
 
 /**
- * Codex's user config: skills on the shared ~/.agents/skills path, subagents
- * as TOML in ~/.codex/agents, AGENTS.md, custom prompts in ~/.codex/prompts,
- * MCP servers as tables in ~/.codex/config.toml, and hooks in
- * ~/.codex/hooks.json (the same shape as Claude's).
+ * Codex's config: skills on the shared .agents/skills path, subagents as TOML
+ * in .codex/agents, MCP servers as tables in .codex/config.toml, and hooks in
+ * .codex/hooks.json (the same shape as Claude's), under $HOME or a project
+ * alike. Instructions are ~/.codex/AGENTS.md or the project's AGENTS.md.
+ * Custom prompts (~/.codex/prompts) exist only at user scope.
  */
-export const codexHome: HomeAdapter = {
+export const codexConfig: ConfigAdapter = {
   target: "codex",
   name: "Codex",
   harness: CODEX_CLI,
@@ -59,13 +60,19 @@ export const codexHome: HomeAdapter = {
       }
       case "command": {
         const files = ctx.files(ref);
-        if (files.length !== 1) return [];
+        if (ctx.scope !== "user" || files.length !== 1) return [];
         return [
           { kind: "file", path: `.codex/prompts/${leaf}.md`, contents: files[0]?.contents ?? "" },
         ];
       }
       case "instructions":
-        return [{ kind: "file", path: ".codex/AGENTS.md", contents: ctx.read(ref) }];
+        return [
+          {
+            kind: "file",
+            path: ctx.scope === "user" ? ".codex/AGENTS.md" : "AGENTS.md",
+            contents: ctx.read(ref),
+          },
+        ];
       case "mcp": {
         const server = readMcpServer(ctx, ref);
         const table = server && codexMcpTable(server.launch);

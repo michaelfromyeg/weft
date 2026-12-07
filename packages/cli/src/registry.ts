@@ -1,18 +1,21 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { antigravityHome } from "@michaelfromyeg/weft-adapter-antigravity";
-import claudeAdapter, { claudeDesktopHome, claudeHome } from "@michaelfromyeg/weft-adapter-claude";
-import codexAdapter, { codexHome } from "@michaelfromyeg/weft-adapter-codex";
+import { antigravityConfig } from "@michaelfromyeg/weft-adapter-antigravity";
+import claudeAdapter, {
+  claudeConfig,
+  claudeDesktopConfig,
+} from "@michaelfromyeg/weft-adapter-claude";
+import codexAdapter, { codexConfig } from "@michaelfromyeg/weft-adapter-codex";
 import copilotAdapter from "@michaelfromyeg/weft-adapter-copilot";
 import cursorAdapter from "@michaelfromyeg/weft-adapter-cursor";
 import {
+  type ConfigAdapter,
   genericSkillsAdapter,
   type HarnessDriver,
-  type HomeAdapter,
-  type HomePlatform,
+  type Platform,
 } from "@michaelfromyeg/weft-adapter-kit";
 import opencodeAdapter from "@michaelfromyeg/weft-adapter-opencode";
-import { ompHome, piHome } from "@michaelfromyeg/weft-adapter-pi";
+import { ompConfig, piConfig } from "@michaelfromyeg/weft-adapter-pi";
 import { AdapterRegistry } from "@michaelfromyeg/weft-core";
 import { drivers } from "@michaelfromyeg/weft-eval";
 import type { Target } from "@michaelfromyeg/weft-schema";
@@ -48,15 +51,15 @@ export function buildRegistry(): AdapterRegistry {
 }
 
 /** Every harness `weft apply` can write user config for. */
-export function homeAdapters(): HomeAdapter[] {
-  return [claudeHome, claudeDesktopHome, codexHome, piHome, ompHome, antigravityHome];
+export function configAdapters(): ConfigAdapter[] {
+  return [claudeConfig, claudeDesktopConfig, codexConfig, piConfig, ompConfig, antigravityConfig];
 }
 
 /**
  * This machine, for `weft apply`. On WSL, the Windows profile path lets
  * Windows apps (Claude Desktop) be configured from the Linux side.
  */
-export function detectPlatform(): HomePlatform {
+export function detectPlatform(): Platform {
   const os = process.platform;
   if (os === "darwin" || os === "win32") return { os };
   if (os !== "linux") return { os: "other" };

@@ -59,7 +59,7 @@ Shared optional fields on every kind except `passthrough`:
 - `targets: [claude, codex, cursor, copilot, opencode]`, which harnesses to emit for
   (default: all). Only targets with a registered adapter are emitted. `pi`, `omp`,
   `antigravity` and `claude-desktop` have no plugin format and are reached only by
-  `weft apply` (user config).
+  `weft apply` (user or project config).
 - `evals: path/to/cases.yaml`.
 
 `passthrough` is for an artifact you want copied verbatim to one harness:

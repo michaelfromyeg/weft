@@ -1,10 +1,10 @@
-import type { HomeCtx } from "@michaelfromyeg/weft-adapter-kit";
-import type { Plugin } from "@michaelfromyeg/weft-schema";
+import type { ConfigCtx } from "@michaelfromyeg/weft-adapter-kit";
+import type { Plugin, Scope } from "@michaelfromyeg/weft-schema";
 import { describe, expect, it } from "vitest";
-import { claudeHome } from "../src/index";
+import { claudeConfig } from "../src/index";
 
-/** A HomeCtx over in-memory plugin files (path -> contents). */
-function ctxWith(files: Record<string, string>): HomeCtx {
+/** A ConfigCtx over in-memory plugin files (path -> contents). */
+function ctxWith(files: Record<string, string>, scope: Scope = "user"): ConfigCtx {
   const plugin: Plugin = {
     name: "p",
     version: "1.0.0",
@@ -13,7 +13,7 @@ function ctxWith(files: Record<string, string>): HomeCtx {
   };
   return {
     plugin,
-    home: "/home/me",
+    scope,
     platform: { os: "linux" },
     read: (rel) => Buffer.from(files[rel] ?? ""),
     files: (ref) =>
@@ -27,7 +27,7 @@ function ctxWith(files: Record<string, string>): HomeCtx {
   };
 }
 
-describe("claudeHome", () => {
+describe("claudeConfig", () => {
   it("writes a stdio MCP server the way `claude mcp add-json` does", () => {
     const ctx = ctxWith({
       "mcp/beeminder/server.json": JSON.stringify({
@@ -38,7 +38,7 @@ describe("claudeHome", () => {
       }),
     });
 
-    const [placed] = claudeHome.place({ mcp: "mcp/beeminder" }, ctx);
+    const [placed] = claudeConfig.place({ mcp: "mcp/beeminder" }, ctx);
 
     expect(placed).toEqual({
       kind: "entry",
@@ -64,7 +64,7 @@ describe("claudeHome", () => {
       }),
     });
 
-    const placed = claudeHome.place({ hook: "hooks/guard.json" }, ctx);
+    const placed = claudeConfig.place({ hook: "hooks/guard.json" }, ctx);
 
     expect(placed.map((p) => (p.kind === "element" ? p.key : p.path))).toEqual([
       ["hooks", "PreToolUse"],
@@ -75,8 +75,45 @@ describe("claudeHome", () => {
   it("names a single-file agent after its leaf", () => {
     const ctx = ctxWith({ "agents/test-quality.md": "---\nname: test-quality\n---\nGo.\n" });
 
-    const [placed] = claudeHome.place({ agent: "agents/test-quality.md" }, ctx);
+    const [placed] = claudeConfig.place({ agent: "agents/test-quality.md" }, ctx);
 
     expect(placed?.path).toBe(".claude/agents/test-quality.md");
+  });
+});
+
+describe("claudeConfig at project scope", () => {
+  it("makes CLAUDE.md an import of AGENTS.md so the instructions live in one file", () => {
+    const ctx = ctxWith({ "agents/AGENTS.md": "Be concise.\n" }, "project");
+
+    const placed = claudeConfig.place({ instructions: "agents/AGENTS.md" }, ctx);
+
+    expect(placed).toEqual([
+      { kind: "file", path: "AGENTS.md", contents: Buffer.from("Be concise.\n") },
+      { kind: "file", path: "CLAUDE.md", contents: "@AGENTS.md\n" },
+    ]);
+  });
+
+  it("puts MCP servers in the project's .mcp.json", () => {
+    const ctx = ctxWith(
+      {
+        "mcp/tldraw/server.json": JSON.stringify({
+          name: "com.tldraw/tldraw",
+          remotes: [{ type: "streamable-http", url: "https://tldraw.example/mcp" }],
+        }),
+      },
+      "project",
+    );
+
+    const placed = claudeConfig.place({ mcp: "mcp/tldraw" }, ctx);
+
+    expect(placed).toEqual([
+      {
+        kind: "entry",
+        path: ".mcp.json",
+        format: "json",
+        key: ["mcpServers", "tldraw"],
+        value: { type: "http", url: "https://tldraw.example/mcp" },
+      },
+    ]);
   });
 });

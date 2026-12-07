@@ -1,5 +1,5 @@
 import {
-  type HomeAdapter,
+  type ConfigAdapter,
   type McpLaunch,
   placeTree,
   readMcpServer,
@@ -26,10 +26,13 @@ function antigravityMcpEntry(launch: McpLaunch): Record<string, unknown> {
  * skills/, and MCP servers in config/mcp_config.json (shared by the IDE and
  * the agy CLI). Antigravity has no file-based sub-agents, commands or hooks.
  */
-export const antigravityHome: HomeAdapter = {
+export const antigravityConfig: ConfigAdapter = {
   target: "antigravity",
   name: "Antigravity",
   place(component, ctx) {
+    // Antigravity's workspace-level locations aren't documented well enough
+    // to write to yet; only the user's ~/.gemini config is managed.
+    if (ctx.scope !== "user") return [];
     const ref = refOf(component);
     switch (kindOf(component)) {
       case "skill":

@@ -1,10 +1,10 @@
-import type { HomeCtx } from "@michaelfromyeg/weft-adapter-kit";
-import type { Plugin } from "@michaelfromyeg/weft-schema";
+import type { ConfigCtx } from "@michaelfromyeg/weft-adapter-kit";
+import type { Plugin, Scope } from "@michaelfromyeg/weft-schema";
 import { describe, expect, it } from "vitest";
-import { codexHome } from "../src/index";
+import { codexConfig } from "../src/index";
 
-/** A HomeCtx over in-memory plugin files (path -> contents). */
-function ctxWith(files: Record<string, string>): HomeCtx {
+/** A ConfigCtx over in-memory plugin files (path -> contents). */
+function ctxWith(files: Record<string, string>, scope: Scope = "user"): ConfigCtx {
   const plugin: Plugin = {
     name: "p",
     version: "1.0.0",
@@ -13,7 +13,7 @@ function ctxWith(files: Record<string, string>): HomeCtx {
   };
   return {
     plugin,
-    home: "/home/me",
+    scope,
     platform: { os: "linux" },
     read: (rel) => Buffer.from(files[rel] ?? ""),
     files: (ref) =>
@@ -27,14 +27,14 @@ function ctxWith(files: Record<string, string>): HomeCtx {
   };
 }
 
-describe("codexHome", () => {
+describe("codexConfig", () => {
   it("renders a Markdown subagent as Codex TOML", () => {
     const ctx = ctxWith({
       "agents/reviewer.md":
         "---\nname: reviewer\ndescription: Reviews diffs.\n---\nReview the diff.\n",
     });
 
-    const [placed] = codexHome.place({ agent: "agents/reviewer.md" }, ctx);
+    const [placed] = codexConfig.place({ agent: "agents/reviewer.md" }, ctx);
 
     expect(placed).toEqual({
       kind: "file",
@@ -59,7 +59,7 @@ describe("codexHome", () => {
       }),
     });
 
-    const [placed] = codexHome.place({ mcp: "mcp/weather" }, ctx);
+    const [placed] = codexConfig.place({ mcp: "mcp/weather" }, ctx);
 
     expect(placed).toEqual({
       kind: "entry",
@@ -78,6 +78,26 @@ describe("codexHome", () => {
       }),
     });
 
-    expect(codexHome.place({ mcp: "mcp/old" }, ctx)).toEqual([]);
+    expect(codexConfig.place({ mcp: "mcp/old" }, ctx)).toEqual([]);
+  });
+});
+
+describe("codexConfig at project scope", () => {
+  it("writes instructions to the project's AGENTS.md", () => {
+    const ctx = ctxWith({ "agents/AGENTS.md": "Be concise.\n" }, "project");
+
+    const placed = codexConfig.place({ instructions: "agents/AGENTS.md" }, ctx);
+
+    expect(placed).toEqual([
+      { kind: "file", path: "AGENTS.md", contents: Buffer.from("Be concise.\n") },
+    ]);
+  });
+
+  it("has no place for custom prompts, which Codex reads only from ~/.codex/prompts", () => {
+    const ctx = ctxWith({ "commands/ship.md": "Ship it.\n" }, "project");
+
+    const placed = codexConfig.place({ command: "commands/ship.md" }, ctx);
+
+    expect(placed).toEqual([]);
   });
 });

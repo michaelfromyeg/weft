@@ -1,8 +1,12 @@
-import { type HomeAdapter, type HomeCtx, readMcpServer } from "@michaelfromyeg/weft-adapter-kit";
+import {
+  type ConfigAdapter,
+  type ConfigCtx,
+  readMcpServer,
+} from "@michaelfromyeg/weft-adapter-kit";
 import { kindOf, refOf } from "@michaelfromyeg/weft-schema";
 
 /** Where Claude Desktop keeps its config on this machine, or null where it doesn't run. */
-function desktopConfigPath(ctx: HomeCtx): string | null {
+function desktopConfigPath(ctx: ConfigCtx): string | null {
   if (ctx.platform.os === "darwin")
     return "Library/Application Support/Claude/claude_desktop_config.json";
   // On WSL the app is the Windows one, configured under the Windows profile.
@@ -17,11 +21,11 @@ function desktopConfigPath(ctx: HomeCtx): string | null {
  * app), and on WSL their commands run on Windows, so they must be Windows
  * commands. Desktop has no file-based skills, agents, instructions or hooks.
  */
-export const claudeDesktopHome: HomeAdapter = {
+export const claudeDesktopConfig: ConfigAdapter = {
   target: "claude-desktop",
   name: "Claude Desktop",
   place(component, ctx) {
-    if (kindOf(component) !== "mcp") return [];
+    if (ctx.scope !== "user" || kindOf(component) !== "mcp") return [];
     const path = desktopConfigPath(ctx);
     const server = readMcpServer(ctx, refOf(component));
     if (!(path && server) || server.launch.transport !== "stdio") return [];

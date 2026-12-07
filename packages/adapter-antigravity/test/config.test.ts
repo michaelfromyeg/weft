@@ -1,10 +1,10 @@
-import type { HomeCtx } from "@michaelfromyeg/weft-adapter-kit";
-import type { Plugin } from "@michaelfromyeg/weft-schema";
+import type { ConfigCtx } from "@michaelfromyeg/weft-adapter-kit";
+import type { Plugin, Scope } from "@michaelfromyeg/weft-schema";
 import { describe, expect, it } from "vitest";
-import { antigravityHome } from "../src/index";
+import { antigravityConfig } from "../src/index";
 
-/** A HomeCtx over in-memory plugin files (path -> contents). */
-function ctxWith(files: Record<string, string>): HomeCtx {
+/** A ConfigCtx over in-memory plugin files (path -> contents). */
+function ctxWith(files: Record<string, string>, scope: Scope = "user"): ConfigCtx {
   const plugin: Plugin = {
     name: "p",
     version: "1.0.0",
@@ -13,14 +13,14 @@ function ctxWith(files: Record<string, string>): HomeCtx {
   };
   return {
     plugin,
-    home: "/home/me",
+    scope,
     platform: { os: "linux" },
     read: (rel) => Buffer.from(files[rel] ?? ""),
     files: () => [],
   };
 }
 
-describe("antigravityHome", () => {
+describe("antigravityConfig", () => {
   it("names a remote server's address serverUrl, with no transport type", () => {
     const ctx = ctxWith({
       "mcp/tldraw/server.json": JSON.stringify({
@@ -29,7 +29,7 @@ describe("antigravityHome", () => {
       }),
     });
 
-    const [placed] = antigravityHome.place({ mcp: "mcp/tldraw" }, ctx);
+    const [placed] = antigravityConfig.place({ mcp: "mcp/tldraw" }, ctx);
 
     expect(placed).toEqual({
       kind: "entry",
@@ -41,11 +41,21 @@ describe("antigravityHome", () => {
   });
 
   it("installs instructions as GEMINI.md", () => {
-    const [placed] = antigravityHome.place(
+    const [placed] = antigravityConfig.place(
       { instructions: "AGENTS.md" },
       ctxWith({ "AGENTS.md": "Be concise.\n" }),
     );
 
     expect(placed?.path).toBe(".gemini/GEMINI.md");
+  });
+});
+
+describe("antigravityConfig at project scope", () => {
+  it("places nothing, since only the user's ~/.gemini config is managed", () => {
+    const ctx = ctxWith({ "AGENTS.md": "Be concise.\n" }, "project");
+
+    const placed = antigravityConfig.place({ instructions: "AGENTS.md" }, ctx);
+
+    expect(placed).toEqual([]);
   });
 });

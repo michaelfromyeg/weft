@@ -1,10 +1,10 @@
-import type { HomeCtx } from "@michaelfromyeg/weft-adapter-kit";
-import type { Plugin } from "@michaelfromyeg/weft-schema";
+import type { ConfigCtx } from "@michaelfromyeg/weft-adapter-kit";
+import type { Plugin, Scope } from "@michaelfromyeg/weft-schema";
 import { describe, expect, it } from "vitest";
-import { ompHome, piHome } from "../src/index";
+import { ompConfig, piConfig } from "../src/index";
 
-/** A HomeCtx over in-memory plugin files (path -> contents). */
-function ctxWith(files: Record<string, string>): HomeCtx {
+/** A ConfigCtx over in-memory plugin files (path -> contents). */
+function ctxWith(files: Record<string, string>, scope: Scope = "user"): ConfigCtx {
   const plugin: Plugin = {
     name: "p",
     version: "1.0.0",
@@ -13,7 +13,7 @@ function ctxWith(files: Record<string, string>): HomeCtx {
   };
   return {
     plugin,
-    home: "/home/me",
+    scope,
     platform: { os: "linux" },
     read: (rel) => Buffer.from(files[rel] ?? ""),
     files: (ref) =>
@@ -36,9 +36,9 @@ const HTTP = JSON.stringify({
   remotes: [{ type: "streamable-http", url: "https://mcp.linear.app/mcp" }],
 });
 
-describe("piHome", () => {
+describe("piConfig", () => {
   it("writes a remote MCP server to ~/.pi/agent/mcp.json as a bare url", () => {
-    const [placed] = piHome.place(
+    const [placed] = piConfig.place(
       { mcp: "mcp/linear" },
       ctxWith({ "mcp/linear/server.json": HTTP }),
     );
@@ -54,27 +54,27 @@ describe("piHome", () => {
   });
 
   it("has no place for an SSE server, which pi doesn't speak", () => {
-    expect(piHome.place({ mcp: "mcp/old" }, ctxWith({ "mcp/old/server.json": SSE }))).toEqual([]);
+    expect(piConfig.place({ mcp: "mcp/old" }, ctxWith({ "mcp/old/server.json": SSE }))).toEqual([]);
   });
 
   it("shares ~/.agents/skills with Codex", () => {
     const ctx = ctxWith({ "skills/greet/SKILL.md": "---\nname: greet\n---\n" });
 
-    expect(piHome.place({ skill: "skills/greet" }, ctx).map((p) => p.path)).toEqual([
+    expect(piConfig.place({ skill: "skills/greet" }, ctx).map((p) => p.path)).toEqual([
       ".agents/skills/greet/SKILL.md",
     ]);
   });
 
   it("has no place for a sub-agent", () => {
     expect(
-      piHome.place({ agent: "agents/a.md" }, ctxWith({ "agents/a.md": "---\nname: a\n---\n" })),
+      piConfig.place({ agent: "agents/a.md" }, ctxWith({ "agents/a.md": "---\nname: a\n---\n" })),
     ).toEqual([]);
   });
 });
 
-describe("ompHome", () => {
+describe("ompConfig", () => {
   it("keeps SSE servers, typed the way Claude writes them", () => {
-    const [placed] = ompHome.place({ mcp: "mcp/old" }, ctxWith({ "mcp/old/server.json": SSE }));
+    const [placed] = ompConfig.place({ mcp: "mcp/old" }, ctxWith({ "mcp/old/server.json": SSE }));
 
     expect(placed).toMatchObject({
       path: ".omp/agent/mcp.json",
@@ -83,11 +83,44 @@ describe("ompHome", () => {
   });
 
   it("places a Markdown sub-agent in ~/.omp/agent/agents", () => {
-    const [placed] = ompHome.place(
+    const [placed] = ompConfig.place(
       { agent: "agents/a.md" },
       ctxWith({ "agents/a.md": "---\nname: a\n---\n" }),
     );
 
     expect(placed?.path).toBe(".omp/agent/agents/a.md");
+  });
+});
+
+describe("piConfig and ompConfig at project scope", () => {
+  const TLDRAW = JSON.stringify({
+    name: "com.tldraw/tldraw",
+    remotes: [{ type: "streamable-http", url: "https://tldraw.example/mcp" }],
+  });
+
+  it("puts pi's MCP servers in .pi/mcp.json", () => {
+    const ctx = ctxWith({ "mcp/tldraw/server.json": TLDRAW }, "project");
+
+    const placed = piConfig.place({ mcp: "mcp/tldraw" }, ctx);
+
+    expect(placed.map((p) => p.path)).toEqual([".pi/mcp.json"]);
+  });
+
+  it("puts omp's skills in .omp/skills", () => {
+    const ctx = ctxWith({ "skills/greet/SKILL.md": "---\nname: greet\n---\nHi.\n" }, "project");
+
+    const placed = ompConfig.place({ skill: "skills/greet" }, ctx);
+
+    expect(placed.map((p) => p.path)).toEqual([".omp/skills/greet/SKILL.md"]);
+  });
+
+  it("writes both harnesses' instructions to the project's AGENTS.md", () => {
+    const ctx = ctxWith({ "AGENTS.md": "Be concise.\n" }, "project");
+
+    const paths = [piConfig, ompConfig].flatMap((a) =>
+      a.place({ instructions: "AGENTS.md" }, ctx).map((p) => p.path),
+    );
+
+    expect(paths).toEqual(["AGENTS.md", "AGENTS.md"]);
   });
 });

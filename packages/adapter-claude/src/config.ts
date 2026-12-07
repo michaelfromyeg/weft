@@ -1,6 +1,6 @@
 import {
-  type HomeAdapter,
-  type HomeCtx,
+  type ConfigAdapter,
+  type ConfigCtx,
   type McpLaunch,
   type Placement,
   placeTree,
@@ -21,7 +21,7 @@ export function claudeMcpEntry(launch: McpLaunch): Record<string, unknown> {
 }
 
 /** Place a single-file component (agent, command) as `<dir>/<leaf>.md`, or a directory as-is. */
-function placeMarkdown(ctx: HomeCtx, component: Component, dir: string): Placement[] {
+function placeMarkdown(ctx: ConfigCtx, component: Component, dir: string): Placement[] {
   const ref = refOf(component);
   const files = ctx.files(ref);
   if (files.length === 1 && files[0]?.rel.endsWith(".md")) {
@@ -33,11 +33,14 @@ function placeMarkdown(ctx: HomeCtx, component: Component, dir: string): Placeme
 }
 
 /**
- * Claude Code's user config: ~/.claude/{skills,agents,commands}, CLAUDE.md,
- * MCP servers in ~/.claude.json (where `claude mcp add --scope user` puts
- * them), and hooks in ~/.claude/settings.json.
+ * Claude Code's config. User scope: ~/.claude/{skills,agents,commands},
+ * ~/.claude/CLAUDE.md, MCP servers in ~/.claude.json (where `claude mcp add
+ * --scope user` puts them), hooks in ~/.claude/settings.json. Project scope:
+ * the same under .claude/, MCP servers in .mcp.json, and CLAUDE.md as an
+ * import of AGENTS.md, which the other harnesses read, so the instructions
+ * live in one file.
  */
-export const claudeHome: HomeAdapter = {
+export const claudeConfig: ConfigAdapter = {
   target: "claude",
   name: "Claude Code",
   harness: CLAUDE_CODE,
@@ -51,14 +54,20 @@ export const claudeHome: HomeAdapter = {
       case "command":
         return placeMarkdown(ctx, component, ".claude/commands");
       case "instructions":
-        return [{ kind: "file", path: ".claude/CLAUDE.md", contents: ctx.read(ref) }];
+        if (ctx.scope === "user") {
+          return [{ kind: "file", path: ".claude/CLAUDE.md", contents: ctx.read(ref) }];
+        }
+        return [
+          { kind: "file", path: "AGENTS.md", contents: ctx.read(ref) },
+          { kind: "file", path: "CLAUDE.md", contents: "@AGENTS.md\n" },
+        ];
       case "mcp": {
         const server = readMcpServer(ctx, ref);
         if (!server) return [];
         return [
           {
             kind: "entry",
-            path: ".claude.json",
+            path: ctx.scope === "user" ? ".claude.json" : ".mcp.json",
             format: "json",
             key: ["mcpServers", server.name],
             value: claudeMcpEntry(server.launch),

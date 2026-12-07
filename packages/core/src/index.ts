@@ -30,7 +30,7 @@ export type {
   UnapplyOptions,
   VersionSkip,
 } from "./apply";
-export { appliedSources, apply, LEDGER_FILE, unapply } from "./apply";
+export { appliedSources, apply, defaultBase, LEDGER_FILE, unapply } from "./apply";
 export type {
   CompileOptions,
   CompileResult,

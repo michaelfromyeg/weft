@@ -1,11 +1,14 @@
-import type { Component, HookGroup, Plugin, Target } from "@michaelfromyeg/weft-schema";
+import type { Component, HookGroup, Plugin, Scope, Target } from "@michaelfromyeg/weft-schema";
 import { HooksFile } from "@michaelfromyeg/weft-schema";
 import type { HarnessCompat } from "./adapter";
 
 /**
- * `weft apply` writes a plugin straight into each harness's own user-level
- * files (no plugin, no marketplace). A placement is one thing weft owns there.
- * Paths are absolute, or relative to the home directory weft applies into.
+ * `weft apply` writes a plugin straight into each harness's own config files
+ * (no plugin, no marketplace): the user-level ones under $HOME, or a
+ * project's own (`.claude/`, `.mcp.json`, `AGENTS.md`, ...). A placement is
+ * one thing weft owns there. Paths are absolute, or relative to the base weft
+ * applies into: the home directory for the user scope, the project root for
+ * the project scope.
  *
  * Ownership is what makes apply safe to re-run and able to remove: weft records
  * each placement it made, and later edits or deletes only those, never the
@@ -53,7 +56,7 @@ export interface OwnedElement extends PlacementBase {
 
 export type ConfigFormat = "json" | "toml";
 
-/** A file of the plugin, as `HomeCtx.files` lists it. */
+/** A file of the plugin, as `ConfigCtx.files` lists it. */
 export interface SourceFile {
   /** Path relative to the component's ref (a skill dir's `SKILL.md`, `scripts/x.py`, ...). */
   rel: string;
@@ -66,16 +69,16 @@ export interface SourceFile {
  * OS-specific place. On WSL, `windowsHome` is the Windows user profile as a
  * Linux path (e.g. /mnt/c/Users/me), for Windows apps such as Claude Desktop.
  */
-export interface HomePlatform {
+export interface Platform {
   os: "darwin" | "linux" | "win32" | "other";
   windowsHome?: string;
 }
 
-export interface HomeCtx {
+export interface ConfigCtx {
   plugin: Plugin;
-  /** The home directory being applied into (the real one, or a test dir). */
-  home: string;
-  platform: HomePlatform;
+  /** User config (under $HOME) or a project's config (under its root). */
+  scope: Scope;
+  platform: Platform;
   /** Read one plugin file, relative to the plugin root. */
   read(relPath: string): Buffer;
   /** Every file under a plugin directory (or the single file `ref` names). */
@@ -86,7 +89,7 @@ export interface HomeCtx {
  * One harness's user-config layout. `place` returns where a component lands, or
  * `[]` when the harness has no place for that kind (core reports the skip).
  */
-export interface HomeAdapter {
+export interface ConfigAdapter {
   readonly target: Target;
   /** Human-facing harness name, for messages. */
   readonly name: string;
@@ -96,11 +99,11 @@ export interface HomeAdapter {
    * `--strict`). Omit for harnesses with no version-printing CLI.
    */
   readonly harness?: Pick<HarnessCompat, "name" | "versionCommand" | "range">;
-  place(component: Component, ctx: HomeCtx): Placement[];
+  place(component: Component, ctx: ConfigCtx): Placement[];
 }
 
 /** Copy every file of a component under `destDir`, keeping its layout and executable bits. */
-export function placeTree(ctx: HomeCtx, ref: string, destDir: string): OwnedFile[] {
+export function placeTree(ctx: ConfigCtx, ref: string, destDir: string): OwnedFile[] {
   return ctx.files(ref).map((f) => ({
     kind: "file",
     path: `${destDir}/${f.rel}`,
@@ -149,7 +152,7 @@ const RUNNERS: Record<string, { command: string; args: (ident: string) => string
 };
 
 /** Read a component's `server.json` and resolve how to launch it; null if it declares no way. */
-export function readMcpServer(ctx: HomeCtx, ref: string): McpServer | null {
+export function readMcpServer(ctx: ConfigCtx, ref: string): McpServer | null {
   const server = JSON.parse(ctx.read(`${ref}/server.json`).toString("utf8")) as ServerJson;
   const raw = server.name ?? ref;
   const name = raw.slice(raw.lastIndexOf("/") + 1);
@@ -190,7 +193,7 @@ function mcpLaunch(server: ServerJson): McpLaunch | null {
 }
 
 /** Parse a canonical hooks.json component into `[event, group]` pairs, in file order. */
-export function readHookGroups(ctx: HomeCtx, ref: string): [string, HookGroup][] {
+export function readHookGroups(ctx: ConfigCtx, ref: string): [string, HookGroup][] {
   const file = HooksFile.parse(JSON.parse(ctx.read(ref).toString("utf8")));
   return Object.entries(file.hooks).flatMap(([event, groups]) =>
     groups.map((g): [string, HookGroup] => [event, g]),
