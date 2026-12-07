@@ -1,0 +1,90 @@
+import {
+  type ConfigAdapter,
+  type ConfigCtx,
+  type McpLaunch,
+  type Placement,
+  placeTree,
+  readHookGroups,
+  readMcpServer,
+} from "@michaelfromyeg/weft-adapter-kit";
+import { type Component, kindOf, leafNameOf, refOf } from "@michaelfromyeg/weft-schema";
+import { CLAUDE_CODE } from "./harness";
+
+/** Claude Code's `mcpServers` entry shape (as `claude mcp add-json` writes it). */
+export function claudeMcpEntry(launch: McpLaunch): Record<string, unknown> {
+  if (launch.transport === "stdio") {
+    return { type: "stdio", command: launch.command, args: launch.args, env: launch.env };
+  }
+  const entry: Record<string, unknown> = { type: launch.transport, url: launch.url };
+  if (Object.keys(launch.headers).length > 0) entry.headers = launch.headers;
+  return entry;
+}
+
+/** Place a single-file component (agent, command) as `<dir>/<leaf>.md`, or a directory as-is. */
+function placeMarkdown(ctx: ConfigCtx, component: Component, dir: string): Placement[] {
+  const ref = refOf(component);
+  const files = ctx.files(ref);
+  if (files.length === 1 && files[0]?.rel.endsWith(".md")) {
+    return [
+      { kind: "file", path: `${dir}/${leafNameOf(component)}.md`, contents: files[0].contents },
+    ];
+  }
+  return placeTree(ctx, ref, `${dir}/${leafNameOf(component)}`);
+}
+
+/**
+ * Claude Code's config. User scope: ~/.claude/{skills,agents,commands},
+ * ~/.claude/CLAUDE.md, MCP servers in ~/.claude.json (where `claude mcp add
+ * --scope user` puts them), hooks in ~/.claude/settings.json. Project scope:
+ * the same under .claude/, MCP servers in .mcp.json, and CLAUDE.md as an
+ * import of AGENTS.md, which the other harnesses read, so the instructions
+ * live in one file.
+ */
+export const claudeConfig: ConfigAdapter = {
+  target: "claude",
+  name: "Claude Code",
+  harness: CLAUDE_CODE,
+  place(component, ctx) {
+    const ref = refOf(component);
+    switch (kindOf(component)) {
+      case "skill":
+        return placeTree(ctx, ref, `.claude/skills/${leafNameOf(component)}`);
+      case "agent":
+        return placeMarkdown(ctx, component, ".claude/agents");
+      case "command":
+        return placeMarkdown(ctx, component, ".claude/commands");
+      case "instructions":
+        if (ctx.scope === "user") {
+          return [{ kind: "file", path: ".claude/CLAUDE.md", contents: ctx.read(ref) }];
+        }
+        return [
+          { kind: "file", path: "AGENTS.md", contents: ctx.read(ref) },
+          { kind: "file", path: "CLAUDE.md", contents: "@AGENTS.md\n" },
+        ];
+      case "mcp": {
+        const server = readMcpServer(ctx, ref);
+        if (!server) return [];
+        return [
+          {
+            kind: "entry",
+            path: ctx.scope === "user" ? ".claude.json" : ".mcp.json",
+            format: "json",
+            key: ["mcpServers", server.name],
+            value: claudeMcpEntry(server.launch),
+          },
+        ];
+      }
+      case "hook":
+        if (!ref.endsWith(".json")) return [];
+        return readHookGroups(ctx, ref).map(([event, group]) => ({
+          kind: "element",
+          path: ".claude/settings.json",
+          format: "json",
+          key: ["hooks", event],
+          value: group,
+        }));
+      default:
+        return [];
+    }
+  },
+};

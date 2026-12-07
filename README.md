@@ -66,6 +66,7 @@ See [docs/roadmap.md](docs/roadmap.md) for the per-criterion acceptance status.
 - [Getting started](docs/getting-started.md): a full CLI walkthrough.
 - [CLI reference](docs/cli.md): a generated map of every command (`weft docs`).
 - [Architecture](docs/architecture.md): the compile pipeline, packages, and the adapter seam.
+- [Harness config](docs/apply.md): `weft apply`, one source for every harness's skills, agents, MCP servers and hooks, in your user config or a project.
 - [Authoring plugins](docs/authoring.md): the `weft.yaml` / `marketplace.yaml` / `cases.yaml` reference.
 - [Writing an adapter](docs/writing-adapters.md): the public contract a community adapter implements.
 - [Harness research](docs/harness-research.md): verified facts per harness (mid-2026).

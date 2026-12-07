@@ -1,9 +1,21 @@
-import claudeAdapter from "@michaelfromyeg/weft-adapter-claude";
-import codexAdapter from "@michaelfromyeg/weft-adapter-codex";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { antigravityConfig } from "@michaelfromyeg/weft-adapter-antigravity";
+import claudeAdapter, {
+  claudeConfig,
+  claudeDesktopConfig,
+} from "@michaelfromyeg/weft-adapter-claude";
+import codexAdapter, { codexConfig } from "@michaelfromyeg/weft-adapter-codex";
 import copilotAdapter from "@michaelfromyeg/weft-adapter-copilot";
 import cursorAdapter from "@michaelfromyeg/weft-adapter-cursor";
-import { genericSkillsAdapter, type HarnessDriver } from "@michaelfromyeg/weft-adapter-kit";
+import {
+  type ConfigAdapter,
+  genericSkillsAdapter,
+  type HarnessDriver,
+  type Platform,
+} from "@michaelfromyeg/weft-adapter-kit";
 import opencodeAdapter from "@michaelfromyeg/weft-adapter-opencode";
+import { ompConfig, piConfig } from "@michaelfromyeg/weft-adapter-pi";
 import { AdapterRegistry } from "@michaelfromyeg/weft-core";
 import { drivers } from "@michaelfromyeg/weft-eval";
 import type { Target } from "@michaelfromyeg/weft-schema";
@@ -36,6 +48,34 @@ export function buildRegistry(): AdapterRegistry {
     registry.register(genericSkillsAdapter(a));
   }
   return registry;
+}
+
+/** Every harness `weft apply` can write user config for. */
+export function configAdapters(): ConfigAdapter[] {
+  return [claudeConfig, claudeDesktopConfig, codexConfig, piConfig, ompConfig, antigravityConfig];
+}
+
+/**
+ * This machine, for `weft apply`. On WSL, the Windows profile path lets
+ * Windows apps (Claude Desktop) be configured from the Linux side.
+ */
+export function detectPlatform(): Platform {
+  const os = process.platform;
+  if (os === "darwin" || os === "win32") return { os };
+  if (os !== "linux") return { os: "other" };
+  const isWsl =
+    existsSync("/proc/version") && /microsoft/i.test(readFileSync("/proc/version", "utf8"));
+  if (!isWsl) return { os };
+  try {
+    const profile = execFileSync("cmd.exe", ["/C", "echo %USERPROFILE%"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const windowsHome = execFileSync("wslpath", [profile], { encoding: "utf8" }).trim();
+    return { os, windowsHome };
+  } catch {
+    return { os };
+  }
 }
 
 /** The headless eval drivers, keyed by Target (from @michaelfromyeg/weft-eval). */

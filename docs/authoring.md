@@ -2,8 +2,15 @@
 
 A plugin is a directory with a `weft.yaml` (or `weft.json5`) and the component files it
 references. Manifests are parsed in YAML 1.2 core mode (so `no`/`yes`/`on`/`off` stay
-strings) or as JSON5, then validated by Zod. A JSON Schema for each manifest is published
-for editor autocomplete (`pnpm --filter @michaelfromyeg/weft-schema emit-schemas`).
+strings) or as JSON5, then validated by Zod. A JSON Schema for each file is published in
+the `@michaelfromyeg/weft-schema` package, for editor autocomplete and validators:
+
+```yaml
+# yaml-language-server: $schema=https://unpkg.com/@michaelfromyeg/weft-schema@1/dist/schemas/weft-yaml.schema.json
+```
+
+The others are `marketplace-yaml`, `cases-yaml`, `weft-lock` and `hooks-json`
+(`.schema.json` each, same directory).
 
 ## `weft.yaml`
 
@@ -43,13 +50,16 @@ Each component is one object discriminated by which key is present:
 | `mcp`          | a directory containing `server.json` | yes           |
 | `agent`        | an agent markdown file or directory | yes            |
 | `command`      | a command markdown file            | yes             |
-| `hook`         | a hook file                        | yes             |
+| `hook`         | a `hooks.json` file (or, plugin mode only, a hook script) | yes |
+| `instructions` | an `AGENTS.md`-style Markdown file | yes             |
 | `passthrough`  | a verbatim executable, single target | yes (DISABLED) |
 
 Shared optional fields on every kind except `passthrough`:
 
 - `targets: [claude, codex, cursor, copilot, opencode]`, which harnesses to emit for
-  (default: all). Only targets with a registered adapter are emitted.
+  (default: all). Only targets with a registered adapter are emitted. `pi`, `omp`,
+  `antigravity` and `claude-desktop` have no plugin format and are reached only by
+  `weft apply` (user or project config).
 - `evals: path/to/cases.yaml`.
 
 `passthrough` is for an artifact you want copied verbatim to one harness:
@@ -62,6 +72,31 @@ Shared optional fields on every kind except `passthrough`:
 ```
 
 Passthrough and executable artifacts are always placed disabled.
+
+### Hook components
+
+A hook that points at a `.json` file uses the canonical hooks format: the `hooks.json`
+shape Claude Code defined and Codex adopted, keyed by Claude's event names. Adapters
+translate event names for harnesses that spell them differently.
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "guard.sh" }] }
+    ]
+  }
+}
+```
+
+### Instructions components
+
+`instructions: AGENTS.md` is always-on guidance, placed under each harness's own name
+for it (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`). Harness plugins can't carry these, so
+they take effect only through `weft apply`.
 
 ### MCP components
 

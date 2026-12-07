@@ -17,6 +17,8 @@ import {
   refOf,
   type Scope,
 } from "@michaelfromyeg/weft-schema";
+import { renderAgentToml } from "./agent";
+import { CODEX_CLI } from "./harness";
 import { importCodex } from "./import";
 import { type McpServerConfig, mcpRunConfig, mcpServerName } from "./mcp";
 
@@ -156,12 +158,7 @@ const codexAdapter: HarnessAdapter = {
   version: "0.1.0",
   targetSchema: TARGET_SCHEMA,
   harness: {
-    name: "Codex CLI",
-    versionCommand: "codex --version",
-    // Format verified working from Codex CLI v0.121 (the marketplace release) through
-    // v0.139 (manual install test: marketplace add + plugin install). Bump the ceiling
-    // when re-verified against a newer line.
-    range: ">=0.121.0 <0.140.0",
+    ...CODEX_CLI,
     marketplace: {
       cli: {
         bin: "codex",
@@ -314,20 +311,5 @@ const codexAdapter: HarnessAdapter = {
   importNative: importCodex,
 };
 
-function tomlString(value: string): string {
-  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
-}
-
-/** Render a Codex subagent TOML. Multi-line instructions use a basic string. */
-function renderAgentToml(name: string, description: string, instructions: string): string {
-  const lines = [`name = ${tomlString(name)}`];
-  if (description) lines.push(`description = ${tomlString(description)}`);
-  const body = instructions.trim();
-  if (body) {
-    const escaped = body.replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"');
-    lines.push(`developer_instructions = """\n${escaped}\n"""`);
-  }
-  return `${lines.join("\n")}\n`;
-}
-
+export { codexConfig } from "./config";
 export default codexAdapter;

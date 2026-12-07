@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseFrontmatter } from "@michaelfromyeg/weft-adapter-kit";
-import { kindOf, refOf } from "@michaelfromyeg/weft-schema";
+import { HooksFile, kindOf, refOf } from "@michaelfromyeg/weft-schema";
 import type { Diagnostics } from "./diagnostics";
 import type { FetchedPlugin } from "./loader";
 
@@ -30,8 +30,16 @@ export function validatePlugin(fb: FetchedPlugin, diags: Diagnostics): void {
       case "agent":
         validateMarkdownComponent(fb, ref, abs, where, diags);
         break;
+      case "instructions":
+        if (statSync(abs).isDirectory()) {
+          diags.error(where, `instructions "${ref}" must be a Markdown file, not a directory`);
+        }
+        break;
+      case "hook":
+        if (ref.endsWith(".json")) validateHooksFile(fb, ref, where, diags);
+        break;
       default:
-        // command / hook / passthrough: existence is the only static gate.
+        // command / passthrough: existence is the only static gate.
         break;
     }
   });
@@ -87,6 +95,26 @@ function validateMcp(
     diags.warn(`${where}.mcp`, "server.json declares no `packages`, `remotes`, or `command`");
   }
   checkDescription(`${where}.mcp`, server.description, diags);
+}
+
+/**
+ * A `.json` hook is the canonical hooks format, so harnesses can be wired from
+ * it; any other hook file is copied verbatim (plugin mode only).
+ */
+function validateHooksFile(fb: FetchedPlugin, ref: string, where: string, diags: Diagnostics) {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fb.read(ref).toString("utf8"));
+  } catch (err) {
+    diags.error(`${where}.hook`, `hooks file is not valid JSON: ${(err as Error).message}`);
+    return;
+  }
+  const parsed = HooksFile.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      diags.error(`${where}.hook.${issue.path.join(".")}`, issue.message);
+    }
+  }
 }
 
 function validateMarkdownComponent(

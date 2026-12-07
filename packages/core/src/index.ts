@@ -23,6 +23,15 @@ export {
   update,
 } from "./api";
 export type {
+  ApplyAction,
+  ApplyOptions,
+  ApplyResult,
+  ApplySkip,
+  UnapplyOptions,
+  VersionSkip,
+} from "./apply";
+export { appliedSources, apply, defaultBase, LEDGER_FILE, unapply } from "./apply";
+export type {
   CompileOptions,
   CompileResult,
   ResolvedComponent,
@@ -37,7 +46,7 @@ export type { DependencyRecord, ResolvedDeps } from "./deps";
 export { resolveDependencies } from "./deps";
 export type { Diagnostic, Severity } from "./diagnostics";
 export { CompileError, Diagnostics } from "./diagnostics";
-export type { HarnessCheck } from "./harness";
+export type { HarnessCheck, HarnessSubject } from "./harness";
 export { checkHarness, checkHarnesses, detectHarnessVersion } from "./harness";
 export { sha256 } from "./hash";
 export type { ImportOutput, ImportPluginOptions } from "./import";

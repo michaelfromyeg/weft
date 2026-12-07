@@ -387,4 +387,20 @@ describe("namespacing (spec §9.4)", () => {
     expect(collisions).toHaveLength(1);
     expect(collisions[0].ids).toEqual(["com.a/x:deploy", "com.b/y:deploy"]);
   });
+
+  it("lets a skill and a sub-agent share a name, since harnesses keep kinds apart", () => {
+    const { collisions } = resolveAliases([
+      { id: "com.a/x:review", leaf: "review", kind: "skill" },
+      { id: "com.a/x:review", leaf: "review", kind: "agent" },
+    ]);
+    expect(collisions).toEqual([]);
+  });
+
+  it("still flags two components of one kind sharing a name", () => {
+    const { collisions } = resolveAliases([
+      { id: "com.a/x:review", leaf: "review", kind: "skill" },
+      { id: "com.a/x:review", leaf: "review", kind: "skill" },
+    ]);
+    expect(collisions).toEqual([{ leaf: "review", ids: ["com.a/x:review", "com.a/x:review"] }]);
+  });
 });

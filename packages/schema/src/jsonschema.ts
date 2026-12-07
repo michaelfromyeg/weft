@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EvalFile } from "./evals";
+import { HooksFile } from "./hooks";
 import { Lockfile } from "./lockfile";
 import { Marketplace } from "./marketplace";
 import { Plugin } from "./plugin";
@@ -10,6 +11,7 @@ export const SCHEMAS = {
   "marketplace.yaml": Marketplace,
   "weft.lock": Lockfile,
   "cases.yaml": EvalFile,
+  "hooks.json": HooksFile,
 } as const;
 
 export type SchemaName = keyof typeof SCHEMAS;

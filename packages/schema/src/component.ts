@@ -4,6 +4,7 @@ import {
   type Component,
   type ComponentKind,
   HookComponent,
+  InstructionsComponent,
   McpComponent,
   PassthroughComponent,
   SkillComponent,
@@ -16,6 +17,7 @@ const KIND_KEYS: Record<ComponentKind, string> = {
   agent: "agent",
   hook: "hook",
   command: "command",
+  instructions: "instructions",
   passthrough: "passthrough",
 };
 
@@ -25,6 +27,7 @@ const VARIANT_SCHEMAS = {
   agent: AgentComponent,
   hook: HookComponent,
   command: CommandComponent,
+  instructions: InstructionsComponent,
   passthrough: PassthroughComponent,
 } as const;
 
@@ -77,6 +80,11 @@ export function refOf(component: Component): string {
   const c = component as Record<string, unknown>;
   const kind = kindOf(component);
   return c[KIND_KEYS[kind]] as string;
+}
+
+/** A copy of `component` pointing at `ref` instead (e.g. after vendoring a dependency). */
+export function withRef(component: Component, ref: string): Component {
+  return { ...component, [KIND_KEYS[kindOf(component)]]: ref } as Component;
 }
 
 /**

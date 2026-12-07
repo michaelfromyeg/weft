@@ -1,0 +1,576 @@
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import type {
+  ConfigAdapter,
+  ConfigCtx,
+  ConfigFormat,
+  Placement,
+  Platform,
+  SourceFile,
+} from "@michaelfromyeg/weft-adapter-kit";
+import {
+  ALL_TARGETS,
+  type Component,
+  type ComponentKind,
+  refOf,
+  type Scope,
+  type Target,
+  targetsOf,
+} from "@michaelfromyeg/weft-schema";
+import semver from "semver";
+import { staticPass } from "./compile";
+import { addElement, hasElement, openConfigDoc, removeElement } from "./config-doc";
+import { CompileError, type Diagnostic } from "./diagnostics";
+import { checkHarness, type HarnessCheck } from "./harness";
+import { sha256 } from "./hash";
+import { type FetchedPlugin, loadPluginDir } from "./loader";
+
+/** What apply did (or, in a dry run, would do) to one file. */
+export interface ApplyAction {
+  op: "write" | "delete" | "set" | "unset" | "add" | "remove" | "keep";
+  path: string;
+  /** Key path inside a config file, for set/unset/add/remove. */
+  key?: string[];
+  /** Why, when it isn't obvious: an adopted file, a value left because the user changed it. */
+  note?: string;
+}
+
+/** A component a target has no place for (e.g. a hook on a harness without hooks). */
+export interface ApplySkip {
+  component: string;
+  kind: ComponentKind;
+  target: Target;
+}
+
+/** A placement held back because the installed harness is older than it needs. */
+export interface VersionSkip {
+  component: string;
+  target: Target;
+  path: string;
+  /** The oldest version that reads it. */
+  needs: string;
+  /** The installed version. */
+  have: string;
+}
+
+export interface ApplyResult {
+  /** The source id the ledger tracks this plugin under: `{namespace}/{name}`. */
+  id: string;
+  actions: ApplyAction[];
+  skipped: ApplySkip[];
+  /** One per harness that declares a verified range: the version found and whether it fits. */
+  harnesses: HarnessCheck[];
+  versionSkips: VersionSkip[];
+}
+
+export interface ApplyOptions {
+  pluginDir: string;
+  adapters: readonly ConfigAdapter[];
+  /** Restrict to these targets; default = every adapter given. */
+  targets?: Target[];
+  /** User config (default) or a project's own config. */
+  scope?: Scope;
+  /** The directory to apply into: default $HOME for the user scope, the cwd for a project. */
+  base?: string;
+  /** Compute and return the actions without touching disk. */
+  dryRun?: boolean;
+  /** The machine being applied to; default = this process's OS, with no Windows home. */
+  platform?: Platform;
+  /** Installed harness versions by target (e.g. {codex: "0.130.0"}); these skip detection. */
+  harnessVersions?: Partial<Record<Target, string>>;
+  /** Detect installed versions by running each harness's version command. Off by default
+   * so the library stays hermetic; the CLI turns it on. */
+  detectVersions?: boolean;
+  /** Fail, writing nothing, when a harness is outside its verified range or too old for a placement. */
+  strict?: boolean;
+}
+
+export interface UnapplyOptions {
+  /** The source id (`{namespace}/{name}`) to remove everything for. */
+  id: string;
+  scope?: Scope;
+  base?: string;
+  dryRun?: boolean;
+}
+
+/** One placement as the ledger remembers it: enough to find and safely undo it. */
+type LedgerRecord =
+  | { kind: "file"; path: string; hash: string }
+  | {
+      kind: "entry" | "element";
+      path: string;
+      format: ConfigFormat;
+      key: string[];
+      value: unknown;
+    };
+
+/**
+ * Paths under the base are stored relative to it, so a project's ledger can be
+ * committed and read on any checkout.
+ */
+interface Ledger {
+  version: 1;
+  sources: Record<string, { placements: LedgerRecord[] }>;
+}
+
+/** The ledger, relative to the base. In a project, commit it with the files it lists. */
+export const LEDGER_FILE = join(".weft", "applied.json");
+
+/** The directory a scope applies into when the caller doesn't name one. */
+export function defaultBase(scope: Scope = "user"): string {
+  return scope === "user" ? homedir() : process.cwd();
+}
+
+/**
+ * Write a plugin into each harness's own config files (user-level, or a
+ * project's), and remove what an earlier apply of the same plugin placed that
+ * it no longer declares. Only what weft placed is ever changed or removed: a
+ * file or value the user edited since is left in place and reported.
+ */
+export function apply(opts: ApplyOptions): ApplyResult {
+  const scope = opts.scope ?? "user";
+  const base = opts.base ?? defaultBase(scope);
+  const fb = loadPlugin(opts.pluginDir);
+  const pass = staticPass(fb);
+  if (pass.diagnostics.hasErrors)
+    throw new CompileError("validation failed", pass.diagnostics.errors);
+
+  const ctx = configCtx(fb, scope, opts.platform ?? { os: currentOs() });
+  const sources = sourceFiles(fb, pass.resolved);
+  const wanted = opts.targets ? new Set(opts.targets) : null;
+  const placements: Placement[] = [];
+  const skipped: ApplySkip[] = [];
+  const harnesses: HarnessCheck[] = [];
+  const versionSkips: VersionSkip[] = [];
+  for (const adapter of opts.adapters) {
+    if (wanted && !wanted.has(adapter.target)) continue;
+    const check = checkHarness(
+      adapter,
+      opts.harnessVersions?.[adapter.target],
+      opts.detectVersions === true,
+    );
+    if (check) harnesses.push(check);
+    const installed = check?.version ?? null;
+    for (const rc of pass.resolved) {
+      if (!targetsOf(rc.component, ALL_TARGETS).includes(adapter.target)) continue;
+      const placed = adapter.place(rc.component, ctx);
+      if (placed.length === 0)
+        skipped.push({ component: rc.id, kind: rc.kind, target: adapter.target });
+      for (const p of placed) {
+        const path = resolvePath(base, p.path);
+        // In a project the plugin may live in the repo it configures, so a
+        // placement can land on its own source (AGENTS.md onto AGENTS.md).
+        // The source is the user's file, never weft's to manage or remove.
+        if (p.kind === "file" && sources.has(path)) {
+          if (!readFileSync(path).equals(toBuffer(p.contents))) {
+            throw new CompileError("placement overwrites a source file", [
+              {
+                severity: "error",
+                where: path,
+                message: `${rc.id} for ${adapter.target} would overwrite this plugin's own source file; move the source elsewhere (instructions belong in AGENTS.md)`,
+              },
+            ]);
+          }
+          continue;
+        }
+        if (installed && p.minVersion && semver.lt(installed, p.minVersion)) {
+          versionSkips.push({
+            component: rc.id,
+            target: adapter.target,
+            path,
+            needs: p.minVersion,
+            have: installed,
+          });
+          continue;
+        }
+        placements.push({ ...p, path });
+      }
+    }
+  }
+
+  if (opts.strict) failOnVersionProblems(harnesses, versionSkips);
+  const actions = reconcile(pass.id, uniquePlacements(placements), base, opts.dryRun === true);
+  return { id: pass.id, actions, skipped, harnesses, versionSkips };
+}
+
+function failOnVersionProblems(harnesses: HarnessCheck[], skips: VersionSkip[]): void {
+  const problems: Diagnostic[] = [
+    ...harnesses
+      .filter((h) => h.satisfied === false)
+      .map((h) => ({
+        severity: "error" as const,
+        where: h.target,
+        message: `${h.name} ${h.version} is outside the range weft has verified (${h.range})`,
+      })),
+    ...skips.map((s) => ({
+      severity: "error" as const,
+      where: s.path,
+      message: `${s.component} needs ${s.target} ${s.needs} or newer; ${s.have} is installed`,
+    })),
+  ];
+  if (problems.length > 0) throw new CompileError("harness versions (--strict)", problems);
+}
+
+/** Remove everything a source's earlier applies placed. */
+export function unapply(opts: UnapplyOptions): ApplyAction[] {
+  return reconcile(opts.id, [], opts.base ?? defaultBase(opts.scope), opts.dryRun === true);
+}
+
+/** The source ids the ledger in `base` tracks. */
+export function appliedSources(base: string = defaultBase()): string[] {
+  return Object.keys(readLedger(base).sources).sort();
+}
+
+function loadPlugin(dir: string): FetchedPlugin {
+  const loaded = loadPluginDir(dir);
+  if (!loaded.ok) {
+    throw new CompileError(
+      `failed to load plugin in ${dir}`,
+      loaded.issues.map((i) => ({ severity: "error", where: i.path, message: i.message })),
+    );
+  }
+  return loaded.value;
+}
+
+function currentOs(): Platform["os"] {
+  const os = process.platform;
+  return os === "darwin" || os === "linux" || os === "win32" ? os : "other";
+}
+
+/** Absolute paths of every file the plugin's components are built from. */
+function sourceFiles(fb: FetchedPlugin, resolved: { component: Component }[]): Set<string> {
+  const paths = new Set<string>();
+  for (const { component } of resolved) {
+    const ref = refOf(component);
+    const abs = join(fb.root, ref);
+    if (!existsSync(abs)) continue;
+    if (statSync(abs).isDirectory()) for (const rel of fb.list(ref)) paths.add(join(fb.root, rel));
+    else paths.add(abs);
+  }
+  return paths;
+}
+
+function configCtx(fb: FetchedPlugin, scope: Scope, platform: Platform): ConfigCtx {
+  return {
+    plugin: fb.plugin,
+    scope,
+    platform,
+    read: fb.read,
+    files(ref: string): SourceFile[] {
+      const abs = join(fb.root, ref);
+      const listed = statSync(abs).isDirectory() ? fb.list(ref) : [ref];
+      return listed.map((rel) => ({
+        rel: listed.length === 1 && rel === ref ? basename(ref) : relative(ref, rel),
+        contents: fb.read(rel),
+        executable: (statSync(join(fb.root, rel)).mode & 0o111) !== 0,
+      }));
+    },
+  };
+}
+
+function resolvePath(base: string, p: string): string {
+  return isAbsolute(p) ? p : join(base, p);
+}
+
+/** A path as the ledger stores it: relative when under `base`, absolute otherwise. */
+function ledgerPath(base: string, p: string): string {
+  return p.startsWith(`${base}/`) ? relative(base, p) : p;
+}
+
+const placementId = (p: Placement | LedgerRecord): string =>
+  p.kind === "file"
+    ? `file:${p.path}`
+    : p.kind === "entry"
+      ? `entry:${p.path}:${JSON.stringify(p.key)}`
+      : `element:${p.path}:${JSON.stringify(p.key)}:${JSON.stringify(p.value)}`;
+
+/**
+ * Two targets may place the same thing (Codex and pi both read
+ * ~/.agents/skills); identical placements collapse to one, and conflicting
+ * ones (same file or key, different content) fail before anything is written.
+ */
+function uniquePlacements(placements: Placement[]): Placement[] {
+  const byId = new Map<string, Placement>();
+  const conflicts: Diagnostic[] = [];
+  for (const p of placements) {
+    const id = placementId(p);
+    const prev = byId.get(id);
+    if (!prev) byId.set(id, p);
+    else if (!samePlacement(prev, p)) {
+      conflicts.push({
+        severity: "error",
+        where: p.path,
+        message: `two targets place different content at ${describe(p)}`,
+      });
+    }
+  }
+  if (conflicts.length > 0) throw new CompileError("conflicting placements", conflicts);
+  return [...byId.values()];
+}
+
+function samePlacement(a: Placement, b: Placement): boolean {
+  if (a.kind === "file" && b.kind === "file") {
+    return sha256(toBuffer(a.contents)) === sha256(toBuffer(b.contents));
+  }
+  return "value" in a && "value" in b && isDeepStrictEqual(a.value, b.value);
+}
+
+function describe(p: Placement | LedgerRecord): string {
+  return p.kind === "file" ? p.path : `${p.path} ${p.key.join(".")}`;
+}
+
+function toBuffer(contents: string | Buffer): Buffer {
+  return typeof contents === "string" ? Buffer.from(contents, "utf8") : contents;
+}
+
+function toRecord(p: Placement): LedgerRecord {
+  if (p.kind === "file") return { kind: "file", path: p.path, hash: sha256(toBuffer(p.contents)) };
+  return { kind: p.kind, path: p.path, format: p.format, key: p.key, value: p.value };
+}
+
+/** Bring one source's placements in `base` to `desired`, then update the ledger. */
+function reconcile(id: string, desired: Placement[], base: string, dryRun: boolean): ApplyAction[] {
+  const ledger = readLedger(base);
+  const previous = ledger.sources[id]?.placements ?? [];
+  const previousIds = new Set(previous.map(placementId));
+  const desiredIds = new Set(desired.map(placementId));
+  checkOwnership(ledger, id, desired);
+
+  const stale = previous.filter((r) => !desiredIds.has(placementId(r)));
+  const actions: ApplyAction[] = [];
+  const io = dryRun ? DRY_IO : REAL_IO;
+
+  for (const record of stale) {
+    if (record.kind === "file") actions.push(...removeFile(record, base, io));
+  }
+  for (const p of desired) {
+    if (p.kind === "file") actions.push(...writeFile(p, previousIds.has(placementId(p)), base, io));
+  }
+  actions.push(...editConfigFiles(desired, stale, previousIds, io));
+
+  if (!dryRun) {
+    if (desired.length === 0) delete ledger.sources[id];
+    else ledger.sources[id] = { placements: desired.map(toRecord) };
+    writeLedger(base, ledger);
+  }
+  return actions;
+}
+
+/** A placement another source already owns is a conflict, never a silent takeover. */
+function checkOwnership(ledger: Ledger, id: string, desired: Placement[]): void {
+  const owner = new Map<string, string>();
+  for (const [source, { placements }] of Object.entries(ledger.sources)) {
+    if (source === id) continue;
+    for (const r of placements) owner.set(placementId(r), source);
+  }
+  const conflicts: Diagnostic[] = [];
+  for (const p of desired) {
+    const other = owner.get(placementId(p));
+    if (other) {
+      conflicts.push({
+        severity: "error",
+        where: p.path,
+        message: `${describe(p)} is already applied by ${other}`,
+      });
+    }
+  }
+  if (conflicts.length > 0) throw new CompileError("placement owned by another source", conflicts);
+}
+
+/** Disk effects, swapped for no-ops in a dry run so both paths share the planning logic. */
+interface Io {
+  /** `executable` undefined keeps the file's existing mode (shared config files). */
+  write(path: string, contents: Buffer, executable?: boolean): void;
+  remove(path: string, base: string): void;
+  backup(path: string, base: string): void;
+}
+
+const REAL_IO: Io = {
+  write(path, contents, executable) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, contents);
+    if (executable !== undefined) chmodSync(path, executable ? 0o755 : 0o644);
+  },
+  remove(path, base) {
+    rmSync(path, { force: true });
+    pruneEmptyDirs(dirname(path), base);
+  },
+  backup(path, base) {
+    // Backups are local safety copies, never part of a project's commit.
+    const ignore = join(base, ".weft", ".gitignore");
+    if (!existsSync(ignore)) {
+      mkdirSync(dirname(ignore), { recursive: true });
+      writeFileSync(ignore, "backup/\n");
+    }
+    const dest = join(base, ".weft", "backup", relative(base, path));
+    mkdirSync(dirname(dest), { recursive: true });
+    copyFileSync(path, dest);
+  },
+};
+
+const noop = (): void => undefined;
+const DRY_IO: Io = { write: noop, remove: noop, backup: noop };
+
+/** Remove directories left empty by a removal, up to (not including) `base`. */
+function pruneEmptyDirs(dir: string, base: string): void {
+  let current = dir;
+  while (current !== base && current.startsWith(`${base}/`) && readdirSync(current).length === 0) {
+    rmdirSync(current);
+    current = dirname(current);
+  }
+}
+
+function writeFile(
+  p: Extract<Placement, { kind: "file" }>,
+  owned: boolean,
+  base: string,
+  io: Io,
+): ApplyAction[] {
+  const contents = toBuffer(p.contents);
+  const executable = p.executable === true;
+  if (existsSync(p.path)) {
+    const sameBytes = readFileSync(p.path).equals(contents);
+    const sameMode = ((statSync(p.path).mode & 0o111) !== 0) === executable;
+    if (sameBytes && sameMode) return [];
+    if (!(owned || sameBytes)) {
+      io.backup(p.path, base);
+      io.write(p.path, contents, executable);
+      return [
+        {
+          op: "write",
+          path: p.path,
+          note: "replaced a file weft didn't place (backed up under .weft/backup)",
+        },
+      ];
+    }
+  }
+  io.write(p.path, contents, executable);
+  return [{ op: "write", path: p.path }];
+}
+
+function removeFile(
+  record: Extract<LedgerRecord, { kind: "file" }>,
+  base: string,
+  io: Io,
+): ApplyAction[] {
+  if (!existsSync(record.path)) return [];
+  if (sha256(readFileSync(record.path)) !== record.hash) {
+    return [
+      {
+        op: "keep",
+        path: record.path,
+        note: "no longer declared, but changed since weft wrote it",
+      },
+    ];
+  }
+  io.remove(record.path, base);
+  return [{ op: "delete", path: record.path }];
+}
+
+type ConfigPlacement = Exclude<Placement, { kind: "file" }>;
+type ConfigRecord = Exclude<LedgerRecord, { kind: "file" }>;
+
+/** Apply every owned-key and owned-element change, one read and one write per config file. */
+function editConfigFiles(
+  desired: Placement[],
+  stale: LedgerRecord[],
+  previousIds: Set<string>,
+  io: Io,
+): ApplyAction[] {
+  const byPath = new Map<
+    string,
+    { format: ConfigFormat; add: ConfigPlacement[]; drop: ConfigRecord[] }
+  >();
+  const slot = (path: string, format: ConfigFormat) => {
+    let s = byPath.get(path);
+    if (!s) {
+      s = { format, add: [], drop: [] };
+      byPath.set(path, s);
+    }
+    return s;
+  };
+  for (const r of stale) if (r.kind !== "file") slot(r.path, r.format).drop.push(r);
+  for (const p of desired) if (p.kind !== "file") slot(p.path, p.format).add.push(p);
+
+  const actions: ApplyAction[] = [];
+  for (const [path, { format, add, drop }] of byPath) {
+    const before = existsSync(path) ? readFileSync(path, "utf8") : null;
+    const doc = openConfigDoc(format, before, path);
+    for (const r of drop) {
+      if (r.kind === "element") {
+        if (hasElement(doc, r.key, r.value)) {
+          removeElement(doc, r.key, r.value);
+          actions.push({ op: "remove", path, key: r.key });
+        }
+      } else if (isDeepStrictEqual(doc.get(r.key), r.value)) {
+        doc.unset(r.key);
+        actions.push({ op: "unset", path, key: r.key });
+      } else if (doc.get(r.key) !== undefined) {
+        actions.push({
+          op: "keep",
+          path,
+          key: r.key,
+          note: "no longer declared, but changed since weft set it",
+        });
+      }
+    }
+    for (const p of add) {
+      if (p.kind === "element") {
+        if (!hasElement(doc, p.key, p.value)) {
+          addElement(doc, p.key, p.value);
+          actions.push({ op: "add", path, key: p.key });
+        }
+      } else if (!isDeepStrictEqual(doc.get(p.key), p.value)) {
+        const replacing = doc.get(p.key) !== undefined && !previousIds.has(placementId(p));
+        doc.set(p.key, p.value);
+        actions.push({
+          op: "set",
+          path,
+          key: p.key,
+          ...(replacing ? { note: "replaced a value weft didn't set" } : {}),
+        });
+      }
+    }
+    const after = doc.serialize();
+    if (after !== (before ?? "")) io.write(path, Buffer.from(after, "utf8"));
+  }
+  return actions;
+}
+
+/** Read the ledger in `base`, with every path made absolute. */
+function readLedger(base: string): Ledger {
+  const path = join(base, LEDGER_FILE);
+  if (!existsSync(path)) return { version: 1, sources: {} };
+  const stored = JSON.parse(readFileSync(path, "utf8")) as Ledger;
+  for (const source of Object.values(stored.sources)) {
+    source.placements = source.placements.map((r) => ({ ...r, path: resolvePath(base, r.path) }));
+  }
+  return stored;
+}
+
+function writeLedger(base: string, ledger: Ledger): void {
+  const portable: Ledger = { version: 1, sources: {} };
+  for (const [id, { placements }] of Object.entries(ledger.sources).sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
+    portable.sources[id] = {
+      placements: placements.map((r) => ({ ...r, path: ledgerPath(base, r.path) })),
+    };
+  }
+  const path = join(base, LEDGER_FILE);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(portable, null, 2)}\n`);
+}

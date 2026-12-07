@@ -2,8 +2,10 @@ import { z } from "zod";
 
 /**
  * The coding-agent harnesses Weft compiles to. The first five have full,
- * dedicated adapters (skills + MCP + agents + hooks + commands); the rest are
- * skills-only directory-convention harnesses served by a generic adapter.
+ * dedicated plugin adapters (skills + MCP + agents + hooks + commands); zed,
+ * gemini, amp and aider are skills-only directory-convention harnesses served by
+ * a generic adapter. pi, omp, antigravity and claude-desktop have no plugin
+ * format at all: they are reached only through `weft apply` (user config).
  */
 export const Target = z.enum([
   "claude",
@@ -15,6 +17,10 @@ export const Target = z.enum([
   "gemini",
   "amp",
   "aider",
+  "pi",
+  "omp",
+  "antigravity",
+  "claude-desktop",
 ]);
 export type Target = z.infer<typeof Target>;
 
@@ -49,8 +55,16 @@ const commonFields = {
   evals: z.string().optional(),
 } as const;
 
-/** The seven primitive component kinds. `passthrough` is verbatim/single-target. */
-export const COMPONENT_KINDS = ["skill", "mcp", "agent", "hook", "command", "passthrough"] as const;
+/** The primitive component kinds. `passthrough` is verbatim/single-target. */
+export const COMPONENT_KINDS = [
+  "skill",
+  "mcp",
+  "agent",
+  "hook",
+  "command",
+  "instructions",
+  "passthrough",
+] as const;
 export type ComponentKind = (typeof COMPONENT_KINDS)[number];
 
 export const SkillComponent = z.strictObject({ ...commonFields, skill: z.string() });
@@ -62,6 +76,11 @@ export const McpComponent = z.strictObject({
 export const AgentComponent = z.strictObject({ ...commonFields, agent: z.string() });
 export const HookComponent = z.strictObject({ ...commonFields, hook: z.string() });
 export const CommandComponent = z.strictObject({ ...commonFields, command: z.string() });
+/**
+ * Always-on agent instructions: one Markdown file (the AGENTS.md convention),
+ * placed under each harness's own name for it (CLAUDE.md, GEMINI.md, ...).
+ */
+export const InstructionsComponent = z.strictObject({ ...commonFields, instructions: z.string() });
 
 /** A verbatim executable artifact bound to a single harness. Placed DISABLED. */
 export const PassthroughComponent = z.strictObject({
@@ -79,6 +98,7 @@ export const Component = z.union([
   AgentComponent,
   HookComponent,
   CommandComponent,
+  InstructionsComponent,
   PassthroughComponent,
 ]);
 export type Component = z.infer<typeof Component>;

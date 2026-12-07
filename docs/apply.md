@@ -1,0 +1,99 @@
+# Harness config: `weft apply`
+
+`weft build` and `weft install` produce harness plugins. `weft apply` is the other
+mode: it writes a plugin straight into each harness's own config files, the way a
+dotfiles repo or a project would by hand, so one `weft.yaml` keeps your skills,
+agents, instructions, MCP servers and hooks the same in every harness. It works at
+two scopes: your user config (the default), and a project's.
+
+```sh
+weft apply ~/code/dotfiles --dry-run   # show every change, write nothing
+weft apply ~/code/dotfiles             # apply it
+weft apply ~/code/dotfiles --target claude,codex
+weft unapply com.me/dots               # remove everything it placed
+weft unapply                           # list the plugins applied here
+```
+
+## Project scope
+
+In a repo, `--scope project` writes the project-level files each harness reads
+(`.claude/`, `.mcp.json`, `.codex/`, `.pi/`, `.omp/`, `AGENTS.md`), from a
+`weft.yaml` that usually lives in the same repo:
+
+```sh
+weft apply --scope project            # from the repo root
+weft apply --scope project --check    # CI: exit 1 if the files are stale or hand-edited
+```
+
+Commit the generated files along with `.weft/applied.json`. Its paths are relative
+to the repo, and the next apply uses it to remove what `weft.yaml` dropped.
+`.weft/backup/` is gitignored.
+
+Instructions go to the repo's `AGENTS.md`, which Codex, pi and omp read, and
+`CLAUDE.md` becomes the one line `@AGENTS.md`, so the text lives in one file. If
+`weft.yaml` points `instructions` at `AGENTS.md`, that file is left as it is.
+Project-scope paths differ from the user table below as follows:
+
+| kind           | Claude Code          | Codex           | pi                | oh-my-pi          |
+|----------------|----------------------|-----------------|-------------------|-------------------|
+| `skill`        | `.claude/skills/`    | `.agents/skills/` | `.agents/skills/` | `.omp/skills/`  |
+| `agent`        | `.claude/agents/`    | `.codex/agents/`  | -               | `.omp/agents/`    |
+| `command`      | `.claude/commands/`  | - (user only)   | `.pi/prompts/`    | `.omp/commands/`  |
+| `instructions` | `AGENTS.md` + `CLAUDE.md` | `AGENTS.md` | `AGENTS.md`     | `AGENTS.md`       |
+| `mcp`          | `.mcp.json`          | `.codex/config.toml` | `.pi/mcp.json` | `.omp/mcp.json` |
+| `hook` (.json) | `.claude/settings.json` | `.codex/hooks.json` | -           | -                 |
+
+Antigravity and Claude Desktop are user scope only. Codex, pi and omp only read a
+project's config once you trust the project.
+
+## Where things go (user scope)
+
+| kind           | Claude Code                       | Codex                                  | pi                         | oh-my-pi                    | Antigravity                     | Claude Desktop |
+|----------------|-----------------------------------|----------------------------------------|----------------------------|-----------------------------|---------------------------------|----------------|
+| `skill`        | `~/.claude/skills/<leaf>/`        | `~/.agents/skills/<leaf>/`             | `~/.agents/skills/<leaf>/` | `~/.omp/agent/skills/`      | `~/.gemini/skills/`             | -              |
+| `agent`        | `~/.claude/agents/<leaf>.md`      | `~/.codex/agents/<leaf>.toml`          | -                          | `~/.omp/agent/agents/`      | -                               | -              |
+| `command`      | `~/.claude/commands/<leaf>.md`    | `~/.codex/prompts/<leaf>.md`           | `~/.pi/agent/prompts/`     | `~/.omp/agent/commands/`    | -                               | -              |
+| `instructions` | `~/.claude/CLAUDE.md`             | `~/.codex/AGENTS.md`                   | `~/.pi/agent/AGENTS.md`    | `~/.omp/agent/AGENTS.md`    | `~/.gemini/GEMINI.md`           | -              |
+| `mcp`          | `~/.claude.json`                  | `~/.codex/config.toml`                 | `~/.pi/agent/mcp.json`     | `~/.omp/agent/mcp.json`     | `~/.gemini/config/mcp_config.json` | `claude_desktop_config.json` (stdio only) |
+| `hook` (.json) | `~/.claude/settings.json`         | `~/.codex/hooks.json`                  | -                          | -                           | -                               | -              |
+
+A component a harness has no place for is skipped and listed with `--verbose`.
+Notable gaps: Codex and pi don't speak SSE MCP servers; pi and omp hooks are
+TypeScript extensions, not config; Claude Desktop takes only stdio servers (remote
+ones are connectors added in the app), lives in `~/Library/Application Support/Claude`
+on macOS, and is configured from WSL in the Windows profile, where its commands run
+on Windows.
+
+## Harness versions
+
+Apply runs each harness's version command (`claude --version`, `codex --version`,
+`pi --version`, `omp --version`) and compares it with the range weft's formats for
+that harness were verified against. `--verbose` lists what it found.
+
+- Not installed: everything is still written, so a fresh machine is configured
+  before the agent's first launch.
+- Outside the verified range: a warning. The config is still written, but the
+  harness may have moved its format since weft was last checked against it.
+- Older than a component needs (e.g. pi's `mcp.json` arrived in 0.99.0): that one
+  placement is skipped and reported, and removed if an earlier apply placed it.
+- `--strict` turns both into errors and writes nothing (useful in CI).
+- `--harness pi@1.8.0,codex@0.130.0` declares versions instead of detecting them.
+
+Antigravity and Claude Desktop have no version-printing CLI, so they aren't checked.
+
+## Ownership
+
+Shared config files (`~/.claude.json`, `config.toml`, `settings.json`) are also
+written by the harness and by you, so weft edits only what it owns there: one
+`mcpServers.<name>` key, one `[mcp_servers.<name>]` table, one hook group. Everything
+else, including TOML comments, is left as it was.
+
+Every placement is recorded in `.weft/applied.json` (under `~` or the project),
+keyed by plugin id. On the next
+apply, anything the plugin no longer declares is removed: a deleted skill's files, a
+dropped MCP server's key. Weft never removes what it didn't place, and if you edited a
+file or value since weft wrote it, it is left in place and reported as `keep`.
+
+The first apply may replace files weft didn't place (say, a skill an older script
+copied). Those are backed up under `.weft/backup/` first. Two plugins placing the
+same file or key is an error, not a silent takeover.

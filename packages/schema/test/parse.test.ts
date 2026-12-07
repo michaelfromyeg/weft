@@ -130,7 +130,29 @@ describe("JSON Schema export", () => {
   it("emits a draft-2020-12 schema per manifest", () => {
     expect(jsonSchemaFor("weft.yaml")).toBeTruthy();
     expect(Object.keys(allJsonSchemas()).sort()).toEqual(
-      ["cases.yaml", "weft.lock", "weft.yaml", "marketplace.yaml"].sort(),
+      ["cases.yaml", "hooks.json", "weft.lock", "weft.yaml", "marketplace.yaml"].sort(),
     );
+  });
+});
+
+describe("user-config kinds and targets", () => {
+  it("parses an instructions component as its own kind", () => {
+    const r = loadPlugin(
+      `name: x\nversion: "1.0.0"\n${owner}\ncomponents:\n  - instructions: AGENTS.md\n`,
+      { filename: "weft.yaml" },
+    );
+
+    const component = r.ok ? r.value.components[0] : undefined;
+
+    expect(component && kindOf(component)).toBe("instructions");
+  });
+
+  it("accepts the apply-only targets in a component's targets list", () => {
+    const r = loadPlugin(
+      `name: x\nversion: "1.0.0"\n${owner}\ncomponents:\n  - skill: s\n    targets: [pi, omp, antigravity, claude-desktop]\n`,
+      { filename: "weft.yaml" },
+    );
+
+    expect(r.ok).toBe(true);
   });
 });

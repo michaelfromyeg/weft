@@ -14,12 +14,14 @@
     "build": "tsup"
   },
   "dependencies": {
+    "@michaelfromyeg/weft-adapter-antigravity": "workspace:*",
     "@michaelfromyeg/weft-adapter-claude": "workspace:*",
     "@michaelfromyeg/weft-adapter-codex": "workspace:*",
     "@michaelfromyeg/weft-adapter-copilot": "workspace:*",
     "@michaelfromyeg/weft-adapter-cursor": "workspace:*",
     "@michaelfromyeg/weft-adapter-kit": "workspace:*",
     "@michaelfromyeg/weft-adapter-opencode": "workspace:*",
+    "@michaelfromyeg/weft-adapter-pi": "workspace:*",
     "@michaelfromyeg/weft-core": "workspace:*",
     "@michaelfromyeg/weft-eval": "workspace:*",
     "@michaelfromyeg/weft-index": "workspace:*",

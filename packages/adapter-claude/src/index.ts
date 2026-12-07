@@ -16,6 +16,7 @@ import {
   refOf,
   type Scope,
 } from "@michaelfromyeg/weft-schema";
+import { CLAUDE_CODE } from "./harness";
 import { importClaude } from "./import";
 import { type McpServerConfig, mcpRunConfig, mcpServerName } from "./mcp";
 
@@ -87,10 +88,7 @@ const claudeAdapter: HarnessAdapter = {
   version: "0.1.0",
   targetSchema: TARGET_SCHEMA,
   harness: {
-    name: "Claude Code",
-    versionCommand: "claude --version",
-    // Bump when the plugin/marketplace format is re-verified against a newer line.
-    range: ">=2.0.0 <3.0.0",
+    ...CLAUDE_CODE,
     marketplace: {
       cli: {
         bin: "claude",
@@ -188,4 +186,6 @@ const claudeAdapter: HarnessAdapter = {
   importNative: importClaude,
 };
 
+export { claudeConfig, claudeMcpEntry } from "./config";
+export { claudeDesktopConfig } from "./desktop";
 export default claudeAdapter;

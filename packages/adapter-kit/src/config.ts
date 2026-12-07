@@ -1,0 +1,201 @@
+import type { Component, HookGroup, Plugin, Scope, Target } from "@michaelfromyeg/weft-schema";
+import { HooksFile } from "@michaelfromyeg/weft-schema";
+import type { HarnessCompat } from "./adapter";
+
+/**
+ * `weft apply` writes a plugin straight into each harness's own config files
+ * (no plugin, no marketplace): the user-level ones under $HOME, or a
+ * project's own (`.claude/`, `.mcp.json`, `AGENTS.md`, ...). A placement is
+ * one thing weft owns there. Paths are absolute, or relative to the base weft
+ * applies into: the home directory for the user scope, the project root for
+ * the project scope.
+ *
+ * Ownership is what makes apply safe to re-run and able to remove: weft records
+ * each placement it made, and later edits or deletes only those, never the
+ * rest of a file the harness or the user also writes.
+ */
+export type Placement = OwnedFile | OwnedEntry | OwnedElement;
+
+/** Shared by every placement kind. */
+interface PlacementBase {
+  /**
+   * The oldest harness version that reads this placement (e.g. pi's mcp.json
+   * arrived in 0.99.0). When the installed harness is older, apply skips it
+   * and says why; a harness that isn't installed still gets it.
+   */
+  minVersion?: string;
+}
+
+/** A whole file weft owns (a skill's files, an agent, the instructions file). */
+export interface OwnedFile extends PlacementBase {
+  kind: "file";
+  path: string;
+  contents: string | Buffer;
+  executable?: boolean;
+}
+
+/** One key weft owns inside a shared config file, e.g. `mcpServers.<name>` in ~/.claude.json. */
+export interface OwnedEntry extends PlacementBase {
+  kind: "entry";
+  path: string;
+  format: ConfigFormat;
+  /** Key path from the document root to the owned value. */
+  key: string[];
+  value: unknown;
+}
+
+/** One element weft owns in an array inside a shared config file, e.g. a hook group. */
+export interface OwnedElement extends PlacementBase {
+  kind: "element";
+  path: string;
+  format: ConfigFormat;
+  /** Key path from the document root to the array. */
+  key: string[];
+  value: unknown;
+}
+
+export type ConfigFormat = "json" | "toml";
+
+/** A file of the plugin, as `ConfigCtx.files` lists it. */
+export interface SourceFile {
+  /** Path relative to the component's ref (a skill dir's `SKILL.md`, `scripts/x.py`, ...). */
+  rel: string;
+  contents: Buffer;
+  executable: boolean;
+}
+
+/**
+ * The machine being applied to, for harnesses whose config lives in an
+ * OS-specific place. On WSL, `windowsHome` is the Windows user profile as a
+ * Linux path (e.g. /mnt/c/Users/me), for Windows apps such as Claude Desktop.
+ */
+export interface Platform {
+  os: "darwin" | "linux" | "win32" | "other";
+  windowsHome?: string;
+}
+
+export interface ConfigCtx {
+  plugin: Plugin;
+  /** User config (under $HOME) or a project's config (under its root). */
+  scope: Scope;
+  platform: Platform;
+  /** Read one plugin file, relative to the plugin root. */
+  read(relPath: string): Buffer;
+  /** Every file under a plugin directory (or the single file `ref` names). */
+  files(ref: string): SourceFile[];
+}
+
+/**
+ * One harness's user-config layout. `place` returns where a component lands, or
+ * `[]` when the harness has no place for that kind (core reports the skip).
+ */
+export interface ConfigAdapter {
+  readonly target: Target;
+  /** Human-facing harness name, for messages. */
+  readonly name: string;
+  /**
+   * How to read the installed version, and the range this adapter's formats
+   * were verified against. Apply warns outside the range (an error with
+   * `--strict`). Omit for harnesses with no version-printing CLI.
+   */
+  readonly harness?: Pick<HarnessCompat, "name" | "versionCommand" | "range">;
+  place(component: Component, ctx: ConfigCtx): Placement[];
+}
+
+/** Copy every file of a component under `destDir`, keeping its layout and executable bits. */
+export function placeTree(ctx: ConfigCtx, ref: string, destDir: string): OwnedFile[] {
+  return ctx.files(ref).map((f) => ({
+    kind: "file",
+    path: `${destDir}/${f.rel}`,
+    contents: f.contents,
+    ...(f.executable ? { executable: true } : {}),
+  }));
+}
+
+/**
+ * A harness-neutral view of how to launch an MCP server, derived from its
+ * `server.json` (the registry's ServerJSON: packages[] / remotes[], or weft's
+ * bare `command` extension). Each harness renders this into its own shape.
+ */
+export type McpLaunch =
+  | { transport: "stdio"; command: string; args: string[]; env: Record<string, string> }
+  | { transport: "http" | "sse"; url: string; headers: Record<string, string> };
+
+export interface McpServer {
+  /** The short key harnesses register it under: the part of `name` after the last `/`. */
+  name: string;
+  launch: McpLaunch;
+}
+
+interface ServerJson {
+  name?: string;
+  packages?: Array<{
+    registryType?: string;
+    identifier?: string;
+    version?: string;
+    environmentVariables?: Array<{ name: string; value?: string; default?: string }>;
+  }>;
+  remotes?: Array<{
+    type?: string;
+    url?: string;
+    headers?: Array<{ name: string; value: string }>;
+  }>;
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+}
+
+const RUNNERS: Record<string, { command: string; args: (ident: string) => string[] }> = {
+  npm: { command: "npx", args: (ident) => ["-y", ident] },
+  pypi: { command: "uvx", args: (ident) => [ident] },
+  oci: { command: "docker", args: (ident) => ["run", "-i", "--rm", ident] },
+};
+
+/** Read a component's `server.json` and resolve how to launch it; null if it declares no way. */
+export function readMcpServer(ctx: ConfigCtx, ref: string): McpServer | null {
+  const server = JSON.parse(ctx.read(`${ref}/server.json`).toString("utf8")) as ServerJson;
+  const raw = server.name ?? ref;
+  const name = raw.slice(raw.lastIndexOf("/") + 1);
+  const launch = mcpLaunch(server);
+  return launch ? { name, launch } : null;
+}
+
+function mcpLaunch(server: ServerJson): McpLaunch | null {
+  if (server.command) {
+    return {
+      transport: "stdio",
+      command: server.command,
+      args: server.args ?? [],
+      env: server.env ?? {},
+    };
+  }
+  const remote = server.remotes?.[0];
+  if (remote?.url) {
+    const headers = Object.fromEntries((remote.headers ?? []).map((h) => [h.name, h.value]));
+    // The MCP standard's "streamable-http" is what every harness calls "http".
+    return { transport: remote.type === "sse" ? "sse" : "http", url: remote.url, headers };
+  }
+  const pkg = server.packages?.[0];
+  if (pkg?.identifier) {
+    const runner = RUNNERS[pkg.registryType ?? "npm"] ?? RUNNERS.npm;
+    const ident =
+      pkg.version && pkg.registryType !== "oci"
+        ? `${pkg.identifier}@${pkg.version}`
+        : pkg.identifier;
+    const env: Record<string, string> = {};
+    for (const v of pkg.environmentVariables ?? []) {
+      const value = v.value ?? v.default;
+      if (value !== undefined) env[v.name] = value;
+    }
+    return { transport: "stdio", command: runner.command, args: runner.args(ident), env };
+  }
+  return null;
+}
+
+/** Parse a canonical hooks.json component into `[event, group]` pairs, in file order. */
+export function readHookGroups(ctx: ConfigCtx, ref: string): [string, HookGroup][] {
+  const file = HooksFile.parse(JSON.parse(ctx.read(ref).toString("utf8")));
+  return Object.entries(file.hooks).flatMap(([event, groups]) =>
+    groups.map((g): [string, HookGroup] => [event, g]),
+  );
+}

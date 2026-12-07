@@ -1,28 +1,9 @@
 import { cpSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  type Component,
-  type ComponentKind,
-  kindOf,
-  leafNameOf,
-  refOf,
-} from "@michaelfromyeg/weft-schema";
+import { type Component, leafNameOf, refOf, withRef } from "@michaelfromyeg/weft-schema";
 import { type FetchedPlugin, fileAccessors } from "./loader";
 import { resolveDependency } from "./resolve";
-
-const KIND_KEY: Record<ComponentKind, string> = {
-  skill: "skill",
-  mcp: "mcp",
-  agent: "agent",
-  hook: "hook",
-  command: "command",
-  passthrough: "passthrough",
-};
-
-function rewriteRef(c: Component, newRef: string): Component {
-  return { ...c, [KIND_KEY[kindOf(c)]]: newRef } as Component;
-}
 
 const skipGit = (src: string): boolean => !/\/\.git(\/|$)/.test(src);
 
@@ -77,7 +58,7 @@ export async function resolveDependencies(
 
     const destBase = join("_deps", dp.name);
     cpSync(resolved.fb.root, join(merged, destBase), { recursive: true, filter: skipGit });
-    for (const c of selected) components.push(rewriteRef(c, join(destBase, refOf(c))));
+    for (const c of selected) components.push(withRef(c, join(destBase, refOf(c))));
 
     dependencies.push({ id: depId, range: dep.version ?? "*", resolvedSha: resolved.sha });
   }

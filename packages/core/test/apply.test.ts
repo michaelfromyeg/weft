@@ -1,0 +1,457 @@
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { claudeConfig } from "@michaelfromyeg/weft-adapter-claude";
+import { codexConfig } from "@michaelfromyeg/weft-adapter-codex";
+import { piConfig } from "@michaelfromyeg/weft-adapter-pi";
+import { afterAll, describe, expect, it } from "vitest";
+import { appliedSources, apply, unapply } from "../src/index";
+
+const dirs: string[] = [];
+afterAll(() => {
+  for (const d of dirs) rmSync(d, { recursive: true, force: true });
+});
+
+function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  dirs.push(dir);
+  return dir;
+}
+
+function writeFiles(root: string, files: Record<string, string>): void {
+  for (const [rel, contents] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), contents);
+  }
+}
+
+/** A plugin named `dots` (source id `com.me/dots`) with the given components and files. */
+function plugin(components: string[], files: Record<string, string>, name = "dots"): string {
+  const dir = tempDir("weft-apply-src-");
+  writeFiles(dir, {
+    "weft.yaml": `name: ${name}\nversion: "1.0.0"\nowner: { name: Me, namespace: com.me }\ncomponents:\n${components.map((c) => `  - ${c}\n`).join("")}`,
+    ...files,
+  });
+  return dir;
+}
+
+const read = (path: string) => readFileSync(path, "utf8");
+const readJson = (path: string) => JSON.parse(read(path));
+
+const SKILL = "---\nname: greet\ndescription: Greets the user warmly by name.\n---\nSay hi.\n";
+const TLDRAW = JSON.stringify({
+  name: "com.tldraw/tldraw",
+  description: "Draw on a tldraw canvas from the agent.",
+  remotes: [{ type: "streamable-http", url: "https://tldraw.example/mcp" }],
+});
+const AGENT_ENV_HOOK = JSON.stringify({
+  hooks: {
+    SessionStart: [{ hooks: [{ type: "command", command: "$HOME/bin/agent-env", timeout: 10 }] }],
+  },
+});
+
+describe("apply: placing each kind", () => {
+  it("copies a skill into ~/.claude/skills and the shared ~/.agents/skills", () => {
+    const src = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    const home = tempDir("weft-home-");
+
+    apply({ pluginDir: src, adapters: [claudeConfig, codexConfig], base: home });
+
+    expect([
+      read(join(home, ".claude/skills/greet/SKILL.md")),
+      read(join(home, ".agents/skills/greet/SKILL.md")),
+    ]).toEqual([SKILL, SKILL]);
+  });
+
+  it("installs instructions under each harness's own file name", () => {
+    const src = plugin(["instructions: AGENTS.md"], { "AGENTS.md": "Be concise.\n" });
+    const home = tempDir("weft-home-");
+
+    apply({ pluginDir: src, adapters: [claudeConfig, codexConfig], base: home });
+
+    expect([read(join(home, ".claude/CLAUDE.md")), read(join(home, ".codex/AGENTS.md"))]).toEqual([
+      "Be concise.\n",
+      "Be concise.\n",
+    ]);
+  });
+
+  it("adds an MCP server to ~/.claude.json and keeps the rest of the file", () => {
+    const src = plugin(["mcp: mcp/tldraw"], { "mcp/tldraw/server.json": TLDRAW });
+    const home = tempDir("weft-home-");
+    writeFiles(home, {
+      ".claude.json": JSON.stringify({ numStartups: 7, mcpServers: { mine: { command: "x" } } }),
+    });
+
+    apply({ pluginDir: src, adapters: [claudeConfig], base: home });
+
+    expect(readJson(join(home, ".claude.json"))).toEqual({
+      numStartups: 7,
+      mcpServers: {
+        mine: { command: "x" },
+        tldraw: { type: "http", url: "https://tldraw.example/mcp" },
+      },
+    });
+  });
+
+  it("adds an MCP server table to ~/.codex/config.toml, leaving comments and other tables alone", () => {
+    const src = plugin(["mcp: mcp/tldraw"], { "mcp/tldraw/server.json": TLDRAW });
+    const home = tempDir("weft-home-");
+    writeFiles(home, {
+      ".codex/config.toml": '# my settings\nmodel = "gpt-5"\n\n[tui]\ntheme = "dark"\n',
+    });
+
+    apply({ pluginDir: src, adapters: [codexConfig], base: home });
+
+    expect(read(join(home, ".codex/config.toml"))).toBe(
+      '# my settings\nmodel = "gpt-5"\n\n[tui]\ntheme = "dark"\n\n[mcp_servers.tldraw]\nurl = "https://tldraw.example/mcp"\n',
+    );
+  });
+
+  it("appends a hook group to ~/.claude/settings.json next to the user's own hooks", () => {
+    const src = plugin(["hook: hooks/agent-env.json"], { "hooks/agent-env.json": AGENT_ENV_HOOK });
+    const home = tempDir("weft-home-");
+    const userGroup = { hooks: [{ type: "command", command: "rex hook" }] };
+    writeFiles(home, {
+      ".claude/settings.json": JSON.stringify({ hooks: { SessionStart: [userGroup] } }),
+    });
+
+    apply({ pluginDir: src, adapters: [claudeConfig], base: home });
+
+    expect(readJson(join(home, ".claude/settings.json")).hooks.SessionStart).toEqual([
+      userGroup,
+      { hooks: [{ type: "command", command: "$HOME/bin/agent-env", timeout: 10 }] },
+    ]);
+  });
+
+  it("keeps a skill script executable", () => {
+    const src = plugin(["skill: skills/greet"], {
+      "skills/greet/SKILL.md": SKILL,
+      "skills/greet/run.sh": "#!/bin/sh\necho hi\n",
+    });
+    chmodSync(join(src, "skills/greet/run.sh"), 0o755);
+    const home = tempDir("weft-home-");
+
+    apply({ pluginDir: src, adapters: [claudeConfig], base: home });
+
+    expect(statSync(join(home, ".claude/skills/greet/run.sh")).mode & 0o777).toBe(0o755);
+  });
+
+  it("reports a component a harness has no place for", () => {
+    const src = plugin(["passthrough: run.sh\n    target: claude\n    kind: script"], {
+      "run.sh": "#!/bin/sh\n",
+    });
+    const home = tempDir("weft-home-");
+
+    const result = apply({ pluginDir: src, adapters: [claudeConfig], base: home });
+
+    expect(result.skipped).toEqual([
+      { component: "com.me/dots:run", kind: "passthrough", target: "claude" },
+    ]);
+  });
+});
+
+describe("apply: reconciling with an earlier apply", () => {
+  it("does nothing the second time", () => {
+    const src = plugin(["skill: skills/greet", "mcp: mcp/tldraw", "hook: hooks/agent-env.json"], {
+      "skills/greet/SKILL.md": SKILL,
+      "mcp/tldraw/server.json": TLDRAW,
+      "hooks/agent-env.json": AGENT_ENV_HOOK,
+    });
+    const home = tempDir("weft-home-");
+    apply({ pluginDir: src, adapters: [claudeConfig, codexConfig], base: home });
+
+    const second = apply({ pluginDir: src, adapters: [claudeConfig, codexConfig], base: home });
+
+    expect(second.actions).toEqual([]);
+  });
+
+  it("deletes a skill's files, and its emptied directory, once it is no longer declared", () => {
+    const home = tempDir("weft-home-");
+    const files = { "skills/greet/SKILL.md": SKILL, "AGENTS.md": "x\n" };
+    apply({
+      pluginDir: plugin(["skill: skills/greet", "instructions: AGENTS.md"], files),
+      adapters: [claudeConfig],
+      base: home,
+    });
+
+    apply({
+      pluginDir: plugin(["instructions: AGENTS.md"], files),
+      adapters: [claudeConfig],
+      base: home,
+    });
+
+    expect(existsSync(join(home, ".claude/skills/greet"))).toBe(false);
+  });
+
+  it("removes an MCP server it added once it is no longer declared, keeping the user's", () => {
+    const home = tempDir("weft-home-");
+    writeFiles(home, {
+      ".claude.json": JSON.stringify({ mcpServers: { mine: { command: "x" } } }),
+    });
+    const files = { "mcp/tldraw/server.json": TLDRAW, "AGENTS.md": "x\n" };
+    apply({
+      pluginDir: plugin(["mcp: mcp/tldraw", "instructions: AGENTS.md"], files),
+      adapters: [claudeConfig],
+      base: home,
+    });
+
+    apply({
+      pluginDir: plugin(["instructions: AGENTS.md"], files),
+      adapters: [claudeConfig],
+      base: home,
+    });
+
+    expect(readJson(join(home, ".claude.json")).mcpServers).toEqual({ mine: { command: "x" } });
+  });
+
+  it("removes an undeclared Codex MCP table without touching the rest of config.toml", () => {
+    const home = tempDir("weft-home-");
+    writeFiles(home, { ".codex/config.toml": 'model = "gpt-5"\n' });
+    const files = { "mcp/tldraw/server.json": TLDRAW, "AGENTS.md": "x\n" };
+    apply({
+      pluginDir: plugin(["mcp: mcp/tldraw", "instructions: AGENTS.md"], files),
+      adapters: [codexConfig],
+      base: home,
+    });
+
+    apply({
+      pluginDir: plugin(["instructions: AGENTS.md"], files),
+      adapters: [codexConfig],
+      base: home,
+    });
+
+    expect(read(join(home, ".codex/config.toml"))).toBe('model = "gpt-5"\n');
+  });
+
+  it("leaves an undeclared file in place when the user changed it since", () => {
+    const home = tempDir("weft-home-");
+    const files = { "skills/greet/SKILL.md": SKILL, "AGENTS.md": "x\n" };
+    apply({
+      pluginDir: plugin(["skill: skills/greet", "instructions: AGENTS.md"], files),
+      adapters: [claudeConfig],
+      base: home,
+    });
+    writeFileSync(join(home, ".claude/skills/greet/SKILL.md"), "my edits\n");
+
+    const result = apply({
+      pluginDir: plugin(["instructions: AGENTS.md"], files),
+      adapters: [claudeConfig],
+      base: home,
+    });
+
+    expect(result.actions).toEqual([
+      {
+        op: "keep",
+        path: join(home, ".claude/skills/greet/SKILL.md"),
+        note: "no longer declared, but changed since weft wrote it",
+      },
+    ]);
+  });
+
+  it("backs up a file it didn't place before replacing it", () => {
+    const home = tempDir("weft-home-");
+    writeFiles(home, { ".claude/CLAUDE.md": "hand-written\n" });
+
+    apply({
+      pluginDir: plugin(["instructions: AGENTS.md"], { "AGENTS.md": "x\n" }),
+      adapters: [claudeConfig],
+      base: home,
+    });
+
+    expect(read(join(home, ".weft/backup/.claude/CLAUDE.md"))).toBe("hand-written\n");
+  });
+
+  it("refuses to place what another source already applied", () => {
+    const home = tempDir("weft-home-");
+    apply({
+      pluginDir: plugin(["instructions: AGENTS.md"], { "AGENTS.md": "a\n" }, "one"),
+      adapters: [claudeConfig],
+      base: home,
+    });
+
+    expect(() =>
+      apply({
+        pluginDir: plugin(["instructions: AGENTS.md"], { "AGENTS.md": "b\n" }, "two"),
+        adapters: [claudeConfig],
+        base: home,
+      }),
+    ).toThrow("placement owned by another source");
+  });
+});
+
+describe("apply: dry run and unapply", () => {
+  it("writes nothing in a dry run, but reports what it would do", () => {
+    const src = plugin(["instructions: AGENTS.md"], { "AGENTS.md": "x\n" });
+    const home = tempDir("weft-home-");
+
+    const result = apply({ pluginDir: src, adapters: [claudeConfig], base: home, dryRun: true });
+
+    expect([
+      result.actions,
+      existsSync(join(home, ".claude")),
+      existsSync(join(home, ".weft")),
+    ]).toEqual([[{ op: "write", path: join(home, ".claude/CLAUDE.md") }], false, false]);
+  });
+
+  it("unapply removes every placement and forgets the source", () => {
+    const src = plugin(["skill: skills/greet", "mcp: mcp/tldraw"], {
+      "skills/greet/SKILL.md": SKILL,
+      "mcp/tldraw/server.json": TLDRAW,
+    });
+    const home = tempDir("weft-home-");
+    apply({ pluginDir: src, adapters: [claudeConfig], base: home });
+
+    unapply({ id: "com.me/dots", base: home });
+
+    expect([
+      existsSync(join(home, ".claude/skills")),
+      readJson(join(home, ".claude.json")),
+      appliedSources(home),
+    ]).toEqual([false, { mcpServers: {} }, []]);
+  });
+});
+
+describe("apply: harness versions", () => {
+  const tldrawPlugin = () => plugin(["mcp: mcp/tldraw"], { "mcp/tldraw/server.json": TLDRAW });
+
+  it("holds back a placement the installed harness is too old to read", () => {
+    const home = tempDir("weft-home-");
+
+    const result = apply({
+      pluginDir: tldrawPlugin(),
+      adapters: [piConfig],
+      base: home,
+      harnessVersions: { pi: "0.98.0" },
+    });
+
+    expect(result.versionSkips).toEqual([
+      {
+        component: "com.me/dots:tldraw",
+        target: "pi",
+        path: join(home, ".pi/agent/mcp.json"),
+        needs: "0.99.0",
+        have: "0.98.0",
+      },
+    ]);
+  });
+
+  it("still places it when the harness isn't installed, so it works on first launch", () => {
+    const home = tempDir("weft-home-");
+
+    apply({ pluginDir: tldrawPlugin(), adapters: [piConfig], base: home });
+
+    expect(readJson(join(home, ".pi/agent/mcp.json")).mcpServers).toEqual({
+      tldraw: { url: "https://tldraw.example/mcp" },
+    });
+  });
+
+  it("reports a harness outside its verified range without failing", () => {
+    const home = tempDir("weft-home-");
+
+    const result = apply({
+      pluginDir: tldrawPlugin(),
+      adapters: [codexConfig],
+      base: home,
+      harnessVersions: { codex: "0.150.0" },
+    });
+
+    expect(result.harnesses).toEqual([
+      {
+        target: "codex",
+        name: "Codex CLI",
+        range: ">=0.121.0 <0.140.0",
+        version: "0.150.0",
+        source: "declared",
+        satisfied: false,
+      },
+    ]);
+  });
+
+  it("fails without writing anything under --strict", () => {
+    const home = tempDir("weft-home-");
+
+    expect(() =>
+      apply({
+        pluginDir: tldrawPlugin(),
+        adapters: [codexConfig],
+        base: home,
+        harnessVersions: { codex: "0.150.0" },
+        strict: true,
+      }),
+    ).toThrow("harness versions (--strict)");
+    expect(existsSync(join(home, ".codex"))).toBe(false);
+  });
+});
+
+describe("apply: project scope", () => {
+  it("writes the project's own config files", () => {
+    const repo = plugin(["instructions: agents/AGENTS.md", "mcp: mcp/tldraw"], {
+      "agents/AGENTS.md": "Be concise.\n",
+      "mcp/tldraw/server.json": TLDRAW,
+    });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect([
+      read(join(repo, "AGENTS.md")),
+      read(join(repo, "CLAUDE.md")),
+      readJson(join(repo, ".mcp.json")).mcpServers.tldraw,
+    ]).toEqual([
+      "Be concise.\n",
+      "@AGENTS.md\n",
+      { type: "http", url: "https://tldraw.example/mcp" },
+    ]);
+  });
+
+  it("records paths relative to the project, so the ledger can be committed", () => {
+    const repo = plugin(["mcp: mcp/tldraw"], { "mcp/tldraw/server.json": TLDRAW });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(readJson(join(repo, ".weft/applied.json")).sources["com.me/dots"].placements).toEqual([
+      {
+        kind: "entry",
+        path: ".mcp.json",
+        format: "json",
+        key: ["mcpServers", "tldraw"],
+        value: { type: "http", url: "https://tldraw.example/mcp" },
+      },
+    ]);
+  });
+
+  it("leaves the plugin's own AGENTS.md alone when it is also where instructions go", () => {
+    const repo = plugin(["instructions: AGENTS.md"], { "AGENTS.md": "Be concise.\n" });
+    apply({ pluginDir: repo, adapters: [claudeConfig, codexConfig], scope: "project", base: repo });
+
+    unapply({ id: "com.me/dots", scope: "project", base: repo });
+
+    expect(read(join(repo, "AGENTS.md"))).toBe("Be concise.\n");
+  });
+
+  it("refuses to replace a CLAUDE.md that is the instructions' source with an import", () => {
+    const repo = plugin(["instructions: CLAUDE.md"], { "CLAUDE.md": "Be concise.\n" });
+
+    expect(() =>
+      apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo }),
+    ).toThrow("placement overwrites a source file");
+  });
+
+  it("keeps backups out of the project's commits", () => {
+    const repo = plugin(["mcp: mcp/tldraw"], { "mcp/tldraw/server.json": TLDRAW });
+    const placed = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    writeFiles(repo, { ".claude/skills/greet/SKILL.md": "mine\n" });
+
+    apply({ pluginDir: placed, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(read(join(repo, ".weft/.gitignore"))).toBe("backup/\n");
+  });
+});
