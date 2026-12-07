@@ -7,26 +7,48 @@ _Generated from the CLI definition by `weft docs` -- do not edit by hand._
 ```
 Author once, compile to every coding-agent harness. (weft v1.5.1)
 
-USAGE `weft init|validate|build|install|uninstall|update|import|marketplace|eval|publish|sign|verify|index|docs`
+USAGE `weft init|validate|build|install|uninstall|apply|unapply|update|import|marketplace|eval|publish|sign|verify|index|docs`
 
 COMMANDS
 
-         `init`    Scaffold a new plugin (weft.yaml + a sample skill)                               
-     `validate`    Statically validate a plugin (the valid badge)                                   
-        `build`    Compile a plugin (or a marketplace of plugins) to harness manifests              
-      `install`    Compile + place a plugin (or a whole marketplace) into harness scopes            
-    `uninstall`    Remove what install placed into this project (read from its weft.lock)           
-       `update`    Re-resolve refs, recompile, and re-place only artifacts whose hash changed       
-       `import`    Reverse-compile an existing native plugin/marketplace into a Weft plugin         
-  `marketplace`    Drive each harness's native marketplace CLI (register/install everywhere)        
-         `eval`    Run a component's evals against the real harnesses (reports UNTESTED honestly)   
-      `publish`    Run the deterministic publish gate (static valid + trace/output evals)           
-         `sign`    Sign weft.lock's artifact set (ed25519) -> weft.sig + weft.pub (the signed badge)
-       `verify`    Verify weft.sig against weft.lock and the on-disk artifacts                      
-        `index`    Build a metadata index from plugin dirs (optionally federating the MCP Registry) 
-         `docs`    Print the full CLI reference (a CLI map), generated from the command tree        
+         `init`    Scaffold a new plugin (weft.yaml + a sample skill)                                                                                                                      
+     `validate`    Statically validate a plugin (the valid badge)                                                                                                                          
+        `build`    Compile a plugin (or a marketplace of plugins) to harness manifests                                                                                                     
+      `install`    Compile + place a plugin (or a whole marketplace) into harness scopes                                                                                                   
+    `uninstall`    Remove what install placed into this project (read from its weft.lock)                                                                                                  
+        `apply`    Write a plugin into every harness's own user config (skills, agents, instructions, MCP servers, hooks), removing what an earlier apply placed that it no longer declares
+      `unapply`    Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots)                                                                                            
+       `update`    Re-resolve refs, recompile, and re-place only artifacts whose hash changed                                                                                              
+       `import`    Reverse-compile an existing native plugin/marketplace into a Weft plugin                                                                                                
+  `marketplace`    Drive each harness's native marketplace CLI (register/install everywhere)                                                                                               
+         `eval`    Run a component's evals against the real harnesses (reports UNTESTED honestly)                                                                                          
+      `publish`    Run the deterministic publish gate (static valid + trace/output evals)                                                                                                  
+         `sign`    Sign weft.lock's artifact set (ed25519) -> weft.sig + weft.pub (the signed badge)                                                                                       
+       `verify`    Verify weft.sig against weft.lock and the on-disk artifacts                                                                                                             
+        `index`    Build a metadata index from plugin dirs (optionally federating the MCP Registry)                                                                                        
+         `docs`    Print the full CLI reference (a CLI map), generated from the command tree                                                                                               
 
 Use `weft <command> --help` for more information about a command.
+```
+
+## `weft apply`
+
+Write a plugin into every harness's own user config (skills, agents, instructions, MCP servers, hooks), removing what an earlier apply placed that it no longer declares
+
+```
+Write a plugin into every harness's own user config (skills, agents, instructions, MCP servers, hooks), removing what an earlier apply placed that it no longer declares (weft apply v1.5.1)
+
+USAGE `weft apply [OPTIONS] [DIR]`
+
+ARGUMENTS
+
+  `DIR="."`    Plugin directory    
+
+OPTIONS
+
+   `--target`    Comma-separated harnesses (default: all)     
+  `--dry-run`    Show what would change; write nothing        
+     `--home`    Home directory to apply into (default: $HOME)
 ```
 
 ## `weft build`
@@ -215,6 +237,25 @@ USAGE `weft sign [OPTIONS] [DIR]`
 ARGUMENTS
 
   `DIR="."`    Plugin dir with weft.lock
+```
+
+## `weft unapply`
+
+Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots)
+
+```
+Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots) (weft unapply v1.5.1)
+
+USAGE `weft unapply [OPTIONS] [ID]`
+
+ARGUMENTS
+
+  `ID`    Plugin id; omit to list applied ids    
+
+OPTIONS
+
+  `--dry-run`    Show what would change; write nothing
+     `--home`    Home directory (default: $HOME)
 ```
 
 ## `weft uninstall`

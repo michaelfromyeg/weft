@@ -22,6 +22,8 @@ export {
   uninstall,
   update,
 } from "./api";
+export type { ApplyAction, ApplyOptions, ApplyResult, ApplySkip, UnapplyOptions } from "./apply";
+export { appliedSources, apply, LEDGER_FILE, unapply } from "./apply";
 export type {
   CompileOptions,
   CompileResult,

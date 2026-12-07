@@ -1,9 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { createPrivateKey, createPublicKey } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import {
+  type ApplyAction,
+  appliedSources,
+  apply,
   build,
   buildMarketplace,
   CompileError,
@@ -23,6 +26,7 @@ import {
   readLock,
   resolveSourceDir,
   signLock,
+  unapply,
   uninstall,
   update,
   verifyArtifacts,
@@ -40,7 +44,7 @@ import type { Scope, Target } from "@michaelfromyeg/weft-schema";
 import { defineCommand, runMain } from "citty";
 import { renderCliReference } from "./cli-docs";
 import { log } from "./logger";
-import { allDrivers, buildRegistry, parseList, parseTargets } from "./registry";
+import { allDrivers, buildRegistry, homeAdapters, parseList, parseTargets } from "./registry";
 import { printComparison, printDiagnostics, printEvalReport, printTrustSummary } from "./report";
 import { scaffoldPlugin } from "./scaffold";
 
@@ -748,6 +752,82 @@ const uninstallCmd = defineCommand({
   },
 });
 
+/** Print apply's actions as `  op  path [key]`, with the home dir shown as ~. */
+function printApplyActions(actions: ApplyAction[], home: string): void {
+  const tilde = (p: string) => (p.startsWith(`${home}/`) ? `~/${p.slice(home.length + 1)}` : p);
+  for (const a of actions) {
+    const key = a.key ? ` ${a.key.join(".")}` : "";
+    const note = a.note ? `  (${a.note})` : "";
+    const line = `  ${a.op.padEnd(6)} ${tilde(a.path)}${key}${note}`;
+    if (a.op === "keep") log.warn(line);
+    else log.info(line);
+  }
+}
+
+const applyCmd = defineCommand({
+  meta: {
+    name: "apply",
+    description:
+      "Write a plugin into every harness's own user config (skills, agents, instructions, MCP servers, hooks), removing what an earlier apply placed that it no longer declares",
+  },
+  args: {
+    dir: { type: "positional", required: false, default: ".", description: "Plugin directory" },
+    target: { type: "string", description: "Comma-separated harnesses (default: all)" },
+    "dry-run": { type: "boolean", description: "Show what would change; write nothing" },
+    home: { type: "string", description: "Home directory to apply into (default: $HOME)" },
+  },
+  run({ args }) {
+    try {
+      const home = resolve(args.home ?? homedir());
+      const dryRun = args["dry-run"] === true;
+      const res = apply({
+        pluginDir: resolve(args.dir),
+        adapters: homeAdapters(),
+        home,
+        dryRun,
+        ...(args.target ? { targets: parseTargets(args.target) } : {}),
+      });
+      log.data({ id: res.id, dryRun, actions: res.actions, skipped: res.skipped });
+      printApplyActions(res.actions, home);
+      for (const s of res.skipped)
+        log.debug(`  skip   ${s.component} (${s.kind}): no place in ${s.target}`);
+      const verb = dryRun ? "would make" : "made";
+      log.info(`${res.id}: ${verb} ${res.actions.length} change(s)`);
+    } catch (err) {
+      fail(err);
+    }
+  },
+});
+
+const unapplyCmd = defineCommand({
+  meta: {
+    name: "unapply",
+    description: "Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots)",
+  },
+  args: {
+    id: { type: "positional", required: false, description: "Plugin id; omit to list applied ids" },
+    "dry-run": { type: "boolean", description: "Show what would change; write nothing" },
+    home: { type: "string", description: "Home directory (default: $HOME)" },
+  },
+  run({ args }) {
+    try {
+      const home = resolve(args.home ?? homedir());
+      if (!args.id) {
+        const ids = appliedSources(home);
+        log.data({ applied: ids });
+        for (const id of ids) log.info(id);
+        return;
+      }
+      const actions = unapply({ id: args.id, home, dryRun: args["dry-run"] === true });
+      log.data({ id: args.id, actions });
+      printApplyActions(actions, home);
+      log.info(`${args.id}: ${actions.length} change(s)`);
+    } catch (err) {
+      fail(err);
+    }
+  },
+});
+
 const docsCmd = defineCommand({
   meta: {
     name: "docs",
@@ -898,6 +978,8 @@ const main = defineCommand({
     build: buildCmd,
     install: installCmd,
     uninstall: uninstallCmd,
+    apply: applyCmd,
+    unapply: unapplyCmd,
     update: updateCmd,
     import: importCmd,
     marketplace: marketplaceCmd,

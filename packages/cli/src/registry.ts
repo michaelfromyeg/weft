@@ -1,8 +1,12 @@
-import claudeAdapter from "@michaelfromyeg/weft-adapter-claude";
-import codexAdapter from "@michaelfromyeg/weft-adapter-codex";
+import claudeAdapter, { claudeHome } from "@michaelfromyeg/weft-adapter-claude";
+import codexAdapter, { codexHome } from "@michaelfromyeg/weft-adapter-codex";
 import copilotAdapter from "@michaelfromyeg/weft-adapter-copilot";
 import cursorAdapter from "@michaelfromyeg/weft-adapter-cursor";
-import { genericSkillsAdapter, type HarnessDriver } from "@michaelfromyeg/weft-adapter-kit";
+import {
+  genericSkillsAdapter,
+  type HarnessDriver,
+  type HomeAdapter,
+} from "@michaelfromyeg/weft-adapter-kit";
 import opencodeAdapter from "@michaelfromyeg/weft-adapter-opencode";
 import { AdapterRegistry } from "@michaelfromyeg/weft-core";
 import { drivers } from "@michaelfromyeg/weft-eval";
@@ -36,6 +40,11 @@ export function buildRegistry(): AdapterRegistry {
     registry.register(genericSkillsAdapter(a));
   }
   return registry;
+}
+
+/** Every harness `weft apply` can write user config for. */
+export function homeAdapters(): HomeAdapter[] {
+  return [claudeHome, codexHome];
 }
 
 /** The headless eval drivers, keyed by Target (from @michaelfromyeg/weft-eval). */
