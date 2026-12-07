@@ -18,6 +18,7 @@ import {
   type Scope,
 } from "@michaelfromyeg/weft-schema";
 import { renderAgentToml } from "./agent";
+import { CODEX_CLI } from "./harness";
 import { importCodex } from "./import";
 import { type McpServerConfig, mcpRunConfig, mcpServerName } from "./mcp";
 
@@ -157,12 +158,7 @@ const codexAdapter: HarnessAdapter = {
   version: "0.1.0",
   targetSchema: TARGET_SCHEMA,
   harness: {
-    name: "Codex CLI",
-    versionCommand: "codex --version",
-    // Format verified working from Codex CLI v0.121 (the marketplace release) through
-    // v0.139 (manual install test: marketplace add + plugin install). Bump the ceiling
-    // when re-verified against a newer line.
-    range: ">=0.121.0 <0.140.0",
+    ...CODEX_CLI,
     marketplace: {
       cli: {
         bin: "codex",

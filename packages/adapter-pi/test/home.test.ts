@@ -49,6 +49,7 @@ describe("piHome", () => {
       format: "json",
       key: ["mcpServers", "linear"],
       value: { url: "https://mcp.linear.app/mcp" },
+      minVersion: "0.99.0",
     });
   });
 

@@ -8,6 +8,7 @@ import {
 } from "@michaelfromyeg/weft-adapter-kit";
 import { kindOf, leafNameOf, refOf } from "@michaelfromyeg/weft-schema";
 import { renderAgentToml } from "./agent";
+import { CODEX_CLI } from "./harness";
 
 /**
  * Codex's `[mcp_servers.<name>]` table. Codex speaks stdio and streamable
@@ -35,6 +36,7 @@ function codexMcpTable(launch: McpLaunch): Record<string, unknown> | null {
 export const codexHome: HomeAdapter = {
   target: "codex",
   name: "Codex",
+  harness: CODEX_CLI,
   place(component, ctx) {
     const ref = refOf(component);
     const leaf = leafNameOf(component);

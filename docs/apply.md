@@ -31,6 +31,23 @@ ones are connectors added in the app), lives in `~/Library/Application Support/C
 on macOS, and is configured from WSL in the Windows profile, where its commands run
 on Windows.
 
+## Harness versions
+
+Apply runs each harness's version command (`claude --version`, `codex --version`,
+`pi --version`, `omp --version`) and compares it with the range weft's formats for
+that harness were verified against. `--verbose` lists what it found.
+
+- Not installed: everything is still written, so a fresh machine is configured
+  before the agent's first launch.
+- Outside the verified range: a warning. The config is still written, but the
+  harness may have moved its format since weft was last checked against it.
+- Older than a component needs (e.g. pi's `mcp.json` arrived in 0.99.0): that one
+  placement is skipped and reported, and removed if an earlier apply placed it.
+- `--strict` turns both into errors and writes nothing (useful in CI).
+- `--harness pi@1.8.0,codex@0.130.0` declares versions instead of detecting them.
+
+Antigravity and Claude Desktop have no version-printing CLI, so they aren't checked.
+
 ## Ownership
 
 Shared config files (`~/.claude.json`, `config.toml`, `settings.json`) are also

@@ -8,6 +8,7 @@ import {
   readMcpServer,
 } from "@michaelfromyeg/weft-adapter-kit";
 import { type Component, kindOf, leafNameOf, refOf } from "@michaelfromyeg/weft-schema";
+import { CLAUDE_CODE } from "./harness";
 
 /** Claude Code's `mcpServers` entry shape (as `claude mcp add-json` writes it). */
 export function claudeMcpEntry(launch: McpLaunch): Record<string, unknown> {
@@ -39,6 +40,7 @@ function placeMarkdown(ctx: HomeCtx, component: Component, dir: string): Placeme
 export const claudeHome: HomeAdapter = {
   target: "claude",
   name: "Claude Code",
+  harness: CLAUDE_CODE,
   place(component, ctx) {
     const ref = refOf(component);
     switch (kindOf(component)) {

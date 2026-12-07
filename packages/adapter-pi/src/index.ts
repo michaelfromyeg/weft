@@ -59,6 +59,8 @@ function ompMcpEntry(launch: McpLaunch): Record<string, unknown> {
 export const piHome: HomeAdapter = {
   target: "pi",
   name: "pi",
+  // Formats checked against pi 1.8.0's docs.
+  harness: { name: "pi", versionCommand: "pi --version", range: ">=1.0.0 <2.0.0" },
   place(component, ctx) {
     const ref = refOf(component);
     switch (kindOf(component)) {
@@ -69,7 +71,11 @@ export const piHome: HomeAdapter = {
       case "instructions":
         return [{ kind: "file", path: ".pi/agent/AGENTS.md", contents: ctx.read(ref) }];
       case "mcp":
-        return mcpEntry(ctx, ref, ".pi/agent/mcp.json", piMcpEntry);
+        // Built-in MCP support (and mcp.json) arrived in pi 0.99.0.
+        return mcpEntry(ctx, ref, ".pi/agent/mcp.json", piMcpEntry).map((p) => ({
+          ...p,
+          minVersion: "0.99.0",
+        }));
       default:
         return [];
     }
@@ -85,6 +91,8 @@ export const piHome: HomeAdapter = {
 export const ompHome: HomeAdapter = {
   target: "omp",
   name: "oh-my-pi",
+  // Formats checked against the omp 19.4 sources.
+  harness: { name: "oh-my-pi", versionCommand: "omp --version", range: ">=19.0.0 <20.0.0" },
   place(component, ctx) {
     const ref = refOf(component);
     switch (kindOf(component)) {

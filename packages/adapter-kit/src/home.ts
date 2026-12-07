@@ -1,5 +1,6 @@
 import type { Component, HookGroup, Plugin, Target } from "@michaelfromyeg/weft-schema";
 import { HooksFile } from "@michaelfromyeg/weft-schema";
+import type { HarnessCompat } from "./adapter";
 
 /**
  * `weft apply` writes a plugin straight into each harness's own user-level
@@ -12,8 +13,18 @@ import { HooksFile } from "@michaelfromyeg/weft-schema";
  */
 export type Placement = OwnedFile | OwnedEntry | OwnedElement;
 
+/** Shared by every placement kind. */
+interface PlacementBase {
+  /**
+   * The oldest harness version that reads this placement (e.g. pi's mcp.json
+   * arrived in 0.99.0). When the installed harness is older, apply skips it
+   * and says why; a harness that isn't installed still gets it.
+   */
+  minVersion?: string;
+}
+
 /** A whole file weft owns (a skill's files, an agent, the instructions file). */
-export interface OwnedFile {
+export interface OwnedFile extends PlacementBase {
   kind: "file";
   path: string;
   contents: string | Buffer;
@@ -21,7 +32,7 @@ export interface OwnedFile {
 }
 
 /** One key weft owns inside a shared config file, e.g. `mcpServers.<name>` in ~/.claude.json. */
-export interface OwnedEntry {
+export interface OwnedEntry extends PlacementBase {
   kind: "entry";
   path: string;
   format: ConfigFormat;
@@ -31,7 +42,7 @@ export interface OwnedEntry {
 }
 
 /** One element weft owns in an array inside a shared config file, e.g. a hook group. */
-export interface OwnedElement {
+export interface OwnedElement extends PlacementBase {
   kind: "element";
   path: string;
   format: ConfigFormat;
@@ -79,6 +90,12 @@ export interface HomeAdapter {
   readonly target: Target;
   /** Human-facing harness name, for messages. */
   readonly name: string;
+  /**
+   * How to read the installed version, and the range this adapter's formats
+   * were verified against. Apply warns outside the range (an error with
+   * `--strict`). Omit for harnesses with no version-printing CLI.
+   */
+  readonly harness?: Pick<HarnessCompat, "name" | "versionCommand" | "range">;
   place(component: Component, ctx: HomeCtx): Placement[];
 }
 

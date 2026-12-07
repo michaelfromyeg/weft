@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { claudeHome } from "@michaelfromyeg/weft-adapter-claude";
 import { codexHome } from "@michaelfromyeg/weft-adapter-codex";
+import { piHome } from "@michaelfromyeg/weft-adapter-pi";
 import { afterAll, describe, expect, it } from "vitest";
 import { appliedSources, apply, unapply } from "../src/index";
 
@@ -304,5 +305,77 @@ describe("apply: dry run and unapply", () => {
       readJson(join(home, ".claude.json")),
       appliedSources(home),
     ]).toEqual([false, { mcpServers: {} }, []]);
+  });
+});
+
+describe("apply: harness versions", () => {
+  const tldrawPlugin = () => plugin(["mcp: mcp/tldraw"], { "mcp/tldraw/server.json": TLDRAW });
+
+  it("holds back a placement the installed harness is too old to read", () => {
+    const home = tempDir("weft-home-");
+
+    const result = apply({
+      pluginDir: tldrawPlugin(),
+      adapters: [piHome],
+      home,
+      harnessVersions: { pi: "0.98.0" },
+    });
+
+    expect(result.versionSkips).toEqual([
+      {
+        component: "com.me/dots:tldraw",
+        target: "pi",
+        path: join(home, ".pi/agent/mcp.json"),
+        needs: "0.99.0",
+        have: "0.98.0",
+      },
+    ]);
+  });
+
+  it("still places it when the harness isn't installed, so it works on first launch", () => {
+    const home = tempDir("weft-home-");
+
+    apply({ pluginDir: tldrawPlugin(), adapters: [piHome], home });
+
+    expect(readJson(join(home, ".pi/agent/mcp.json")).mcpServers).toEqual({
+      tldraw: { url: "https://tldraw.example/mcp" },
+    });
+  });
+
+  it("reports a harness outside its verified range without failing", () => {
+    const home = tempDir("weft-home-");
+
+    const result = apply({
+      pluginDir: tldrawPlugin(),
+      adapters: [codexHome],
+      home,
+      harnessVersions: { codex: "0.150.0" },
+    });
+
+    expect(result.harnesses).toEqual([
+      {
+        target: "codex",
+        name: "Codex CLI",
+        range: ">=0.121.0 <0.140.0",
+        version: "0.150.0",
+        source: "declared",
+        satisfied: false,
+      },
+    ]);
+  });
+
+  it("fails without writing anything under --strict", () => {
+    const home = tempDir("weft-home-");
+
+    expect(() =>
+      apply({
+        pluginDir: tldrawPlugin(),
+        adapters: [codexHome],
+        home,
+        harnessVersions: { codex: "0.150.0" },
+        strict: true,
+      }),
+    ).toThrow("harness versions (--strict)");
+    expect(existsSync(join(home, ".codex"))).toBe(false);
   });
 });

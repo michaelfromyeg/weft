@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import type { HarnessAdapter } from "@michaelfromyeg/weft-adapter-kit";
+import type { HarnessAdapter, HarnessCompat } from "@michaelfromyeg/weft-adapter-kit";
 import type { Target } from "@michaelfromyeg/weft-schema";
 import semver from "semver";
 
@@ -44,8 +44,14 @@ export function detectHarnessVersion(versionCommand: string): string | null {
  * auto-detection; `detect=false` skips spawning the version command for hermetic
  * builds. Returns null for adapters that declare no `harness` block.
  */
+/** Anything that names a harness and its verified range: a plugin or a user-config adapter. */
+export interface HarnessSubject {
+  readonly target: Target;
+  readonly harness?: Pick<HarnessCompat, "name" | "versionCommand" | "range">;
+}
+
 export function checkHarness(
-  adapter: HarnessAdapter,
+  adapter: HarnessSubject,
   declared: string | undefined,
   detect: boolean,
 ): HarnessCheck | null {

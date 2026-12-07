@@ -782,23 +782,53 @@ const applyCmd = defineCommand({
     target: { type: "string", description: "Comma-separated harnesses (default: all)" },
     "dry-run": { type: "boolean", description: "Show what would change; write nothing" },
     home: { type: "string", description: "Home directory to apply into (default: $HOME)" },
+    harness: {
+      type: "string",
+      description:
+        "Declare installed harness version(s), e.g. `codex@0.130` (comma-separated), instead of detecting them",
+    },
+    strict: {
+      type: "boolean",
+      description:
+        "Fail, writing nothing, if a harness is outside weft's verified range or too old for a component",
+    },
   },
   run({ args }) {
     try {
       const home = resolve(args.home ?? homedir());
       const dryRun = args["dry-run"] === true;
+      const harnessVersions = parseHarnessVersions(args.harness);
       const res = apply({
         pluginDir: resolve(args.dir),
         adapters: homeAdapters(),
         home,
         dryRun,
         platform: detectPlatform(),
+        detectVersions: true,
+        strict: args.strict === true,
+        ...(harnessVersions ? { harnessVersions } : {}),
         ...(args.target ? { targets: parseTargets(args.target) } : {}),
       });
-      log.data({ id: res.id, dryRun, actions: res.actions, skipped: res.skipped });
+      log.data({
+        id: res.id,
+        dryRun,
+        actions: res.actions,
+        skipped: res.skipped,
+        harnesses: res.harnesses,
+        versionSkips: res.versionSkips,
+      });
+      for (const h of res.harnesses) {
+        log.debug(`  found  ${h.name} ${h.version ?? "(not installed)"}`);
+      }
+      reportHarness(res.harnesses);
       printApplyActions(res.actions, home);
       for (const s of res.skipped)
         log.debug(`  skip   ${s.component} (${s.kind}): no place in ${s.target}`);
+      for (const s of res.versionSkips) {
+        log.warn(
+          `  skip   ${s.component} for ${s.target}: needs ${s.needs}+, ${s.have} is installed`,
+        );
+      }
       const verb = dryRun ? "would make" : "made";
       log.info(`${res.id}: ${verb} ${res.actions.length} change(s)`);
     } catch (err) {

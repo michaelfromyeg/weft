@@ -46,9 +46,11 @@ ARGUMENTS
 
 OPTIONS
 
-   `--target`    Comma-separated harnesses (default: all)     
-  `--dry-run`    Show what would change; write nothing        
-     `--home`    Home directory to apply into (default: $HOME)
+   `--target`    Comma-separated harnesses (default: all)                                                             
+  `--dry-run`    Show what would change; write nothing                                                                
+     `--home`    Home directory to apply into (default: $HOME)                                                        
+  `--harness`    Declare installed harness version(s), e.g. `codex@0.130` (comma-separated), instead of detecting them
+   `--strict`    Fail, writing nothing, if a harness is outside weft's verified range or too old for a component
 ```
 
 ## `weft build`

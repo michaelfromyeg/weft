@@ -27,9 +27,11 @@ import {
   type Target,
   targetsOf,
 } from "@michaelfromyeg/weft-schema";
+import semver from "semver";
 import { staticPass } from "./compile";
 import { addElement, hasElement, openConfigDoc, removeElement } from "./config-doc";
 import { CompileError, type Diagnostic } from "./diagnostics";
+import { checkHarness, type HarnessCheck } from "./harness";
 import { sha256 } from "./hash";
 import { type FetchedPlugin, loadPluginDir } from "./loader";
 
@@ -50,11 +52,25 @@ export interface ApplySkip {
   target: Target;
 }
 
+/** A placement held back because the installed harness is older than it needs. */
+export interface VersionSkip {
+  component: string;
+  target: Target;
+  path: string;
+  /** The oldest version that reads it. */
+  needs: string;
+  /** The installed version. */
+  have: string;
+}
+
 export interface ApplyResult {
   /** The source id the ledger tracks this plugin under: `{namespace}/{name}`. */
   id: string;
   actions: ApplyAction[];
   skipped: ApplySkip[];
+  /** One per harness that declares a verified range: the version found and whether it fits. */
+  harnesses: HarnessCheck[];
+  versionSkips: VersionSkip[];
 }
 
 export interface ApplyOptions {
@@ -68,6 +84,13 @@ export interface ApplyOptions {
   dryRun?: boolean;
   /** The machine being applied to; default = this process's OS, with no Windows home. */
   platform?: HomePlatform;
+  /** Installed harness versions by target (e.g. {codex: "0.130.0"}); these skip detection. */
+  harnessVersions?: Partial<Record<Target, string>>;
+  /** Detect installed versions by running each harness's version command. Off by default
+   * so the library stays hermetic; the CLI turns it on. */
+  detectVersions?: boolean;
+  /** Fail, writing nothing, when a harness is outside its verified range or too old for a placement. */
+  strict?: boolean;
 }
 
 export interface UnapplyOptions {
@@ -112,19 +135,60 @@ export function apply(opts: ApplyOptions): ApplyResult {
   const wanted = opts.targets ? new Set(opts.targets) : null;
   const placements: Placement[] = [];
   const skipped: ApplySkip[] = [];
+  const harnesses: HarnessCheck[] = [];
+  const versionSkips: VersionSkip[] = [];
   for (const adapter of opts.adapters) {
     if (wanted && !wanted.has(adapter.target)) continue;
+    const check = checkHarness(
+      adapter,
+      opts.harnessVersions?.[adapter.target],
+      opts.detectVersions === true,
+    );
+    if (check) harnesses.push(check);
+    const installed = check?.version ?? null;
     for (const rc of pass.resolved) {
       if (!targetsOf(rc.component, ALL_TARGETS).includes(adapter.target)) continue;
       const placed = adapter.place(rc.component, ctx);
       if (placed.length === 0)
         skipped.push({ component: rc.id, kind: rc.kind, target: adapter.target });
-      placements.push(...placed.map((p) => ({ ...p, path: resolvePath(home, p.path) })));
+      for (const p of placed) {
+        const path = resolvePath(home, p.path);
+        if (installed && p.minVersion && semver.lt(installed, p.minVersion)) {
+          versionSkips.push({
+            component: rc.id,
+            target: adapter.target,
+            path,
+            needs: p.minVersion,
+            have: installed,
+          });
+          continue;
+        }
+        placements.push({ ...p, path });
+      }
     }
   }
 
+  if (opts.strict) failOnVersionProblems(harnesses, versionSkips);
   const actions = reconcile(pass.id, uniquePlacements(placements), home, opts.dryRun === true);
-  return { id: pass.id, actions, skipped };
+  return { id: pass.id, actions, skipped, harnesses, versionSkips };
+}
+
+function failOnVersionProblems(harnesses: HarnessCheck[], skips: VersionSkip[]): void {
+  const problems: Diagnostic[] = [
+    ...harnesses
+      .filter((h) => h.satisfied === false)
+      .map((h) => ({
+        severity: "error" as const,
+        where: h.target,
+        message: `${h.name} ${h.version} is outside the range weft has verified (${h.range})`,
+      })),
+    ...skips.map((s) => ({
+      severity: "error" as const,
+      where: s.path,
+      message: `${s.component} needs ${s.target} ${s.needs} or newer; ${s.have} is installed`,
+    })),
+  ];
+  if (problems.length > 0) throw new CompileError("harness versions (--strict)", problems);
 }
 
 /** Remove everything a source's earlier applies placed. */
