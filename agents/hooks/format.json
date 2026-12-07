@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/@michaelfromyeg/weft-schema@1/dist/schemas/hooks-json.schema.json",
+  "description": "Biome-format each file Claude Code edits (Claude's tool names and payload, so Claude only).",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format.sh\"",
+            "statusMessage": "Formatting with Biome"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "sources": {
+    "co.michaeldemar/weft-repo": {
+      "placements": [
+        {
+          "kind": "file",
+          "path": "CLAUDE.md",
+          "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
+        },
+        {
+          "kind": "element",
+          "path": ".claude/settings.json",
+          "format": "json",
+          "key": [
+            "hooks",
+            "PostToolUse"
+          ],
+          "value": {
+            "matcher": "Edit|Write|MultiEdit",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format.sh\"",
+                "statusMessage": "Formatting with Biome"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
