@@ -3,6 +3,7 @@ import {
   type ConfigCtx,
   type McpLaunch,
   type Placement,
+  placeFile,
   placeTree,
   readMcpServer,
 } from "@michaelfromyeg/weft-adapter-kit";
@@ -13,7 +14,7 @@ function placeMarkdownFile(ctx: ConfigCtx, component: Component, dir: string): P
   const files = ctx.files(refOf(component));
   const file = files.length === 1 ? files[0] : undefined;
   if (!file?.rel.endsWith(".md")) return [];
-  return [{ kind: "file", path: `${dir}/${leafNameOf(component)}.md`, contents: file.contents }];
+  return [placeFile(ctx, refOf(component), `${dir}/${leafNameOf(component)}.md`)];
 }
 
 function mcpEntry(ctx: ConfigCtx, ref: string, file: string, render: (l: McpLaunch) => unknown) {

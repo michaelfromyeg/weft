@@ -14,7 +14,7 @@ import type { HarnessCompat } from "./adapter";
  * each placement it made, and later edits or deletes only those, never the
  * rest of a file the harness or the user also writes.
  */
-export type Placement = OwnedFile | OwnedEntry | OwnedElement;
+export type Placement = OwnedFile | OwnedLink | OwnedEntry | OwnedElement;
 
 /** Shared by every placement kind. */
 interface PlacementBase {
@@ -32,6 +32,17 @@ export interface OwnedFile extends PlacementBase {
   path: string;
   contents: string | Buffer;
   executable?: boolean;
+}
+
+/**
+ * A symlink weft owns, pointing at a file or directory of the plugin, so the
+ * harness reads the source itself instead of a copy of it.
+ */
+export interface OwnedLink extends PlacementBase {
+  kind: "link";
+  path: string;
+  /** The linked file or directory, relative to the plugin root. */
+  source: string;
 }
 
 /** One key weft owns inside a shared config file, e.g. `mcpServers.<name>` in ~/.claude.json. */
@@ -79,6 +90,13 @@ export interface ConfigCtx {
   /** User config (under $HOME) or a project's config (under its root). */
   scope: Scope;
   platform: Platform;
+  /**
+   * Place verbatim sources (skill directories, Markdown agents and commands)
+   * as symlinks instead of copies. Set for a project whose plugin lives in the
+   * repo it configures, so the committed config doesn't duplicate its files.
+   * `placeTree` and `placeFile` honor it.
+   */
+  link: boolean;
   /** Read one plugin file, relative to the plugin root. */
   read(relPath: string): Buffer;
   /** Every file under a plugin directory (or the single file `ref` names). */
@@ -102,14 +120,30 @@ export interface ConfigAdapter {
   place(component: Component, ctx: ConfigCtx): Placement[];
 }
 
-/** Copy every file of a component under `destDir`, keeping its layout and executable bits. */
-export function placeTree(ctx: ConfigCtx, ref: string, destDir: string): OwnedFile[] {
+/**
+ * Place a component's directory at `destDir`: a link to it when `ctx.link`,
+ * otherwise a copy of every file, keeping its layout and executable bits.
+ */
+export function placeTree(ctx: ConfigCtx, ref: string, destDir: string): Placement[] {
+  if (ctx.link) return [{ kind: "link", path: destDir, source: ref }];
   return ctx.files(ref).map((f) => ({
     kind: "file",
     path: `${destDir}/${f.rel}`,
     contents: f.contents,
     ...(f.executable ? { executable: true } : {}),
   }));
+}
+
+/** Place one plugin file verbatim at `dest`: a link to it when `ctx.link`, otherwise a copy. */
+export function placeFile(ctx: ConfigCtx, ref: string, dest: string): Placement {
+  if (ctx.link) return { kind: "link", path: dest, source: ref };
+  const [file] = ctx.files(ref);
+  return {
+    kind: "file",
+    path: dest,
+    contents: file?.contents ?? ctx.read(ref),
+    ...(file?.executable ? { executable: true } : {}),
+  };
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   type ConfigCtx,
   type McpLaunch,
   type Placement,
+  placeFile,
   placeTree,
   readHookGroups,
   readMcpServer,
@@ -25,9 +26,7 @@ function placeMarkdown(ctx: ConfigCtx, component: Component, dir: string): Place
   const ref = refOf(component);
   const files = ctx.files(ref);
   if (files.length === 1 && files[0]?.rel.endsWith(".md")) {
-    return [
-      { kind: "file", path: `${dir}/${leafNameOf(component)}.md`, contents: files[0].contents },
-    ];
+    return [placeFile(ctx, ref, `${dir}/${leafNameOf(component)}.md`)];
   }
   return placeTree(ctx, ref, `${dir}/${leafNameOf(component)}`);
 }

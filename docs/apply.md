@@ -31,6 +31,14 @@ to the repo, and the next apply uses it to remove what `weft.yaml` dropped.
 `.weft/` from formatters (Biome, Prettier) as you would other generated files. This repo
 applies its own `AGENTS.md`, `CLAUDE.md` and Claude hook this way; see its `weft.yaml`.
 
+When the plugin lives in the repo it configures, skills and Markdown agents and
+commands are placed as relative symlinks to their source (`.claude/skills/review ->
+../../.agents/skills/review`) rather than copies, so the commit doesn't duplicate
+them and an edit to the source is live in every harness. A placement that lands on
+its own source is left alone: a skill in `.agents/skills` is already where Codex and
+pi look, and a `.claude/skills` that is itself a symlink to the skills directory
+already covers Claude. A plugin outside the repo is copied, as at the user scope.
+
 Instructions go to the repo's `AGENTS.md`, which Codex, pi and omp read, and
 `CLAUDE.md` becomes the one line `@AGENTS.md`, so the text lives in one file. If
 `weft.yaml` points `instructions` at `AGENTS.md`, that file is left as it is.

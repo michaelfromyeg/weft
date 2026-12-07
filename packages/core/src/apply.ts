@@ -1,17 +1,21 @@
 import {
   chmodSync,
-  copyFileSync,
+  cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
+  realpathSync,
   rmdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type {
   ConfigAdapter,
@@ -40,7 +44,7 @@ import { type FetchedPlugin, loadPluginDir } from "./loader";
 
 /** What apply did (or, in a dry run, would do) to one file. */
 export interface ApplyAction {
-  op: "write" | "delete" | "set" | "unset" | "add" | "remove" | "keep";
+  op: "write" | "link" | "delete" | "set" | "unset" | "add" | "remove" | "keep";
   path: string;
   /** Key path inside a config file, for set/unset/add/remove. */
   key?: string[];
@@ -109,6 +113,8 @@ export interface UnapplyOptions {
 /** One placement as the ledger remembers it: enough to find and safely undo it. */
 type LedgerRecord =
   | { kind: "file"; path: string; hash: string }
+  /** `target` is the link's text: the source, relative to the link's directory. */
+  | { kind: "link"; path: string; target: string }
   | {
       kind: "entry" | "element";
       path: string;
@@ -148,7 +154,8 @@ export function apply(opts: ApplyOptions): ApplyResult {
   if (pass.diagnostics.hasErrors)
     throw new CompileError("validation failed", pass.diagnostics.errors);
 
-  const ctx = configCtx(fb, scope, opts.platform ?? { os: currentOs() });
+  const link = scope === "project" && isWithin(realLocation(fb.root), realLocation(base));
+  const ctx = configCtx(fb, scope, link, opts.platform ?? { os: currentOs() });
   const sources = sourceFiles(fb, pass.resolved);
   const wanted = opts.targets ? new Set(opts.targets) : null;
   const placements: Placement[] = [];
@@ -169,12 +176,22 @@ export function apply(opts: ApplyOptions): ApplyResult {
       const placed = adapter.place(rc.component, ctx);
       if (placed.length === 0)
         skipped.push({ component: rc.id, kind: rc.kind, target: adapter.target });
-      for (const p of placed) {
-        const path = resolvePath(base, p.path);
+      for (const placement of placed) {
+        const path = resolvePath(base, placement.path);
+        const p: Placement =
+          placement.kind === "link"
+            ? { ...placement, path, source: join(fb.root, placement.source) }
+            : { ...placement, path };
         // In a project the plugin may live in the repo it configures, so a
-        // placement can land on its own source (AGENTS.md onto AGENTS.md).
-        // The source is the user's file, never weft's to manage or remove.
-        if (p.kind === "file" && sources.has(path)) {
+        // placement can land on its own source: AGENTS.md onto AGENTS.md, or
+        // a skill link onto the skill itself (Codex reads .agents/skills, or
+        // .claude/skills is already a symlink into the source). The source is
+        // the user's, never weft's to manage or remove.
+        // Resolve the directory, not the path itself, which may be a link this
+        // source placed on an earlier apply.
+        const real = join(realLocation(dirname(path)), basename(path));
+        if (p.kind === "link" && real === realLocation(p.source)) continue;
+        if (p.kind === "file" && sources.has(real)) {
           if (!readFileSync(path).equals(toBuffer(p.contents))) {
             throw new CompileError("placement overwrites a source file", [
               {
@@ -196,7 +213,7 @@ export function apply(opts: ApplyOptions): ApplyResult {
           });
           continue;
         }
-        placements.push({ ...p, path });
+        placements.push(p);
       }
     }
   }
@@ -250,23 +267,46 @@ function currentOs(): Platform["os"] {
   return os === "darwin" || os === "linux" || os === "win32" ? os : "other";
 }
 
-/** Absolute paths of every file the plugin's components are built from. */
+/** Real paths of every file the plugin's components are built from. */
 function sourceFiles(fb: FetchedPlugin, resolved: { component: Component }[]): Set<string> {
   const paths = new Set<string>();
   for (const { component } of resolved) {
     const ref = refOf(component);
     const abs = join(fb.root, ref);
     if (!existsSync(abs)) continue;
-    if (statSync(abs).isDirectory()) for (const rel of fb.list(ref)) paths.add(join(fb.root, rel));
-    else paths.add(abs);
+    if (statSync(abs).isDirectory()) {
+      for (const rel of fb.list(ref)) paths.add(realLocation(join(fb.root, rel)));
+    } else paths.add(realLocation(abs));
   }
   return paths;
 }
 
-function configCtx(fb: FetchedPlugin, scope: Scope, platform: Platform): ConfigCtx {
+/**
+ * Where a path really is once symlinks are followed: the real path of its
+ * nearest existing ancestor joined with the rest, so it also works for a
+ * path that doesn't exist yet.
+ */
+function realLocation(path: string): string {
+  const rest: string[] = [];
+  let current = path;
+  while (!existsSync(current)) {
+    const parent = dirname(current);
+    if (parent === current) return path;
+    rest.unshift(basename(current));
+    current = parent;
+  }
+  return join(realpathSync(current), ...rest);
+}
+
+function isWithin(path: string, dir: string): boolean {
+  return path === dir || path.startsWith(`${dir}${sep}`);
+}
+
+function configCtx(fb: FetchedPlugin, scope: Scope, link: boolean, platform: Platform): ConfigCtx {
   return {
     plugin: fb.plugin,
     scope,
+    link,
     platform,
     read: fb.read,
     files(ref: string): SourceFile[] {
@@ -291,8 +331,8 @@ function ledgerPath(base: string, p: string): string {
 }
 
 const placementId = (p: Placement | LedgerRecord): string =>
-  p.kind === "file"
-    ? `file:${p.path}`
+  p.kind === "file" || p.kind === "link"
+    ? `${p.kind}:${p.path}`
     : p.kind === "entry"
       ? `entry:${p.path}:${JSON.stringify(p.key)}`
       : `element:${p.path}:${JSON.stringify(p.key)}:${JSON.stringify(p.value)}`;
@@ -325,19 +365,25 @@ function samePlacement(a: Placement, b: Placement): boolean {
   if (a.kind === "file" && b.kind === "file") {
     return sha256(toBuffer(a.contents)) === sha256(toBuffer(b.contents));
   }
+  if (a.kind === "link" && b.kind === "link") return a.source === b.source;
   return "value" in a && "value" in b && isDeepStrictEqual(a.value, b.value);
 }
 
 function describe(p: Placement | LedgerRecord): string {
-  return p.kind === "file" ? p.path : `${p.path} ${p.key.join(".")}`;
+  return p.kind === "file" || p.kind === "link" ? p.path : `${p.path} ${p.key.join(".")}`;
 }
 
 function toBuffer(contents: string | Buffer): Buffer {
   return typeof contents === "string" ? Buffer.from(contents, "utf8") : contents;
 }
 
+/** A link's text: its source relative to the link's directory, so a committed link works in any checkout. */
+const linkTarget = (p: Extract<Placement, { kind: "link" }>): string =>
+  relative(dirname(p.path), p.source);
+
 function toRecord(p: Placement): LedgerRecord {
   if (p.kind === "file") return { kind: "file", path: p.path, hash: sha256(toBuffer(p.contents)) };
+  if (p.kind === "link") return { kind: "link", path: p.path, target: linkTarget(p) };
   return { kind: p.kind, path: p.path, format: p.format, key: p.key, value: p.value };
 }
 
@@ -355,9 +401,11 @@ function reconcile(id: string, desired: Placement[], base: string, dryRun: boole
 
   for (const record of stale) {
     if (record.kind === "file") actions.push(...removeFile(record, base, io));
+    if (record.kind === "link") actions.push(...removeLink(record, base, io));
   }
   for (const p of desired) {
     if (p.kind === "file") actions.push(...writeFile(p, previousIds.has(placementId(p)), base, io));
+    if (p.kind === "link") actions.push(...writeLink(p, base, io));
   }
   actions.push(...editConfigFiles(desired, stale, previousIds, io));
 
@@ -394,7 +442,10 @@ function checkOwnership(ledger: Ledger, id: string, desired: Placement[]): void 
 interface Io {
   /** `executable` undefined keeps the file's existing mode (shared config files). */
   write(path: string, contents: Buffer, executable?: boolean): void;
+  /** Replace whatever is at `path` (already backed up, if it needed to be) with a symlink. */
+  link(path: string, target: string): void;
   remove(path: string, base: string): void;
+  /** Copy a file or directory under .weft/backup before it is replaced. */
   backup(path: string, base: string): void;
 }
 
@@ -403,6 +454,11 @@ const REAL_IO: Io = {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, contents);
     if (executable !== undefined) chmodSync(path, executable ? 0o755 : 0o644);
+  },
+  link(path, target) {
+    rmSync(path, { recursive: true, force: true });
+    mkdirSync(dirname(path), { recursive: true });
+    symlinkSync(target, path);
   },
   remove(path, base) {
     rmSync(path, { force: true });
@@ -417,12 +473,12 @@ const REAL_IO: Io = {
     }
     const dest = join(base, ".weft", "backup", relative(base, path));
     mkdirSync(dirname(dest), { recursive: true });
-    copyFileSync(path, dest);
+    cpSync(path, dest, { recursive: true, verbatimSymlinks: true });
   },
 };
 
 const noop = (): void => undefined;
-const DRY_IO: Io = { write: noop, remove: noop, backup: noop };
+const DRY_IO: Io = { write: noop, link: noop, remove: noop, backup: noop };
 
 /** Remove directories left empty by a removal, up to (not including) `base`. */
 function pruneEmptyDirs(dir: string, base: string): void {
@@ -461,6 +517,57 @@ function writeFile(
   return [{ op: "write", path: p.path }];
 }
 
+/** The text of the symlink at `path`, or null when nothing or something else is there. */
+function readLink(path: string): string | null {
+  try {
+    return lstatSync(path).isSymbolicLink() ? readlinkSync(path) : null;
+  } catch {
+    return null;
+  }
+}
+
+function existsOrDangling(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function writeLink(p: Extract<Placement, { kind: "link" }>, base: string, io: Io): ApplyAction[] {
+  const target = linkTarget(p);
+  if (readLink(p.path) === target) return [];
+  // Anything else there (a copy an earlier apply or script made, a link
+  // elsewhere) is saved before the link replaces it.
+  const replacing = existsOrDangling(p.path) && readLink(p.path) === null;
+  if (replacing) io.backup(p.path, base);
+  io.link(p.path, target);
+  return [
+    {
+      op: "link",
+      path: p.path,
+      ...(replacing ? { note: "replaced what was there (backed up under .weft/backup)" } : {}),
+    },
+  ];
+}
+
+function removeLink(
+  record: Extract<LedgerRecord, { kind: "link" }>,
+  base: string,
+  io: Io,
+): ApplyAction[] {
+  const current = readLink(record.path);
+  if (current === record.target) {
+    io.remove(record.path, base);
+    return [{ op: "delete", path: record.path }];
+  }
+  if (!existsOrDangling(record.path)) return [];
+  return [
+    { op: "keep", path: record.path, note: "no longer declared, but changed since weft linked it" },
+  ];
+}
+
 function removeFile(
   record: Extract<LedgerRecord, { kind: "file" }>,
   base: string,
@@ -480,8 +587,8 @@ function removeFile(
   return [{ op: "delete", path: record.path }];
 }
 
-type ConfigPlacement = Exclude<Placement, { kind: "file" }>;
-type ConfigRecord = Exclude<LedgerRecord, { kind: "file" }>;
+type ConfigPlacement = Extract<Placement, { kind: "entry" | "element" }>;
+type ConfigRecord = Extract<LedgerRecord, { kind: "entry" | "element" }>;
 
 /** Apply every owned-key and owned-element change, one read and one write per config file. */
 function editConfigFiles(
@@ -502,8 +609,12 @@ function editConfigFiles(
     }
     return s;
   };
-  for (const r of stale) if (r.kind !== "file") slot(r.path, r.format).drop.push(r);
-  for (const p of desired) if (p.kind !== "file") slot(p.path, p.format).add.push(p);
+  for (const r of stale) {
+    if (r.kind === "entry" || r.kind === "element") slot(r.path, r.format).drop.push(r);
+  }
+  for (const p of desired) {
+    if (p.kind === "entry" || p.kind === "element") slot(p.path, p.format).add.push(p);
+  }
 
   const actions: ApplyAction[] = [];
   for (const [path, { format, add, drop }] of byPath) {

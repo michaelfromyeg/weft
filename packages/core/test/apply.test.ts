@@ -1,11 +1,14 @@
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -453,5 +456,111 @@ describe("apply: project scope", () => {
     apply({ pluginDir: placed, adapters: [claudeConfig], scope: "project", base: repo });
 
     expect(read(join(repo, ".weft/.gitignore"))).toBe("backup/\n");
+  });
+});
+
+describe("apply: linking a project's own sources", () => {
+  it("links a skill from .claude/skills when the plugin lives in the project", () => {
+    const repo = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(readlinkSync(join(repo, ".claude/skills/greet"))).toBe("../../skills/greet");
+  });
+
+  it("links a Markdown agent as a file", () => {
+    const repo = plugin(["agent: agents/reviewer.md"], {
+      "agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews a diff.\n---\nReview.\n",
+    });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(readlinkSync(join(repo, ".claude/agents/reviewer.md"))).toBe("../../agents/reviewer.md");
+  });
+
+  it("leaves a skill in .agents/skills as the source Codex reads, linking only Claude's copy", () => {
+    const repo = plugin(["skill: .agents/skills/greet"], {
+      ".agents/skills/greet/SKILL.md": SKILL,
+    });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig, codexConfig], scope: "project", base: repo });
+
+    expect([
+      lstatSync(join(repo, ".agents/skills/greet")).isDirectory(),
+      readlinkSync(join(repo, ".claude/skills/greet")),
+    ]).toEqual([true, "../../.agents/skills/greet"]);
+  });
+
+  it("changes nothing when .claude/skills is already a symlink to the skills directory", () => {
+    const repo = plugin(["skill: .agents/skills/greet"], {
+      ".agents/skills/greet/SKILL.md": SKILL,
+    });
+    mkdirSync(join(repo, ".claude"));
+    symlinkSync("../.agents/skills", join(repo, ".claude/skills"));
+
+    const res = apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect([res.actions, read(join(repo, ".agents/skills/greet/SKILL.md"))]).toEqual([[], SKILL]);
+  });
+
+  it("does nothing the second time", () => {
+    const repo = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    const again = apply({
+      pluginDir: repo,
+      adapters: [claudeConfig],
+      scope: "project",
+      base: repo,
+    });
+
+    expect(again.actions).toEqual([]);
+  });
+
+  it("records the link's relative text in the ledger", () => {
+    const repo = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(readJson(join(repo, ".weft/applied.json")).sources["com.me/dots"].placements).toEqual([
+      { kind: "link", path: ".claude/skills/greet", target: "../../skills/greet" },
+    ]);
+  });
+
+  it("removes the link once the skill is no longer declared", () => {
+    const repo = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+    writeFiles(repo, {
+      "weft.yaml":
+        'name: dots\nversion: "1.0.0"\nowner: { name: Me, namespace: com.me }\ncomponents: []\n',
+    });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect([
+      existsSync(join(repo, ".claude")),
+      existsSync(join(repo, "skills/greet/SKILL.md")),
+    ]).toEqual([false, true]);
+  });
+
+  it("backs up a copied skill directory before replacing it with a link", () => {
+    const repo = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    writeFiles(repo, { ".claude/skills/greet/SKILL.md": "an old copy\n" });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect([
+      readlinkSync(join(repo, ".claude/skills/greet")),
+      read(join(repo, ".weft/backup/.claude/skills/greet/SKILL.md")),
+    ]).toEqual(["../../skills/greet", "an old copy\n"]);
+  });
+
+  it("still copies when the plugin lives outside the project", () => {
+    const repo = tempDir("weft-repo-");
+    const src = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+
+    apply({ pluginDir: src, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(lstatSync(join(repo, ".claude/skills/greet")).isDirectory()).toBe(true);
   });
 });

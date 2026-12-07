@@ -14,6 +14,7 @@ function ctxWith(files: Record<string, string>, scope: Scope = "user"): ConfigCt
   return {
     plugin,
     scope,
+    link: false,
     platform: { os: "linux" },
     read: (rel) => Buffer.from(files[rel] ?? ""),
     files: (ref) =>

@@ -11,11 +11,12 @@ export type {
   OwnedElement,
   OwnedEntry,
   OwnedFile,
+  OwnedLink,
   Placement,
   Platform,
   SourceFile,
 } from "./config";
-export { placeTree, readHookGroups, readMcpServer } from "./config";
+export { placeFile, placeTree, readHookGroups, readMcpServer } from "./config";
 export type { HarnessDriver, RunOptions, ToolCall, Transcript } from "./driver";
 export type { Frontmatter } from "./frontmatter";
 export { parseFrontmatter, withFrontmatter } from "./frontmatter";

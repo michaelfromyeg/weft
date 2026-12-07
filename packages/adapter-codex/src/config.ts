@@ -2,6 +2,7 @@ import {
   type ConfigAdapter,
   type McpLaunch,
   parseFrontmatter,
+  placeFile,
   placeTree,
   readHookGroups,
   readMcpServer,
@@ -61,9 +62,7 @@ export const codexConfig: ConfigAdapter = {
       case "command": {
         const files = ctx.files(ref);
         if (ctx.scope !== "user" || files.length !== 1) return [];
-        return [
-          { kind: "file", path: `.codex/prompts/${leaf}.md`, contents: files[0]?.contents ?? "" },
-        ];
+        return [placeFile(ctx, ref, `.codex/prompts/${leaf}.md`)];
       }
       case "instructions":
         return [
