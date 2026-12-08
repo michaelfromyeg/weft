@@ -13,9 +13,7 @@ existing keys and signatures. So every file weft writes, and every hash it recor
 byte-identical to 1.x, and CLI messages are the same too. The exceptions are `--help`
 and argument-parsing errors, which now come from clap, and a few third-party parser
 error messages (serde_json's wording instead of JavaScriptCore's for a malformed
-`server.json`, for example). `weft import` was fixed after the port and no longer
-matches 1.x: a marketplace imports its plugins, and native values are type-checked
-rather than copied with JavaScript's semantics.
+`server.json`, for example).
 
 The modules that make this possible, and that new code should use for anything weft
 writes:
@@ -87,10 +85,14 @@ contain absolute paths. On Linux, create it once:
 Not covered by the corpus: `--help` output, `weft docs` (CI checks docs/cli.md is
 current), and `weft index --federate` (network; unit-tested on a canned response).
 
-## Known bugs carried over from 1.x
+## Bugs carried over from 1.x
 
-Ported as-is so the corpus stayed a faithful oracle; each is worth fixing now:
-
-- `weft import` of a marketplace writes a `marketplace.yaml` whose entries point at
-  `./plugins/<name>` under the output directory, but never imports those plugins, so
-  the result doesn't build (`golden/expected/import/round-trip-claude.txt`).
+The port kept 1.x's bugs so the corpus stayed a faithful oracle, then fixed them right
+after the cutover, each with a golden case or test that fails without the fix:
+`depends` resolves transitively and reports cycles, the merged dependency tree is
+cleaned up, `weft import` of a marketplace imports its plugins and type-checks native
+values, `jsonSchema` assertions validate against the schema, eval tells run failures
+from install failures, `--compare` cleans up its worktree, `publish` says when it skips
+the scan, and a few adapter details (opencode `args`, Codex's own skill sidecar and
+empty category, an empty `env`). Since those fixes, weft no longer matches 1.x byte for
+byte in exactly those places.
