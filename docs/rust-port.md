@@ -31,11 +31,16 @@ writes:
 - `js`: JavaScript truthiness, `String()`, `trim`, deep equality.
 - TOML is edited line by line with a port of smol-toml's stringify, so a user's comments
   and layout survive exactly as before.
+- YAML config files (oh-my-pi's `config.yml`) are edited through a port of the `yaml`
+  package's document model (`yaml::doc`, over a port of its lexer and CST parser), which
+  keeps comments, blank lines and scalar styles where the package does. Tags,
+  directives, several documents and keys that are collections or aliases are refused,
+  so apply reports an error instead of rewriting such a file.
 
 Differential tests in `crates/weft/tests` hold data recorded from the TypeScript
 libraries: 1500 values through `YAML.stringify`, 1555 documents through `YAML.parse`,
-2800 valid and mutated manifests through the zod schemas, and the six published JSON
-Schemas. One known difference: the `yaml` package rejects tab-indented lines, and the
+2800 valid and mutated manifests through the zod schemas, 1700 YAML documents edited
+with `setIn`/`deleteIn`, and the six published JSON Schemas. One known difference: the `yaml` package rejects tab-indented lines, and the
 Rust parser accepts them.
 
 ## Decisions

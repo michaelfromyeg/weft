@@ -1,6 +1,6 @@
 //! A config file weft edits in place: one the harness or the user also writes, so weft
 //! changes only the keys it owns and keeps everything else (TOML comments and layout
-//! outside the tables it touches, YAML comments before the content).
+//! outside the tables it touches, YAML comments and styles).
 
 use std::sync::LazyLock;
 
@@ -30,7 +30,7 @@ impl ConfigDoc {
         match self {
             ConfigDoc::Json(d) => get_root_or_in(&d.root, key),
             ConfigDoc::Toml(d) => d.get(key),
-            ConfigDoc::Yaml(d) => get_root_or_in(&d.root, key),
+            ConfigDoc::Yaml(d) => d.get(key),
         }
     }
 
@@ -41,12 +41,7 @@ impl ConfigDoc {
                 Ok(())
             }
             ConfigDoc::Toml(d) => d.set(key, value),
-            ConfigDoc::Yaml(d) => {
-                if !key.is_empty() {
-                    set_in(&mut d.root, key, value);
-                }
-                Ok(())
-            }
+            ConfigDoc::Yaml(d) => d.set(key, &value),
         }
     }
 
@@ -57,10 +52,7 @@ impl ConfigDoc {
                 Ok(())
             }
             ConfigDoc::Toml(d) => d.unset(key),
-            ConfigDoc::Yaml(d) => {
-                unset_in(&mut d.root, key);
-                Ok(())
-            }
+            ConfigDoc::Yaml(d) => d.unset(key),
         }
     }
 
@@ -564,67 +556,58 @@ fn toml_table(table_key: &str, obj: &Map<String, Value>, prefix: &str) -> String
 
 // --- YAML ---------------------------------------------------------------------------
 
-/// YAML is re-emitted from its values, keeping the comment block before the content
-/// (directly before it, or as a document comment set off by a blank line).
+/// YAML edited through a port of the `yaml` package's document model, which keeps
+/// comments and the layout of everything weft doesn't touch.
 pub struct YamlDoc {
-    root: Map<String, Value>,
-    leading_comment: Option<(String, bool)>,
+    doc: crate::yaml::Document,
 }
 
 impl YamlDoc {
     fn new(text: &str, path: &str) -> Result<Self> {
-        let root =
-            match crate::yaml::parse(text).map_err(|e| Error::msg(format!("{path}: {}", e.0)))? {
-                Value::Null => Map::new(),
-                Value::Object(m) => m,
-                _ => {
-                    return Err(Error::msg(format!(
-                        "{path}: expected a mapping at the top level"
-                    )));
-                }
-            };
-        Ok(YamlDoc {
-            root,
-            leading_comment: leading_comment(text),
-        })
+        let value = crate::yaml::parse(text).map_err(|e| Error::msg(format!("{path}: {}", e.0)))?;
+        if !matches!(value, Value::Null | Value::Object(_)) {
+            return Err(Error::msg(format!(
+                "{path}: expected a mapping at the top level"
+            )));
+        }
+        let doc = crate::yaml::parse_document(text)
+            .map_err(|e| Error::msg(format!("{path}: weft can't edit YAML that uses {}", e.0)))?;
+        // A last guard against rewriting a file the model read differently.
+        if doc.to_js() != value {
+            return Err(Error::msg(format!(
+                "{path}: weft can't edit this YAML without changing its meaning"
+            )));
+        }
+        Ok(YamlDoc { doc })
+    }
+
+    fn get(&self, key: &[String]) -> Option<Value> {
+        match self.doc.to_js() {
+            Value::Object(root) => get_root_or_in(&root, key),
+            _ => get_root_or_in(&Map::new(), key),
+        }
+    }
+
+    fn set(&mut self, key: &[String], value: &Value) -> Result<()> {
+        if key.is_empty() {
+            return Ok(());
+        }
+        self.doc.set_in(key, value).map_err(Error::msg)?;
+        self.doc.check_aliases().map_err(Error::msg)
+    }
+
+    fn unset(&mut self, key: &[String]) -> Result<()> {
+        self.doc.delete_in(key).map_err(Error::msg)?;
+        self.doc.check_aliases().map_err(Error::msg)
     }
 
     fn serialize(&self) -> String {
-        if self.root.is_empty() {
-            return String::new();
-        }
-        let body = crate::yaml::stringify(&Value::Object(self.root.clone()));
-        match &self.leading_comment {
-            Some((comment, true)) => format!("{comment}\n\n{body}"),
-            Some((comment, false)) => format!("{comment}\n{body}"),
-            None => body,
+        match self.doc.to_js() {
+            Value::Null => String::new(),
+            Value::Object(root) if root.is_empty() => String::new(),
+            _ => crate::yaml::stringify_document(&self.doc),
         }
     }
-}
-
-/// The comment lines at the top of a YAML document, and whether a blank line separates
-/// them from the content (which makes them the document's comment).
-fn leading_comment(text: &str) -> Option<(String, bool)> {
-    let mut comments = Vec::new();
-    let mut blank_after = false;
-    for line in text.lines() {
-        let t = line.trim();
-        if t.starts_with('#') {
-            if blank_after {
-                // Another comment block after a blank line belongs to the content.
-                comments.push(String::new());
-                blank_after = false;
-            }
-            comments.push(format!("#{}", t.trim_start_matches('#')));
-        } else if t.is_empty() {
-            if !comments.is_empty() {
-                blank_after = true;
-            }
-        } else {
-            break;
-        }
-    }
-    (!comments.is_empty()).then(|| (comments.join("\n"), blank_after))
 }
 
 #[cfg(test)]
