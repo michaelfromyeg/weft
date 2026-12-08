@@ -31,3 +31,9 @@ pub fn to_string(value: &Value) -> String {
         Value::Object(_) => "[object Object]".into(),
     }
 }
+
+/// `String.prototype.trim()`: JavaScript's whitespace set differs from Rust's
+/// `char::is_whitespace` (it includes U+FEFF and excludes U+0085).
+pub fn trim(s: &str) -> &str {
+    s.trim_matches(|c: char| c == '\u{feff}' || (c != '\u{85}' && c.is_whitespace()))
+}

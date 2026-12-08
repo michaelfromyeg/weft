@@ -2,7 +2,11 @@
 //! `HarnessAdapter` trait.
 
 pub mod claude;
+pub mod codex;
+pub mod copilot;
+pub mod cursor;
 pub mod generic;
+pub mod opencode;
 
 use crate::kit::HarnessAdapter;
 
@@ -32,7 +36,13 @@ pub fn registry() -> Registry {
         ("amp", ".agents", "~/.config/agents"),
         ("aider", ".aider-desk", "~/.aider-desk"),
     ];
-    let mut adapters: Vec<Box<dyn HarnessAdapter>> = vec![Box::new(claude::Claude::default())];
+    let mut adapters: Vec<Box<dyn HarnessAdapter>> = vec![
+        Box::new(claude::Claude::default()),
+        Box::new(codex::Codex::default()),
+        Box::new(cursor::Cursor::default()),
+        Box::new(copilot::Copilot::default()),
+        Box::new(opencode::Opencode::default()),
+    ];
     for (target, project_root, global_root) in generic {
         adapters.push(Box::new(generic::GenericSkills {
             target,

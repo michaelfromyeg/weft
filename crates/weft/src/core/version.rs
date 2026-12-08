@@ -9,10 +9,17 @@ pub const WEFT_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// node-semver's `coerce`: the first `major[.minor[.patch]]` in a string.
 pub fn coerce(s: &str) -> Option<(u64, u64, u64)> {
     static COERCE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?:^|[^\d])(\d{1,16})(?:\.(\d{1,16}))?(?:\.(\d{1,16}))?(?:$|[^\d])").unwrap()
+        Regex::new(r"(?:^|[^0-9])([0-9]{1,16})(?:\.([0-9]{1,16}))?(?:\.([0-9]{1,16}))?(?:$|[^0-9])")
+            .unwrap()
     });
     let caps = COERCE.captures(s)?;
-    let part = |i: usize| caps.get(i).map_or(Some(0), |m| m.as_str().parse().ok());
+    // node-semver then parses the parts strictly, so a leading zero ("2026.12.04") or a
+    // number past MAX_SAFE_INTEGER makes the whole coercion fail.
+    let part = |i: usize| match caps.get(i).map(|m| m.as_str()) {
+        None => Some(0),
+        Some(p) if p.len() > 1 && p.starts_with('0') => None,
+        Some(p) => p.parse().ok().filter(|n| *n <= 9_007_199_254_740_991),
+    };
     Some((part(1)?, part(2)?, part(3)?))
 }
 
@@ -42,6 +49,16 @@ mod tests {
     #[test]
     fn coerce_finds_a_version_inside_text() {
         assert_eq!(coerce("codex-cli 0.130.0"), Some((0, 130, 0)));
+    }
+
+    #[test]
+    fn coerce_rejects_a_part_with_a_leading_zero() {
+        assert_eq!(coerce("2026.12.04-3564be9"), None);
+    }
+
+    #[test]
+    fn coerce_rejects_a_part_past_the_safe_integer_range() {
+        assert_eq!(coerce("9007199254740992.0.0"), None);
     }
 
     #[test]

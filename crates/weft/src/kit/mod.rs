@@ -2,6 +2,9 @@
 //! what adapters build with.
 
 pub mod frontmatter;
+pub mod mcp;
+
+use serde_json::{Map, Value, json};
 
 use crate::core::diagnostics::{Error, Result};
 use crate::core::loader::FetchedPlugin;
@@ -48,6 +51,50 @@ impl Artifact {
 /// `JSON.stringify(value, null, 2) + "\n"`, how every JSON manifest is written.
 pub fn json_file(value: &serde_json::Value) -> Vec<u8> {
     crate::json::to_pretty_file(value).into_bytes()
+}
+
+/// `{ name, email? }`, the author/owner object most manifests use.
+pub fn author(name: &str, email: Option<&str>) -> Value {
+    match email.filter(|e| !e.is_empty()) {
+        Some(email) => json!({ "name": name, "email": email }),
+        None => json!({ "name": name }),
+    }
+}
+
+/// Insert a string when it is present and non-empty (JavaScript's `if (value)`).
+pub fn insert_opt(map: &mut Map<String, Value>, key: &str, value: Option<&str>) {
+    if let Some(v) = value.filter(|v| !v.is_empty()) {
+        map.insert(key.into(), v.into());
+    }
+}
+
+/// Owned strings, for marketplace CLI argument lists.
+pub fn strings(items: &[&str]) -> Vec<String> {
+    items.iter().map(|s| s.to_string()).collect()
+}
+
+/// A catalog's plugin entry in the common shape: `name`, `source`, then whichever of
+/// `description`, `version`, `category` and `tags` are set.
+pub fn catalog_plugin(entry: &CatalogEntry, source: String) -> Value {
+    let mut p = Map::new();
+    p.insert("name".into(), entry.name.clone().into());
+    p.insert("source".into(), source.into());
+    insert_opt(&mut p, "description", entry.description.as_deref());
+    insert_opt(&mut p, "version", entry.version.as_deref());
+    insert_opt(&mut p, "category", entry.category.as_deref());
+    if let Some(tags) = &entry.tags {
+        p.insert("tags".into(), json!(tags));
+    }
+    Value::Object(p)
+}
+
+/// `source` with a `./` prefix, as Claude-style catalogs write it.
+pub fn dot_relative(source: &str) -> String {
+    if source.starts_with("./") {
+        source.to_string()
+    } else {
+        format!("./{source}")
+    }
 }
 
 /// Install directories for one harness at one scope.

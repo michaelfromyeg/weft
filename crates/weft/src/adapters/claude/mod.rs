@@ -2,12 +2,13 @@
 
 pub mod mcp;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::core::diagnostics::Result;
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, MarketplaceSupport,
-    PluginCtx, ResolvedMarketplace, Scope, copy_dir, copy_file_or_dir, json_file,
+    PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir, copy_file_or_dir,
+    dot_relative, insert_opt, json_file, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -42,18 +43,6 @@ impl Default for Claude {
                 }),
             },
         }
-    }
-}
-
-pub fn strings(items: &[&str]) -> Vec<String> {
-    items.iter().map(|s| s.to_string()).collect()
-}
-
-/// `{ name, email? }`.
-pub fn author(name: &str, email: Option<&str>) -> Value {
-    match email.filter(|e| !e.is_empty()) {
-        Some(email) => json!({ "name": name, "email": email }),
-        None => json!({ "name": name }),
     }
 }
 
@@ -150,23 +139,7 @@ impl HarnessAdapter for Claude {
         let plugins: Vec<Value> = marketplace
             .entries
             .iter()
-            .map(|entry| {
-                let mut p = Map::new();
-                p.insert("name".into(), entry.name.clone().into());
-                let source = if entry.source.starts_with("./") {
-                    entry.source.clone()
-                } else {
-                    format!("./{}", entry.source)
-                };
-                p.insert("source".into(), source.into());
-                insert_opt(&mut p, "description", entry.description.as_deref());
-                insert_opt(&mut p, "version", entry.version.as_deref());
-                insert_opt(&mut p, "category", entry.category.as_deref());
-                if let Some(tags) = &entry.tags {
-                    p.insert("tags".into(), json!(tags));
-                }
-                Value::Object(p)
-            })
+            .map(|entry| catalog_plugin(entry, dot_relative(&entry.source)))
             .collect();
         let mut catalog = Map::new();
         catalog.insert("name".into(), marketplace.name.clone().into());
@@ -188,24 +161,7 @@ impl HarnessAdapter for Claude {
     }
 }
 
-/// Insert a string when it is present and non-empty (JavaScript's `if (value)`).
-pub fn insert_opt(map: &mut Map<String, Value>, key: &str, value: Option<&str>) {
-    if let Some(v) = value.filter(|v| !v.is_empty()) {
-        map.insert(key.into(), v.into());
-    }
-}
-
-/// Every MCP component's runnable config, keyed by server name. A `server.json` that
-/// doesn't parse is skipped; validation already reported it.
+/// Every MCP component's runnable config, keyed by server name.
 pub fn mcp_servers(plugin: &Plugin, ctx: &PluginCtx) -> Map<String, Value> {
-    let mut servers = Map::new();
-    for c in plugin.components.iter().filter(|c| c.kind() == "mcp") {
-        let Ok(text) = ctx.read_string(&format!("{}/server.json", c.reference())) else {
-            continue;
-        };
-        if let Ok(server) = serde_json::from_str::<Value>(&text) {
-            servers.insert(mcp::server_name(&server), mcp::run_config(&server));
-        }
-    }
-    servers
+    crate::kit::mcp::servers(plugin, ctx, |server| Some(mcp::run_config(server)))
 }

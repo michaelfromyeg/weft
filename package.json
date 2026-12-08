@@ -21,7 +21,7 @@
     "test:coverage": "vitest run --coverage",
     "docs:cli": "bun packages/cli/src/index.ts docs --out docs/cli.md",
     "golden": "bun build --compile packages/cli/src/index.ts --outfile target/weft-ts > /dev/null && cargo xtask golden",
-    "golden:rust": "cargo build -q -p weft && cargo xtask golden --cli target/debug/weft --variant rust cli/ build/check-drift build/dependency-cycle build/glob-matches-nothing build/globs-outside-git build/harness-not-installed build/invalid-plugin build/local-dependency build/marketplace-bare build/remote-file-url",
+    "golden:rust": "cargo build -q -p weft && cargo xtask golden --cli target/debug/weft --variant rust cli/ build/",
     "prepare": "simple-git-hooks || true"
   },
   "simple-git-hooks": {
