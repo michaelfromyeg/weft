@@ -14,6 +14,7 @@ function ctxOn(platform: Platform, serverJson: unknown): ConfigCtx {
     plugin,
     scope: "user",
     link: false,
+    targets: [],
     platform,
     read: () => Buffer.from(JSON.stringify(serverJson)),
     files: () => [],

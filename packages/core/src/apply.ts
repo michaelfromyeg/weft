@@ -155,9 +155,10 @@ export function apply(opts: ApplyOptions): ApplyResult {
     throw new CompileError("validation failed", pass.diagnostics.errors);
 
   const link = scope === "project" && isWithin(realLocation(fb.root), realLocation(base));
-  const ctx = configCtx(fb, scope, link, opts.platform ?? { os: currentOs() });
-  const sources = sourceFiles(fb, pass.resolved);
   const wanted = opts.targets ? new Set(opts.targets) : null;
+  const targets = opts.adapters.map((a) => a.target).filter((t) => !wanted || wanted.has(t));
+  const ctx = configCtx(fb, { scope, link, targets }, opts.platform ?? { os: currentOs() });
+  const sources = sourceFiles(fb, pass.resolved);
   const placements: Placement[] = [];
   const skipped: ApplySkip[] = [];
   const harnesses: HarnessCheck[] = [];
@@ -302,11 +303,14 @@ function isWithin(path: string, dir: string): boolean {
   return path === dir || path.startsWith(`${dir}${sep}`);
 }
 
-function configCtx(fb: FetchedPlugin, scope: Scope, link: boolean, platform: Platform): ConfigCtx {
+function configCtx(
+  fb: FetchedPlugin,
+  run: Pick<ConfigCtx, "scope" | "link" | "targets">,
+  platform: Platform,
+): ConfigCtx {
   return {
     plugin: fb.plugin,
-    scope,
-    link,
+    ...run,
     platform,
     read: fb.read,
     files(ref: string): SourceFile[] {
@@ -393,7 +397,8 @@ function reconcile(id: string, desired: Placement[], base: string, dryRun: boole
   const previous = ledger.sources[id]?.placements ?? [];
   const previousIds = new Set(previous.map(placementId));
   const desiredIds = new Set(desired.map(placementId));
-  checkOwnership(ledger, id, desired);
+  const owned = desired.filter((p) => !(p.kind === "entry" && p.shared));
+  checkOwnership(ledger, id, owned);
 
   const stale = previous.filter((r) => !desiredIds.has(placementId(r)));
   const actions: ApplyAction[] = [];
@@ -410,8 +415,8 @@ function reconcile(id: string, desired: Placement[], base: string, dryRun: boole
   actions.push(...editConfigFiles(desired, stale, previousIds, io));
 
   if (!dryRun) {
-    if (desired.length === 0) delete ledger.sources[id];
-    else ledger.sources[id] = { placements: desired.map(toRecord) };
+    if (owned.length === 0) delete ledger.sources[id];
+    else ledger.sources[id] = { placements: owned.map(toRecord) };
     writeLedger(base, ledger);
   }
   return actions;
@@ -643,6 +648,11 @@ function editConfigFiles(
         if (!hasElement(doc, p.key, p.value)) {
           addElement(doc, p.key, p.value);
           actions.push({ op: "add", path, key: p.key });
+        }
+      } else if (p.shared) {
+        if (doc.get(p.key) === undefined) {
+          doc.set(p.key, p.value);
+          actions.push({ op: "set", path, key: p.key });
         }
       } else if (!isDeepStrictEqual(doc.get(p.key), p.value)) {
         const replacing = doc.get(p.key) !== undefined && !previousIds.has(placementId(p));

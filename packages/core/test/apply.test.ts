@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { claudeConfig } from "@michaelfromyeg/weft-adapter-claude";
 import { codexConfig } from "@michaelfromyeg/weft-adapter-codex";
+import { cursorConfig } from "@michaelfromyeg/weft-adapter-cursor";
 import { piConfig } from "@michaelfromyeg/weft-adapter-pi";
 import { afterAll, describe, expect, it } from "vitest";
 import { appliedSources, apply, unapply } from "../src/index";
@@ -618,5 +619,54 @@ describe("apply: nested instructions", () => {
     apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
 
     expect(existsSync(join(repo, "frontend/CLAUDE.md"))).toBe(false);
+  });
+});
+
+describe("apply: Cursor", () => {
+  const STOP = JSON.stringify({
+    hooks: { Stop: [{ hooks: [{ type: "command", command: "scripts/check.sh" }] }] },
+  });
+
+  it("writes a hook into .cursor/hooks.json with the version Cursor requires", () => {
+    const repo = plugin(["hook: hooks/stop.json"], { "hooks/stop.json": STOP });
+
+    apply({ pluginDir: repo, adapters: [cursorConfig], scope: "project", base: repo });
+
+    expect(readJson(join(repo, ".cursor/hooks.json"))).toEqual({
+      version: 1,
+      hooks: { stop: [{ command: "scripts/check.sh" }] },
+    });
+  });
+
+  it("keeps the version of a hooks.json the user also writes to after unapply", () => {
+    const repo = plugin(["hook: hooks/stop.json"], { "hooks/stop.json": STOP });
+    const mine = { command: "mesa hook run" };
+    writeFiles(repo, {
+      ".cursor/hooks.json": JSON.stringify({ version: 1, hooks: { stop: [mine] } }),
+    });
+    apply({ pluginDir: repo, adapters: [cursorConfig], scope: "project", base: repo });
+
+    unapply({ id: "com.me/dots", scope: "project", base: repo });
+
+    expect(readJson(join(repo, ".cursor/hooks.json"))).toEqual({
+      version: 1,
+      hooks: { stop: [mine] },
+    });
+  });
+
+  it("writes a hook only for Claude Code when both are applied, since Cursor runs Claude's hooks", () => {
+    const repo = plugin(["hook: hooks/stop.json"], { "hooks/stop.json": STOP });
+
+    apply({
+      pluginDir: repo,
+      adapters: [claudeConfig, cursorConfig],
+      scope: "project",
+      base: repo,
+    });
+
+    expect([
+      existsSync(join(repo, ".cursor/hooks.json")),
+      readJson(join(repo, ".claude/settings.json")).hooks.Stop,
+    ]).toEqual([false, [{ hooks: [{ type: "command", command: "scripts/check.sh" }] }]]);
   });
 });

@@ -175,3 +175,67 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
 
 _Sources: official docs + live API per harness; full URLs in the workflow result
 `tasks/weyjbun3r.output`._
+
+## Project config for `weft apply` (Dec 2026)
+
+Verified for the Cursor `apply` adapter, nested instructions and linked sources.
+Local versions: Claude Code 2.1.332, Codex 0.174.0, pi 1.8.0, omp 19.4.2; Cursor from docs.
+
+### Cursor (now branded "Grok Build")
+
+cursor.com/docs 308-redirects to https://docs.grok.com/build and `cursor-agent` is the
+"legacy CLI"; config paths are unchanged (`.cursor/`, `~/.cursor/`).
+
+- Skills: `.agents/skills`, `.cursor/skills`, and with the third-party import setting
+  (on by default; always on in cursor-agent, https://forum.cursor.com/t/166558) also
+  `.claude/skills` and `.codex/skills`, each at project and user scope.
+- Commands: `.cursor/commands/<name>.md`, `~/.cursor/commands/` (https://cursor.com/changelog/1-6).
+  Whether `.claude/commands` or a symlinked command file is read: undocumented.
+- Sub-agents: `.cursor/agents/`, `.claude/agents/`, `~/.cursor/agents/`, `~/.claude/agents/`
+  (https://docs.grok.com/build/agents-window/subagents).
+- MCP: `.cursor/mcp.json` / `~/.cursor/mcp.json`, `mcpServers`; stdio `{command,args,env}`,
+  remote `{url,headers}`; no per-server disabled flag (toggled in the UI).
+- Hooks: `.cursor/hooks.json` / `~/.cursor/hooks.json`, `{"version": 1, "hooks": {<event>:
+  [{command, timeout?, matcher?, ...}]}}`, `version` required. Project hooks run from the
+  project root; env has `CURSOR_PROJECT_DIR`, `CURSOR_VERSION` and `CLAUDE_PROJECT_DIR`
+  as an alias (https://docs.grok.com/build/agents-window/hooks).
+- Claude Code hooks: Cursor runs the hooks in `.claude/settings{,.local}.json` and
+  `~/.claude/settings.json` with the third-party setting on, mapping PreToolUse,
+  PostToolUse, UserPromptSubmit (beforeSubmitPrompt), Stop, SubagentStop, SessionStart,
+  SessionEnd and PreCompact; Notification isn't supported; tool names Bash -> Shell,
+  Edit -> Write (https://docs.grok.com/build/agents-window/reference/third-party-hooks).
+  "All matching hooks from every source run", so a hook in both files runs twice.
+- Instructions: AGENTS.md at the root and in subdirectories, nested ones loaded when the
+  agent works in that folder (https://docs.grok.com/build/agents-window/rules). User rules
+  are set in the settings UI only.
+- Version: `cursor-agent --version` prints a date-hash build, e.g. `2026.12.04-3564be9`.
+
+### Nested instructions
+
+- Claude Code reads AGENTS.md natively since 2.1.277, but only when no CLAUDE.md,
+  `.claude/CLAUDE.md` or CLAUDE.local.md exists at or above the working directory.
+  Nested CLAUDE.md files load when Claude reads a file in that directory, and `@`
+  imports resolve relative to the importing file (https://code.claude.com/docs/en/memory).
+  So with weft's root `CLAUDE.md` (`@AGENTS.md`), each nested AGENTS.md needs its own
+  `CLAUDE.md` importing it.
+- Codex: one file per directory from the project root down to the working directory
+  (AGENTS.override.md, then AGENTS.md), nothing below it, 32 KiB total
+  (codex-rs core/src/agents_md.rs at rust-v0.174.0).
+- pi: the working directory and its parents. omp: walks up eagerly; nested AGENTS.md
+  below the working directory are listed by path for the agent to read.
+- Copilot CLI and OpenCode load nested AGENTS.md on demand
+  (https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions,
+  https://opencode.ai/docs/rules/).
+
+### Symlinked sources
+
+- Claude Code 2.1.332 (tested): symlinked skill directories, command and agent files,
+  and whole `.claude/skills` directories all load (https://code.claude.com/docs/en/skills).
+  Symlinked command files regressed before (anthropics/claude-code#10573, #13453).
+- Codex follows directory symlinks for skills; a symlinked SKILL.md file is not
+  discovered (openai/codex#22506).
+- pi follows them (skills since 0.27.4, prompt dirs since 0.42.1); omp accepts
+  symlinked skill directories.
+- Cursor's desktop app follows symlinked skill directories (counting each path, so a
+  skill reachable twice is listed twice); Cloud Agents don't
+  (https://forum.cursor.com/t/153603, https://forum.cursor.com/t/176473).

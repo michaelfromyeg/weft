@@ -44,28 +44,37 @@ Instructions go to the repo's `AGENTS.md`, which Codex, pi and omp read, and
 `weft.yaml` points `instructions` at `AGENTS.md`, that file is left as it is.
 Project-scope paths differ from the user table below as follows:
 
-| kind           | Claude Code          | Codex           | pi                | oh-my-pi          |
-|----------------|----------------------|-----------------|-------------------|-------------------|
-| `skill`        | `.claude/skills/`    | `.agents/skills/` | `.agents/skills/` | `.omp/skills/`  |
-| `agent`        | `.claude/agents/`    | `.codex/agents/`  | -               | `.omp/agents/`    |
-| `command`      | `.claude/commands/`  | - (user only)   | `.pi/prompts/`    | `.omp/commands/`  |
-| `instructions` | `AGENTS.md` + `CLAUDE.md` | `AGENTS.md` | `AGENTS.md`     | `AGENTS.md`       |
-| `mcp`          | `.mcp.json`          | `.codex/config.toml` | `.pi/mcp.json` | `.omp/mcp.json` |
-| `hook` (.json) | `.claude/settings.json` | `.codex/hooks.json` | -           | -                 |
+| kind           | Claude Code          | Codex           | Cursor              | pi                | oh-my-pi          |
+|----------------|----------------------|-----------------|---------------------|-------------------|-------------------|
+| `skill`        | `.claude/skills/`    | `.agents/skills/` | `.agents/skills/`*  | `.agents/skills/` | `.omp/skills/`  |
+| `agent`        | `.claude/agents/`    | `.codex/agents/`  | `.cursor/agents/`*  | -               | `.omp/agents/`    |
+| `command`      | `.claude/commands/`  | - (user only)   | `.cursor/commands/` | `.pi/prompts/`    | `.omp/commands/`  |
+| `instructions` | `AGENTS.md` + `CLAUDE.md` | `AGENTS.md` | `AGENTS.md`        | `AGENTS.md`     | `AGENTS.md`       |
+| `mcp`          | `.mcp.json`          | `.codex/config.toml` | `.cursor/mcp.json` | `.pi/mcp.json` | `.omp/mcp.json` |
+| `hook` (.json) | `.claude/settings.json` | `.codex/hooks.json` | `.cursor/hooks.json`* | -          | -                 |
+
+\* Cursor also reads Claude Code's skills, agents and hooks and the shared
+`.agents/skills` (its third-party import setting, on by default and always on in its
+CLI). When the same apply writes those for Claude, Codex or pi, Cursor gets nothing
+extra, or it would list each skill twice and run each hook twice. Hooks are translated
+to Cursor's event names (`Stop` -> `stop`, `PreToolUse` -> `preToolUse`, ...) and tool
+names in matchers (`Bash` -> `Shell`, `Edit` -> `Write`); `Notification` has no Cursor
+event. Cursor's `.cursor/rules/*.mdc` files are left to you: weft has no equivalent of
+their glob and description modes.
 
 Antigravity and Claude Desktop are user scope only. Codex, pi and omp only read a
 project's config once you trust the project.
 
 ## Where things go (user scope)
 
-| kind           | Claude Code                       | Codex                                  | pi                         | oh-my-pi                    | Antigravity                     | Claude Desktop |
-|----------------|-----------------------------------|----------------------------------------|----------------------------|-----------------------------|---------------------------------|----------------|
-| `skill`        | `~/.claude/skills/<leaf>/`        | `~/.agents/skills/<leaf>/`             | `~/.agents/skills/<leaf>/` | `~/.omp/agent/skills/`      | `~/.gemini/skills/`             | -              |
-| `agent`        | `~/.claude/agents/<leaf>.md`      | `~/.codex/agents/<leaf>.toml`          | -                          | `~/.omp/agent/agents/`      | -                               | -              |
-| `command`      | `~/.claude/commands/<leaf>.md`    | `~/.codex/prompts/<leaf>.md`           | `~/.pi/agent/prompts/`     | `~/.omp/agent/commands/`    | -                               | -              |
-| `instructions` | `~/.claude/CLAUDE.md`             | `~/.codex/AGENTS.md`                   | `~/.pi/agent/AGENTS.md`    | `~/.omp/agent/AGENTS.md`    | `~/.gemini/GEMINI.md`           | -              |
-| `mcp`          | `~/.claude.json`                  | `~/.codex/config.toml`                 | `~/.pi/agent/mcp.json`     | `~/.omp/agent/mcp.json`     | `~/.gemini/config/mcp_config.json` | `claude_desktop_config.json` (stdio only) |
-| `hook` (.json) | `~/.claude/settings.json`         | `~/.codex/hooks.json`                  | -                          | -                           | -                               | -              |
+| kind           | Claude Code                       | Codex                                  | Cursor                       | pi                         | oh-my-pi                    | Antigravity                     | Claude Desktop |
+|----------------|-----------------------------------|----------------------------------------|------------------------------|----------------------------|-----------------------------|---------------------------------|----------------|
+| `skill`        | `~/.claude/skills/<leaf>/`        | `~/.agents/skills/<leaf>/`             | `~/.agents/skills/<leaf>/`*  | `~/.agents/skills/<leaf>/` | `~/.omp/agent/skills/`      | `~/.gemini/skills/`             | -              |
+| `agent`        | `~/.claude/agents/<leaf>.md`      | `~/.codex/agents/<leaf>.toml`          | `~/.cursor/agents/<leaf>.md`* | -                         | `~/.omp/agent/agents/`      | -                               | -              |
+| `command`      | `~/.claude/commands/<leaf>.md`    | `~/.codex/prompts/<leaf>.md`           | `~/.cursor/commands/<leaf>.md` | `~/.pi/agent/prompts/`   | `~/.omp/agent/commands/`    | -                               | -              |
+| `instructions` | `~/.claude/CLAUDE.md`             | `~/.codex/AGENTS.md`                   | - (settings UI only)         | `~/.pi/agent/AGENTS.md`    | `~/.omp/agent/AGENTS.md`    | `~/.gemini/GEMINI.md`           | -              |
+| `mcp`          | `~/.claude.json`                  | `~/.codex/config.toml`                 | `~/.cursor/mcp.json`         | `~/.pi/agent/mcp.json`     | `~/.omp/agent/mcp.json`     | `~/.gemini/config/mcp_config.json` | `claude_desktop_config.json` (stdio only) |
+| `hook` (.json) | `~/.claude/settings.json`         | `~/.codex/hooks.json`                  | `~/.cursor/hooks.json`*      | -                          | -                           | -                               | -              |
 
 A component a harness has no place for is skipped and listed with `--verbose`.
 Notable gaps: Codex and pi don't speak SSE MCP servers; pi and omp hooks are
@@ -89,7 +98,8 @@ that harness were verified against. `--verbose` lists what it found.
 - `--strict` turns both into errors and writes nothing (useful in CI).
 - `--harness pi@1.8.0,codex@0.130.0` declares versions instead of detecting them.
 
-Antigravity and Claude Desktop have no version-printing CLI, so they aren't checked.
+Antigravity and Claude Desktop have no version-printing CLI, and Cursor's prints a
+date-hash build (`2026.12.04-3564be9`) rather than a version, so they aren't checked.
 
 ## Ownership
 

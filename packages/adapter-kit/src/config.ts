@@ -53,6 +53,11 @@ export interface OwnedEntry extends PlacementBase {
   /** Key path from the document root to the owned value. */
   key: string[];
   value: unknown;
+  /**
+   * A structural value the file needs whoever writes it (Cursor's hooks.json
+   * `version`): set only when absent, never owned, never removed.
+   */
+  shared?: boolean;
 }
 
 /** One element weft owns in an array inside a shared config file, e.g. a hook group. */
@@ -89,6 +94,12 @@ export interface ConfigCtx {
   plugin: Plugin;
   /** User config (under $HOME) or a project's config (under its root). */
   scope: Scope;
+  /**
+   * Every target this apply writes for. A harness that also reads another's
+   * config (Cursor runs Claude Code's hooks) uses it to avoid placing the same
+   * thing twice.
+   */
+  targets: readonly Target[];
   platform: Platform;
   /**
    * Place verbatim sources (skill directories, Markdown agents and commands)
