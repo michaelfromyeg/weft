@@ -65,7 +65,8 @@ cargo xtask golden apply/                    # only cases whose id contains "app
 
 Cases live in `golden/cases/<group>.yaml`; fixtures in `fixtures/` and
 `golden/fixtures/`; `golden/bin/fake-harness` stands in for `claude`, `codex` and the
-rest (it prints a version and logs any other call). Cases run at
+rest (it prints a version, logs any other call, and prints the canned transcript named by
+`$FAKE_<NAME>_OUTPUT`, which is how the `eval/` cases script headless runs). Cases run at
 `/private/tmp/weft-golden/<group>/<case>`, a fixed path because weft hashes files that
 contain absolute paths. On Linux, create it once:
 `sudo mkdir -p /private/tmp && sudo chmod 1777 /private/tmp`.
@@ -82,8 +83,7 @@ package. One known difference: the `yaml` package rejects tab-indented lines, an
 Rust parser accepts them.
 
 Not covered by the corpus, and checked by unit tests instead: `--help` output, `weft
-docs`, `weft index --federate` (network), and `weft eval` / `weft publish`, which need
-scripted harness transcripts (added with the eval port).
+docs` and `weft index --federate` (network).
 
 ## PR stack
 

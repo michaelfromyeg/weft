@@ -1,11 +1,12 @@
 #!/bin/sh
 # A stand-in for a harness CLI (claude, codex, ...) in golden cases. `--version` prints
 # $FAKE_<NAME>_VERSION or a default inside weft's verified range; any other call is
-# appended to ~/.fake-harness.log so the case records what weft ran.
+# appended to ~/.fake-harness.log so the case records what weft ran, then prints the
+# file named by $FAKE_<NAME>_OUTPUT (a canned headless transcript for `weft eval`).
 name=$(basename "$0")
+var_prefix="FAKE_$(printf '%s' "$name" | tr 'a-z-' 'A-Z_')"
 if [ "$1" = "--version" ]; then
-  var="FAKE_$(printf '%s' "$name" | tr 'a-z-' 'A-Z_')_VERSION"
-  version=$(eval "printf '%s' \"\${$var}\"")
+  version=$(eval "printf '%s' \"\${${var_prefix}_VERSION}\"")
   if [ -z "$version" ]; then
     case "$name" in
       claude) version="2.1.0 (Claude Code)" ;;
@@ -22,4 +23,8 @@ if [ "$1" = "--version" ]; then
   exit 0
 fi
 echo "$name $*" >> "$HOME/.fake-harness.log"
+output=$(eval "printf '%s' \"\${${var_prefix}_OUTPUT}\"")
+if [ -n "$output" ]; then
+  cat "$output"
+fi
 exit "${FAKE_EXIT:-0}"

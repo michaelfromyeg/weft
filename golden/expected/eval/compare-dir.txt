@@ -1,0 +1,116 @@
+# eval/compare-dir
+
+$ weft eval p --compare old
+exit 0
+-- stdout
+|
+| === code-review :: reviews [claude] ===
+| prompt: Review the change.
+|
+| --- before (old) ---
+| Same answer either way.
+|
+| --- after (working tree) ---
+| Same answer either way.
+|
+| === code-review :: second [claude] ===
+| prompt: Again.
+|
+| --- before (old) ---
+| Same answer either way.
+|
+| --- after (working tree) ---
+| Same answer either way.
+|
+| === code-review :: reviews [copilot] ===
+| prompt: Review the change.
+|
+| --- before (old) ---
+| ---
+| name: code-review
+| description: The old code-review skill.
+| ---
+| Old instructions: skim the diff.
+|
+| --- after (working tree) ---
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
+|
+| === code-review :: second [copilot] ===
+| prompt: Again.
+|
+| --- before (old) ---
+| ---
+| name: code-review
+| description: The old code-review skill.
+| ---
+| Old instructions: skim the diff.
+|
+| --- after (working tree) ---
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
+|
+| (read the pairs and judge which definition reads better.)
++ home/.fake-harness.log
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| copilot -p Review the change. -s --allow-all
+| copilot -p Again. -s --allow-all
+| copilot -p Review the change. -s --allow-all
+| copilot -p Again. -s --allow-all
+
+$ weft eval p --compare old --json
+exit 0
+-- stdout
+| {"component":"code-review","ref":"old","reports":[{"harness":"claude","cases":[{"name":"reviews","prompt":"Review the change.","before":"  Same answer either way.  ","after":"  Same answer either way.  "},{"name":"second","prompt":"Again.","before":"  Same answer either way.  ","after":"  Same answer either way.  "}]},{"harness":"copilot","cases":[{"name":"reviews","prompt":"Review the change.","before":"---\nname: code-review\ndescription: The old code-review skill.\n---\nOld instructions: skim the diff.","after":"---\nname: code-review\ndescription: Review a code diff for correctness bugs and suggest concrete, minimal fixes.\n---\n\nWhen asked to review code:\n\n1. Read the diff or the files under review.\n2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.\n3. Propose the smallest fix for each, with `file:line` references.\n\nPrefer a few high-confidence findings over a long list of speculative nits."},{"name":"second","prompt":"Again.","before":"---\nname: code-review\ndescription: The old code-review skill.\n---\nOld instructions: skim the diff.","after":"---\nname: code-review\ndescription: Review a code diff for correctness bugs and suggest concrete, minimal fixes.\n---\n\nWhen asked to review code:\n\n1. Read the diff or the files under review.\n2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.\n3. Propose the smallest fix for each, with `file:line` references.\n\nPrefer a few high-confidence findings over a long list of speculative nits."}]}]}
+~ home/.fake-harness.log
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| copilot -p Review the change. -s --allow-all
+| copilot -p Again. -s --allow-all
+| copilot -p Review the change. -s --allow-all
+| copilot -p Again. -s --allow-all
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| copilot -p Review the change. -s --allow-all
+| copilot -p Again. -s --allow-all
+| copilot -p Review the change. -s --allow-all
+| copilot -p Again. -s --allow-all
+
+$ weft eval p --compare old --harness zed
+exit 0
+-- stdout
+|
+| code-review: no runnable harness to compare (all UNTESTED).
+
+$ weft eval p --compare nowhere
+exit 1
+-- stderr
+|
+| Command failed: git -C p rev-parse --show-toplevel
