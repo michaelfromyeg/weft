@@ -430,7 +430,7 @@ pub struct McpServer {
 /// declares no way.
 pub fn read_mcp_server(ctx: &ConfigCtx, reference: &str) -> Result<Option<McpServer>> {
     let text = ctx.read_string(&format!("{reference}/server.json"))?;
-    let server: Value = serde_json::from_str(&text).map_err(|e| Error::msg(e.to_string()))?;
+    let server: Value = crate::json::parse(&text).map_err(|e| Error::msg(e.to_string()))?;
     let raw = match server.get("name") {
         Some(Value::String(s)) => s.clone(),
         Some(Value::Null) | None => reference.to_string(),
@@ -541,7 +541,7 @@ fn mcp_launch(server: &Value) -> Option<McpLaunch> {
 /// A canonical hooks.json component as `(event, group)` pairs, in file order.
 pub fn read_hook_groups(ctx: &ConfigCtx, reference: &str) -> Result<Vec<(String, Value)>> {
     let text = ctx.read_string(reference)?;
-    let raw: Value = serde_json::from_str(&text).map_err(|e| Error::msg(e.to_string()))?;
+    let raw: Value = crate::json::parse(&text).map_err(|e| Error::msg(e.to_string()))?;
     let file = defs::HOOKS_FILE
         .parse(&raw)
         .map_err(|_| Error::msg(format!("{reference}: not a valid hooks file")))?;

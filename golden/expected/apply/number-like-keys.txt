@@ -1,0 +1,52 @@
+# apply/number-like-keys
+
+$ weft apply dots --target claude --only tldraw
+exit 0
+-- stdout
+|   set    ~/.claude.json mcpServers.tldraw
+| com.me/dots: made 1 change(s)
+~ home/.claude.json
+| {
+|   "2": true,
+|   "10": {
+|     "2": 2,
+|     "b": 1
+|   },
+|   "zeta": 1,
+|   "projects": {},
+|   "mcpServers": {
+|     "tldraw": {
+|       "type": "http",
+|       "url": "https://tldraw.example/mcp"
+|     }
+|   }
+| }
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/dots": {
+|       "placements": [
+|         {
+|           "kind": "entry",
+|           "path": ".claude.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "type": "http",
+|             "url": "https://tldraw.example/mcp"
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         }
+|       ],
+|       "only": [
+|         "tldraw"
+|       ]
+|     }
+|   }
+| }

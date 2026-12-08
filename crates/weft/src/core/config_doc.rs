@@ -161,7 +161,7 @@ impl JsonDoc {
         let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
             return Ok(JsonDoc { root: Map::new() });
         };
-        match serde_json::from_str::<Value>(text) {
+        match crate::json::parse(text) {
             Ok(Value::Object(root)) => Ok(JsonDoc { root }),
             Ok(_) => Err(Error::msg(format!(
                 "{path}: expected a JSON object at the top level"

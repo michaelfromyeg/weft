@@ -96,7 +96,7 @@ pub fn servers(
         let Ok(text) = ctx.read_string(&format!("{}/server.json", c.reference())) else {
             continue;
         };
-        let Ok(server) = serde_json::from_str::<Value>(&text) else {
+        let Ok(server) = crate::json::parse(&text) else {
             continue;
         };
         if let Some(config) = run_config(&server) {

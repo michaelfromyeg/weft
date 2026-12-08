@@ -31,7 +31,7 @@ fn baseline_file(plugin_dir: &str, component: &str, harness: &str) -> String {
 /// value there and then failed on it, reporting the harness as an install failure.)
 pub fn load_baseline(plugin_dir: &str, component: &str, harness: &str) -> Option<f64> {
     let text = std::fs::read_to_string(baseline_file(plugin_dir, component, harness)).ok()?;
-    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let value: serde_json::Value = crate::json::parse(&text).ok()?;
     value.get("score")?.as_f64()
 }
 

@@ -97,7 +97,7 @@ pub fn index_from_plugin_dirs(dirs: &[String]) -> Result<Value> {
 
 /// Parse and validate a serialized index.
 pub fn load_index(text: &str) -> Result<Value> {
-    let raw: Value = serde_json::from_str(text).map_err(|e| Error::msg(e.to_string()))?;
+    let raw: Value = crate::json::parse(text).map_err(|e| Error::msg(e.to_string()))?;
     validate(&defs::INDEX_FILE, &raw).map_err(|issues| {
         let messages: Vec<String> = issues
             .iter()

@@ -57,7 +57,7 @@ pub fn null_property(expr: &str) -> Error {
 /// parsed, or is `null`.
 pub fn read_json(path: &str) -> Option<Value> {
     let bytes = fs::read(path).ok()?;
-    let value: Value = serde_json::from_str(&String::from_utf8_lossy(&bytes)).ok()?;
+    let value: Value = crate::json::parse(&String::from_utf8_lossy(&bytes)).ok()?;
     (!value.is_null()).then(|| js::with_js_key_order(value))
 }
 

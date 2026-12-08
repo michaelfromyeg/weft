@@ -4,6 +4,12 @@
 
 use serde_json::{Number, Value};
 
+/// `JSON.parse`: a JSON value with JavaScript's key order (integer-like keys first,
+/// in numeric order), since that's the order weft's TypeScript read and wrote.
+pub fn parse(text: &str) -> serde_json::Result<Value> {
+    serde_json::from_str::<Value>(text).map(crate::js::with_js_key_order)
+}
+
 /// `JSON.stringify(value, null, 2)`.
 pub fn to_pretty(value: &Value) -> String {
     let mut out = String::new();

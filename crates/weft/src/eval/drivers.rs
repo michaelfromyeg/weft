@@ -167,7 +167,7 @@ fn parse_lines(raw: &str) -> Result<Vec<Value>, String> {
         if t.is_empty() {
             continue;
         }
-        match serde_json::from_str::<Value>(t) {
+        match crate::json::parse(t) {
             Ok(Value::Null) => return Err("null is not an object (evaluating 'evt.type')".into()),
             Ok(v) => out.push(v),
             Err(_) => {}

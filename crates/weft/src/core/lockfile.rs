@@ -169,7 +169,7 @@ pub fn write_lock(dir: &str, lock: &Lockfile) -> std::io::Result<String> {
 /// Read and validate a lockfile; none when absent or malformed.
 pub fn read_lock(dir: &str) -> Option<Lockfile> {
     let text = std::fs::read_to_string(path::join2(dir, "weft.lock")).ok()?;
-    let raw: Value = serde_json::from_str(&text).ok()?;
+    let raw: Value = crate::json::parse(&text).ok()?;
     let valid = schema::validate(&defs::LOCKFILE, &raw).ok()?;
     serde_json::from_value(valid).ok()
 }

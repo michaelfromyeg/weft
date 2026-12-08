@@ -236,7 +236,9 @@ fn no_kind_key() -> String {
 /// (core schema, duplicate keys rejected).
 pub fn parse_document(text: &str, filename: &str) -> Result<Value, String> {
     if filename.to_ascii_lowercase().ends_with(".json5") {
-        json5::from_str::<Value>(text).map_err(|e| e.to_string())
+        json5::from_str::<Value>(text)
+            .map(crate::js::with_js_key_order)
+            .map_err(|e| e.to_string())
     } else {
         crate::yaml::parse(text).map_err(|e| e.0)
     }

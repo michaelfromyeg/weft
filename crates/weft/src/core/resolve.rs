@@ -193,7 +193,7 @@ fn npm_fetch(package: &str, version: Option<&str>) -> Result<(String, String)> {
         Some(&dir),
     )?;
     let meta: serde_json::Value =
-        serde_json::from_str(&stdout).map_err(|e| Error::msg(e.to_string()))?;
+        crate::json::parse(&stdout).map_err(|e| Error::msg(e.to_string()))?;
     let first = meta
         .get(0)
         .ok_or_else(|| Error::msg(format!("npm pack produced no tarball for \"{spec}\"")))?;

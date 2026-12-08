@@ -274,3 +274,11 @@
         mode: yolo
   steps:
     - weft: apply p
+
+- name: number-like-keys
+  fixtures: { work/dots: golden/fixtures/dots }
+  files:
+    home/.claude.json: |
+      {"zeta": 1, "10": {"b": 1, "2": 2}, "projects": {}, "2": true}
+  steps:
+    - weft: apply dots --target claude --only tldraw

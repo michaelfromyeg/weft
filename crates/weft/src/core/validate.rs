@@ -106,7 +106,7 @@ fn validate_mcp(
     let text = fb
         .read_string(&path::join2(reference, "server.json"))
         .unwrap_or_default();
-    let server: Value = match serde_json::from_str(&text) {
+    let server: Value = match crate::json::parse(&text) {
         Ok(v) => v,
         Err(e) => {
             diags.error(&at, format!("server.json is not valid JSON: {e}"));
@@ -138,7 +138,7 @@ fn validate_hooks_file(
     diags: &mut Diagnostics,
 ) {
     let text = fb.read_string(reference).unwrap_or_default();
-    let raw: Value = match serde_json::from_str(&text) {
+    let raw: Value = match crate::json::parse(&text) {
         Ok(v) => v,
         Err(e) => {
             diags.error(

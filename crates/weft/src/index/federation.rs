@@ -25,7 +25,7 @@ pub fn fetch_mcp_registry(base: &str, limit: u32) -> Result<Vec<Value>> {
 
 /// The `servers` of a registry response body; none when it has no `servers`.
 pub fn parse_servers(body: &str) -> Result<Vec<Value>> {
-    let data: Value = serde_json::from_str(body).map_err(|e| Error::msg(e.to_string()))?;
+    let data: Value = crate::json::parse(body).map_err(|e| Error::msg(e.to_string()))?;
     Ok(match data.get("servers") {
         Some(Value::Array(servers)) => servers.clone(),
         _ => Vec::new(),

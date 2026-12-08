@@ -287,7 +287,7 @@ fn read_ledger(base: &str, scope: ApplyScope) -> Result<Ledger> {
             sources: Vec::new(),
         });
     };
-    let stored: Value = serde_json::from_str(&text).map_err(|e| Error::msg(format!("{p}: {e}")))?;
+    let stored: Value = crate::json::parse(&text).map_err(|e| Error::msg(format!("{p}: {e}")))?;
     let mut sources = Vec::new();
     if let Some(map) = stored.get("sources").and_then(Value::as_object) {
         for (id, source) in map {

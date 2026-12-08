@@ -46,7 +46,8 @@ pub fn parse(src: &str) -> Result<Value, YamlError> {
             other => root = builder.node(&mut parser, other, span)?,
         }
     }
-    Ok(root)
+    // JavaScript objects list integer-like keys first, whatever the document order.
+    Ok(crate::js::with_js_key_order(root))
 }
 
 fn next<'a>(
