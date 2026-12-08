@@ -197,3 +197,53 @@
   git: [work/src]
   steps:
     - weft: build file://<SB>/work/src --target claude --out out --no-harness-check
+
+- name: transitive-dependencies
+  files:
+    work/base/weft.yaml: |
+      name: base
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/deep
+    work/base/skills/deep/SKILL.md: |
+      ---
+      name: deep
+      description: A skill two dependencies down from the plugin being built.
+      ---
+      Deep.
+    work/left/weft.yaml: |
+      name: left
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/left
+      depends: [{ plugin: ../base }]
+    work/left/skills/left/SKILL.md: |
+      ---
+      name: left
+      description: A dependency that itself depends on the base plugin.
+      ---
+      Left.
+    work/right/weft.yaml: |
+      name: right
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/right
+      depends: [{ plugin: ../base }]
+    work/right/skills/right/SKILL.md: |
+      ---
+      name: right
+      description: A second dependency on the base plugin, making a diamond.
+      ---
+      Right.
+    work/app/weft.yaml: |
+      name: app
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components: []
+      depends: [{ plugin: ../left }, { plugin: ../right }]
+  steps:
+    - weft: build app --target claude --no-harness-check
+    - weft: install app --all --target claude

@@ -1,29 +1,7 @@
 # build/dependency-cycle
 
 $ weft build a --target claude --no-harness-check
-exit 0
--- stdout
-| Built com.me/a -> .weft-out/
-|   claude: 2 files (catalog at .weft-out/claude)
-+ work/.weft-out/claude/.claude-plugin/marketplace.json
-| {
-|   "name": "a",
-|   "owner": {
-|     "name": "Me"
-|   },
-|   "plugins": [
-|     {
-|       "name": "a",
-|       "source": "./plugins/a",
-|       "version": "1.0.0"
-|     }
-|   ]
-| }
-+ work/.weft-out/claude/plugins/a/.claude-plugin/plugin.json
-| {
-|   "name": "a",
-|   "version": "1.0.0",
-|   "author": {
-|     "name": "Me"
-|   }
-| }
+exit 1
+-- stderr
+|
+| dependency cycle: com.me/a -> com.me/b -> com.me/a
