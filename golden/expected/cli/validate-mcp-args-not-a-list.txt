@@ -1,0 +1,46 @@
+# cli/validate-mcp-args-not-a-list
+
+$ weft validate plugin
+exit 0
+-- stdout
+| com.me/p: valid (1 components)
+-- stderr
+|   warn  components[0].mcp: server.json `args` should be an array of strings; harnesses may ignore it
+
+$ weft build plugin --target opencode --no-harness-check
+exit 0
+-- stdout
+| Built com.me/p -> .weft-out/
+|   opencode: 3 files (catalog at .weft-out/opencode)
+-- stderr
+|   warn  components[0].mcp: server.json `args` should be an array of strings; harnesses may ignore it
++ work/.weft-out/opencode/plugins/p/mcp/node/server.json
+| { "name": "com.me/node", "description": "Runs a local Node MCP server for tests.", "command": "node", "args": "server.js" }
++ work/.weft-out/opencode/plugins/p/opencode.json
+| {
+|   "mcp": {
+|     "node": {
+|       "type": "local",
+|       "command": [
+|         "node",
+|         "server.js"
+|       ],
+|       "enabled": true
+|     }
+|   }
+| }
++ work/.weft-out/opencode/weft-marketplace.json
+| {
+|   "name": "p",
+|   "owner": {
+|     "name": "Me",
+|     "namespace": "com.me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "p",
+|       "source": "./plugins/p",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }

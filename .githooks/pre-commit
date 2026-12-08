@@ -1,0 +1,3 @@
+#!/bin/sh
+# Formatting, before the commit lands. Enable with: git config core.hooksPath .githooks
+exec cargo fmt --all --check

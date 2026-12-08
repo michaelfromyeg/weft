@@ -1,0 +1,280 @@
+- name: sample-plugin-all-targets
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: build plugin --no-harness-check
+
+- name: sample-plugin-json
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: build plugin --target claude,codex --out out --no-harness-check --json
+
+- name: all-kinds-all-targets
+  fixtures: { work/plugin: fixtures/all-kinds }
+  steps:
+    - weft: build plugin --no-harness-check
+
+- name: dots-all-targets
+  fixtures: { work/dots: golden/fixtures/dots }
+  steps:
+    - weft: build dots --no-harness-check
+
+- name: repo-globs
+  fixtures: { work/repo: golden/fixtures/repo }
+  git: [work/repo]
+  steps:
+    - weft: build repo --target claude,codex --no-harness-check
+
+- name: globs-outside-git
+  fixtures: { work/repo: golden/fixtures/repo }
+  files:
+    work/repo/node_modules/pkg/AGENTS.md: "ignored\n"
+  steps:
+    - weft: build repo --target claude --no-harness-check
+
+- name: glob-matches-nothing
+  files:
+    work/plugin/weft.yaml: |
+      name: empty-glob
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/*
+  steps:
+    - weft: build plugin --target claude --no-harness-check
+
+- name: marketplace
+  fixtures: { work/mkt: fixtures/sample-marketplace }
+  steps:
+    - weft: build mkt --no-harness-check
+
+- name: marketplace-bare
+  fixtures: { work/mkt: fixtures/sample-marketplace }
+  steps:
+    - weft: build mkt --target claude --out mkt --bare --no-harness-check
+    - weft: build mkt --target claude --out mkt --bare --check --no-harness-check
+
+- name: bare-single-target
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: build plugin --target codex --out plugin --bare --no-harness-check
+
+- name: bare-multi-target
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: build plugin --target claude,codex,copilot --out plugin --bare --no-harness-check
+
+- name: check-drift
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: build plugin --target claude --out out --check --no-harness-check
+    - weft: build plugin --target claude --out out --no-harness-check
+    - weft: build plugin --target claude --out out --check --no-harness-check
+    - sh: |
+        printf '{}\n' > out/claude/plugins/sample-plugin/.claude-plugin/plugin.json
+        rm out/claude/plugins/sample-plugin/skills/code-review/SKILL.md
+    - weft: build plugin --target claude --out out --check --no-harness-check
+    - weft: build plugin --target claude --out out --check --no-harness-check --json
+
+- name: deterministic-rebuild
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: build plugin --target claude,opencode --no-harness-check
+    - weft: build plugin --target claude,opencode --no-harness-check
+
+- name: harness-declared
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: build plugin --target claude,codex --harness codex@0.200.0,claude@2.3
+    - weft: build plugin --target codex --harness codex@0.130.0
+
+- name: harness-detected
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  harnesses: [claude, codex, copilot, cursor-agent, opencode]
+  env: { FAKE_CODEX_VERSION: "codex-cli 0.99.0", FAKE_OPENCODE_VERSION: "1.4.0" }
+  steps:
+    - weft: build plugin
+
+- name: harness-not-installed
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: build plugin --target claude
+
+- name: invalid-plugin
+  files:
+    work/plugin/weft.yaml: |
+      name: broken
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/nope
+  steps:
+    - weft: build plugin --no-harness-check
+
+- name: plugin-level-targets
+  files:
+    work/plugin/weft.yaml: |
+      name: targeted
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      targets: [claude, cursor]
+      components:
+        - skill: skills/hello
+        - skill: skills/everywhere
+          targets: [codex]
+    work/plugin/skills/hello/SKILL.md: |
+      ---
+      name: hello
+      description: Says hello to the user when they greet the agent.
+      ---
+      Say hello.
+    work/plugin/skills/everywhere/SKILL.md: |
+      ---
+      name: everywhere
+      description: A skill that names its own targets instead of the default.
+      ---
+      Hi.
+  steps:
+    - weft: build plugin --no-harness-check
+
+- name: local-dependency
+  files:
+    work/base/weft.yaml: |
+      name: base
+      version: "2.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/shared
+        - skill: skills/unused
+    work/base/skills/shared/SKILL.md: |
+      ---
+      name: shared
+      description: A skill the app plugin vendors from its dependency.
+      ---
+      Shared.
+    work/base/skills/unused/SKILL.md: |
+      ---
+      name: unused
+      description: A skill the app plugin does not select from its dependency.
+      ---
+      Unused.
+    work/app/weft.yaml: |
+      name: app
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/own
+      depends:
+        - plugin: ../base
+          components: [shared]
+    work/app/skills/own/SKILL.md: |
+      ---
+      name: own
+      description: The app plugin's own skill, next to a vendored one.
+      ---
+      Own.
+  steps:
+    - weft: build app --target claude --no-harness-check
+
+- name: dependency-cycle
+  files:
+    work/a/weft.yaml: |
+      name: a
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components: []
+      depends: [{ plugin: ../b }]
+    work/b/weft.yaml: |
+      name: b
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components: []
+      depends: [{ plugin: ../a }]
+  steps:
+    - weft: build a --target claude --no-harness-check
+
+- name: remote-file-url
+  fixtures: { work/src: fixtures/sample-plugin }
+  git: [work/src]
+  steps:
+    - weft: build file://<SB>/work/src --target claude --out out --no-harness-check
+
+- name: transitive-dependencies
+  files:
+    work/base/weft.yaml: |
+      name: base
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/deep
+    work/base/skills/deep/SKILL.md: |
+      ---
+      name: deep
+      description: A skill two dependencies down from the plugin being built.
+      ---
+      Deep.
+    work/left/weft.yaml: |
+      name: left
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/left
+      depends: [{ plugin: ../base }]
+    work/left/skills/left/SKILL.md: |
+      ---
+      name: left
+      description: A dependency that itself depends on the base plugin.
+      ---
+      Left.
+    work/right/weft.yaml: |
+      name: right
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/right
+      depends: [{ plugin: ../base }]
+    work/right/skills/right/SKILL.md: |
+      ---
+      name: right
+      description: A second dependency on the base plugin, making a diamond.
+      ---
+      Right.
+    work/app/weft.yaml: |
+      name: app
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components: []
+      depends: [{ plugin: ../left }, { plugin: ../right }]
+  steps:
+    - weft: build app --target claude --no-harness-check
+    - weft: install app --all --target claude
+    # The merged dependency tree is a scratch dir, removed when weft exits.
+    - sh: test -z "$(ls -A ../tmp)"
+
+- name: codex-own-skill-sidecar
+  files:
+    work/plugin/weft.yaml: |
+      name: own-sidecar
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/tuned
+    work/plugin/skills/tuned/SKILL.md: |
+      ---
+      name: tuned
+      description: A skill that ships its own Codex interface sidecar.
+      ---
+      Tuned.
+    work/plugin/skills/tuned/agents/openai.yaml: |
+      interface:
+        display_name: "Tuned by hand"
+      policy:
+        allow_implicit_invocation: false
+    work/mkt/marketplace.yaml: |
+      name: mkt
+      owner: { name: Me, namespace: com.me }
+      plugins:
+        - plugin: ../plugin
+          category: ""
+  steps:
+    - weft: build plugin --target codex --no-harness-check
+    - weft: build mkt --target codex --out mkt-out --no-harness-check

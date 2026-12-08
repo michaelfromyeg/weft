@@ -1,0 +1,191 @@
+- name: version
+  steps:
+    - weft: --version
+
+- name: init
+  steps:
+    - weft: init my-plugin --name "My Plugin" --namespace com.test
+    - weft: validate my-plugin
+    - weft: init my-plugin --name "My Plugin" --namespace com.test
+
+- name: init-defaults
+  steps:
+    - weft: init
+
+- name: validate-sample
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: validate plugin
+    - weft: validate plugin --json
+
+- name: validate-all-kinds
+  fixtures: { work/plugin: fixtures/all-kinds }
+  steps:
+    - weft: validate plugin
+
+- name: validate-missing-manifest
+  steps:
+    - weft: validate .
+
+- name: validate-schema-errors
+  files:
+    work/plugin/weft.yaml: |
+      name: Not_Kebab
+      version: 1.10
+      owner: { name: Me, namespace: acme }
+      components:
+        - skill: skills/a
+          mcp: mcp/b
+        - widget: x
+        - skill: skills/c
+          unknown: true
+        - passthrough: x.sh
+          target: nowhere
+          kind: script
+  steps:
+    - weft: validate plugin
+
+- name: validate-norway
+  files:
+    work/plugin/weft.yaml: |
+      name: norway
+      version: "1.0.0"
+      owner: { name: no, namespace: com.no }
+      description: on
+      components: []
+  steps:
+    - weft: validate plugin
+
+- name: validate-duplicate-keys
+  files:
+    work/plugin/weft.yaml: |
+      name: dup
+      name: dup2
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components: []
+  steps:
+    - weft: validate plugin
+
+- name: validate-json5
+  files:
+    work/plugin/weft.json5: |
+      // a JSON5 manifest
+      {
+        name: 'json-five',
+        version: '1.0.0',
+        owner: { name: 'Me', namespace: 'com.me' },
+        components: [{ skill: 'skills/hello' }],
+      }
+    work/plugin/skills/hello/SKILL.md: |
+      ---
+      name: hello
+      description: Says hello to the user when they greet the agent.
+      ---
+      Say hello.
+  steps:
+    - weft: validate plugin
+
+- name: validate-missing-files
+  files:
+    work/plugin/weft.yaml: |
+      name: broken
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/nope
+        - mcp: mcp/nope
+        - agent: agents/nope.md
+        - hook: hooks/nope.json
+        - command: commands/nope.md
+        - instructions: NOPE.md
+        - settings: nope.yaml
+  steps:
+    - weft: validate plugin
+
+- name: validate-bad-components
+  files:
+    work/plugin/weft.yaml: |
+      name: bad
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/nofront
+        - skill: skills/short
+        - mcp: mcp/badjson
+        - hook: hooks/bad.json
+        - settings: settings.yaml
+    work/plugin/skills/nofront/SKILL.md: |
+      Just text, no frontmatter.
+    work/plugin/skills/short/SKILL.md: |
+      ---
+      name: short
+      description: Short.
+      ---
+      Body.
+    work/plugin/mcp/badjson/server.json: |
+      { "name": "x", 
+    work/plugin/hooks/bad.json: |
+      { "hooks": { "Stop": [] } }
+    work/plugin/settings.yaml: |
+      permissions:
+        mode: yolo
+        allow: [{ shell: "rm -rf / && echo" }]
+  steps:
+    - weft: validate plugin
+
+- name: validate-collisions
+  files:
+    work/plugin/weft.yaml: |
+      name: collide
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: a/review
+        - skill: b/review
+        - agent: agents/review.md
+    work/plugin/a/review/SKILL.md: |
+      ---
+      name: review
+      description: Reviews code for bugs, the first of two with this name.
+      ---
+      A.
+    work/plugin/b/review/SKILL.md: |
+      ---
+      name: review
+      description: Reviews code for bugs, the second of two with this name.
+      ---
+      B.
+    work/plugin/agents/review.md: |
+      ---
+      name: review
+      description: A sub-agent that shares the skill's name, which is allowed.
+      ---
+      Review.
+  steps:
+    - weft: validate plugin
+
+- name: validate-min-version
+  files:
+    work/plugin/weft.yaml: |
+      name: future
+      version: "1.0.0"
+      weft_min_version: "99.0.0"
+      owner: { name: Me, namespace: com.me }
+      components: []
+  steps:
+    - weft: validate plugin
+
+- name: validate-mcp-args-not-a-list
+  files:
+    work/plugin/weft.yaml: |
+      name: p
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - mcp: mcp/node
+    work/plugin/mcp/node/server.json: |
+      { "name": "com.me/node", "description": "Runs a local Node MCP server for tests.", "command": "node", "args": "server.js" }
+  steps:
+    - weft: validate plugin
+    - weft: build plugin --target opencode --no-harness-check

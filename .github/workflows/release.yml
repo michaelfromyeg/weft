@@ -1,21 +1,19 @@
 name: Release
 
-# Publishes every @michaelfromyeg/weft-* package to npm, cuts a GitHub Release with
-# standalone `weft` binaries attached, and updates the Homebrew formula in
-# michaelfromyeg/homebrew-tap. Trigger by pushing a version tag (git tag v0.2.0 &&
-# git push origin v0.2.0), or run manually for a re-publish (npm only; the binary and
-# Homebrew jobs need a tag). Requires two repo secrets:
+# Cuts a GitHub Release with standalone `weft` binaries attached, updates the Homebrew
+# formula in michaelfromyeg/homebrew-tap, and publishes the JSON Schemas as the
+# @michaelfromyeg/weft-schema npm package. Trigger by pushing a version tag (git tag
+# v2.0.0 && git push origin v2.0.0). Requires two repo secrets:
 #   NPM_TOKEN: an npm automation / granular token with "bypass 2FA" enabled.
 #   HOMEBREW_TAP_TOKEN: a fine-grained PAT with Contents read/write on
 #     michaelfromyeg/homebrew-tap only.
-# Idempotent: pnpm skips versions already on the registry, the release step skips an
-# existing tag, binaries are re-uploaded with --clobber, and the tap commit is skipped
+# Idempotent: the release step skips an existing tag, binaries are re-uploaded with
+# --clobber, npm skips a version already published, and the tap commit is skipped
 # when the formula is unchanged.
 on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
 
 permissions:
   contents: write # create the GitHub Release
@@ -26,20 +24,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: pnpm
-          registry-url: https://registry.npmjs.org
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm -r --filter "./packages/*" publish --access public --no-git-checks
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_PROVENANCE: "true"
+      - name: Check the tag matches the crate version
+        run: |
+          version="$(grep -m1 '^version' crates/weft/Cargo.toml | cut -d '"' -f2)"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::the tag is ${GITHUB_REF_NAME}, but crates/weft/Cargo.toml says ${version}"
+            exit 1
+          fi
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -49,30 +41,59 @@ jobs:
             gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --generate-notes
           fi
 
-  binaries:
+  schemas:
     needs: release
-    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v6
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-          cache: pnpm
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
-      - run: pnpm install --frozen-lockfile
-      - name: Compile binaries for every platform
-        run: bash packaging/homebrew/build-binaries.sh "${GITHUB_REF_NAME#v}" dist
+          registry-url: https://registry.npmjs.org
+      - run: cargo xtask schemas
+      - name: Publish @michaelfromyeg/weft-schema
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"
+        run: |
+          cd npm/weft-schema
+          version="$(node -p "require('./package.json').version")"
+          if npm view "@michaelfromyeg/weft-schema@${version}" version >/dev/null 2>&1; then
+            echo "@michaelfromyeg/weft-schema@${version} is already published; skipping."
+          else
+            npm publish --access public
+          fi
+
+  binaries:
+    needs: release
+    strategy:
+      matrix:
+        include:
+          - runner: macos-latest
+            platforms: darwin-arm64 darwin-x64
+            native: darwin-arm64
+          - runner: ubuntu-latest
+            platforms: linux-x64
+            native: linux-x64
+          - runner: ubuntu-24.04-arm
+            platforms: linux-arm64
+            native: linux-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install musl
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build binaries
+        run: bash packaging/homebrew/build-binaries.sh "${GITHUB_REF_NAME#v}" dist ${{ matrix.platforms }}
       - name: Check the binary reports the tagged version
         run: |
           version="${GITHUB_REF_NAME#v}"
-          tar -xzf "dist/weft-${version}-linux-x64.tar.gz" -C "${RUNNER_TEMP}"
+          tar -xzf "dist/weft-${version}-${{ matrix.native }}.tar.gz" -C "${RUNNER_TEMP}"
           actual="$("${RUNNER_TEMP}/weft" --version)"
           if [ "${actual}" != "${version}" ]; then
-            echo "::error::weft --version printed ${actual}, but the tag is ${GITHUB_REF_NAME}. Bump WEFT_VERSION in packages/core/src/version.ts."
+            echo "::error::weft --version printed ${actual}, but the tag is ${GITHUB_REF_NAME}."
             exit 1
           fi
       - name: Upload binaries to the GitHub Release

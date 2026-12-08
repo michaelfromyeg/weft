@@ -1,0 +1,6 @@
+# cli/validate-json5
+
+$ weft validate plugin
+exit 0
+-- stdout
+| com.me/json-five: valid (1 components)

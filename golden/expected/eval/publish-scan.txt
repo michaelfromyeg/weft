@@ -1,0 +1,41 @@
+# eval/publish-scan
+
+$ weft publish b
+exit 0
+-- stdout
+| Publish check: com.example/all-kinds@1.0.0
+|   valid: yes
+|   scan: 5 finding(s)
+|   badges: valid
+|   harness coverage: none
+|
+| Eval: com.example/all-kinds:demo-skill
+|   claude: UNTESTED (CLI not installed or not headless-capable)
+|
+| Eval: com.example/all-kinds:demo-mcp
+|   claude: UNTESTED (CLI not installed or not headless-capable)
+|
+| Eval: com.example/all-kinds:demo-agent
+|   claude: UNTESTED (CLI not installed or not headless-capable)
+|
+| Eval: com.example/all-kinds:demo-command
+|   claude: UNTESTED (CLI not installed or not headless-capable)
+|
+| Eval: com.example/all-kinds:demo-hook
+|   claude: UNTESTED (CLI not installed or not headless-capable)
+|
+| Eval: com.example/all-kinds:demo-pass
+|   claude: UNTESTED (CLI not installed or not headless-capable)
+|
+| Publish gate passed.
+
+$ weft publish b --json
+exit 0
+-- stdout
+| {"id":"com.example/all-kinds","version":"1.0.0","ok":true,"valid":true,"scanClean":false,"badges":["valid"],"harnessCoverage":[]}
+| {"component":"com.example/all-kinds:demo-skill","harnesses":[{"harness":"claude","status":"untested","reason":"CLI not installed or not headless-capable","cases":[],"score":0,"pass":false}]}
+| {"component":"com.example/all-kinds:demo-mcp","harnesses":[{"harness":"claude","status":"untested","reason":"CLI not installed or not headless-capable","cases":[],"score":0,"pass":false}]}
+| {"component":"com.example/all-kinds:demo-agent","harnesses":[{"harness":"claude","status":"untested","reason":"CLI not installed or not headless-capable","cases":[],"score":0,"pass":false}]}
+| {"component":"com.example/all-kinds:demo-command","harnesses":[{"harness":"claude","status":"untested","reason":"CLI not installed or not headless-capable","cases":[],"score":0,"pass":false}]}
+| {"component":"com.example/all-kinds:demo-hook","harnesses":[{"harness":"claude","status":"untested","reason":"CLI not installed or not headless-capable","cases":[],"score":0,"pass":false}]}
+| {"component":"com.example/all-kinds:demo-pass","harnesses":[{"harness":"claude","status":"untested","reason":"CLI not installed or not headless-capable","cases":[],"score":0,"pass":false}]}

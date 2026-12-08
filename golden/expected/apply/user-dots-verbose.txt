@@ -1,0 +1,991 @@
+# apply/user-dots-verbose
+
+$ weft apply dots --verbose --target claude,codex,cursor
+exit 0
+-- stdout
+|   found  Claude Code 2.1.0
+|   found  Codex CLI 0.130.0
+|   write  ~/.claude/skills/greet/SKILL.md
+|   write  ~/.claude/skills/greet/scripts/wave.sh
+|   write  ~/.claude/agents/reviewer.md
+|   write  ~/.claude/commands/ship.md
+|   write  ~/.claude/CLAUDE.md
+|   write  ~/.agents/skills/greet/SKILL.md
+|   write  ~/.agents/skills/greet/scripts/wave.sh
+|   write  ~/.codex/agents/reviewer.toml
+|   write  ~/.codex/prompts/ship.md
+|   write  ~/.codex/AGENTS.md
+|   write  ~/.codex/rules/dots.rules
+|   write  ~/.cursor/commands/ship.md
+|   set    ~/.claude.json mcpServers.tldraw
+|   set    ~/.claude.json mcpServers.weather
+|   add    ~/.claude/settings.json hooks.SessionStart
+|   add    ~/.claude/settings.json hooks.PreToolUse
+|   add    ~/.claude/settings.json hooks.Stop
+|   set    ~/.claude/settings.json permissions.defaultMode
+|   add    ~/.claude/settings.json permissions.allow
+|   add    ~/.claude/settings.json permissions.allow
+|   add    ~/.claude/settings.json permissions.allow
+|   add    ~/.claude/settings.json permissions.allow
+|   add    ~/.claude/settings.json permissions.ask
+|   add    ~/.claude/settings.json permissions.ask
+|   add    ~/.claude/settings.json permissions.deny
+|   add    ~/.claude/settings.json permissions.deny
+|   add    ~/.claude/settings.json permissions.deny
+|   set    ~/.claude/settings.json model
+|   set    ~/.claude/settings.json modelSettings.claude-opus-5-5.effortLevel
+|   set    ~/.claude/settings.json env.CI
+|   set    ~/.claude/settings.json attribution
+|   set    ~/.claude/settings.json outputStyle
+|   set    ~/.codex/config.toml mcp_servers.tldraw
+|   set    ~/.codex/config.toml mcp_servers.weather
+|   set    ~/.codex/config.toml model
+|   set    ~/.codex/config.toml model_reasoning_effort
+|   set    ~/.codex/config.toml shell_environment_policy.set.CI
+|   add    ~/.codex/hooks.json hooks.SessionStart
+|   add    ~/.codex/hooks.json hooks.PreToolUse
+|   add    ~/.codex/hooks.json hooks.Stop
+|   set    ~/.cursor/mcp.json mcpServers.tldraw
+|   set    ~/.cursor/mcp.json mcpServers.weather
+|   add    ~/.cursor/permissions.json terminalAllowlist
+|   add    ~/.cursor/permissions.json mcpAllowlist
+|   add    ~/.cursor/cli-config.json permissions.allow
+|   add    ~/.cursor/cli-config.json permissions.allow
+|   add    ~/.cursor/cli-config.json permissions.deny
+|   add    ~/.cursor/cli-config.json permissions.deny
+|   add    ~/.cursor/cli-config.json permissions.deny
+|   set    ~/.cursor/cli-config.json attribution.attributeCommitsToAgent
+|   set    ~/.cursor/cli-config.json attribution.attributePRsToAgent
+|   skip   com.me/dots:greet (skill): no place in cursor
+|   skip   com.me/dots:reviewer (agent): no place in cursor
+|   skip   com.me/dots:AGENTS (instructions): no place in cursor
+|   skip   com.me/dots:agent-env (hook): no place in cursor
+| com.me/dots: made 51 change(s)
+-- stderr
+|   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
+|   skip   com.me/dots:settings for codex: permissions.allow {"shell":"git diff"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.me/dots:settings for codex: permissions.allow {"mcp":"github/get_issue"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.me/dots:settings for codex: permissions.allow {"read":"./docs/**"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.me/dots:settings for codex: permissions.deny {"read":"./.env"}: Codex rules match commands only
+|   skip   com.me/dots:settings for codex: permissions.deny {"fetch":"example.com"}: Codex rules match commands only
+|   skip   com.me/dots:settings for codex: permissions.deny {"edit":"./secrets/**"}: Codex rules match commands only
+|   skip   com.me/dots:settings for codex: attribution: Codex has no setting for commit or PR attribution
+|   skip   com.me/dots:settings for cursor: permissions.mode accept-edits: Cursor has no edits-only mode
+|   skip   com.me/dots:settings for cursor: permissions.allow {"shell":"git diff"}: Cursor's CLI matches one-word commands only
+|   skip   com.me/dots:settings for cursor: permissions.ask {"shell":"git push"}: Cursor has no ask list
+|   skip   com.me/dots:settings for cursor: effort: Cursor has no effort setting
+|   skip   com.me/dots:settings for cursor: env: Cursor has no setting for command environment variables
++ home/.agents/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ home/.agents/skills/greet/scripts/wave.sh (executable)
+| #!/bin/sh
+| echo wave
++ home/.claude.json
+| {
+|   "mcpServers": {
+|     "tldraw": {
+|       "type": "http",
+|       "url": "https://tldraw.example/mcp"
+|     },
+|     "weather": {
+|       "type": "stdio",
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ],
+|       "env": {}
+|     }
+|   }
+| }
++ home/.claude/CLAUDE.md
+| Be concise. Prefer plain text.
++ home/.claude/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools: Read, Grep, Bash
+| model: sonnet
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ home/.claude/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ home/.claude/settings.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           }
+|         ]
+|       }
+|     ],
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
+|           }
+|         ]
+|       }
+|     ]
+|   },
+|   "permissions": {
+|     "defaultMode": "acceptEdits",
+|     "allow": [
+|       "Bash(git diff)",
+|       "Bash(git diff *)",
+|       "mcp__github__get_issue",
+|       "Read(./docs/**)"
+|     ],
+|     "ask": [
+|       "Bash(git push)",
+|       "Bash(git push *)"
+|     ],
+|     "deny": [
+|       "Read(./.env)",
+|       "WebFetch(domain:example.com)",
+|       "Edit(./secrets/**)"
+|     ]
+|   },
+|   "model": "claude-opus-5-5",
+|   "modelSettings": {
+|     "claude-opus-5-5": {
+|       "effortLevel": "high"
+|     }
+|   },
+|   "env": {
+|     "CI": "1"
+|   },
+|   "attribution": false,
+|   "outputStyle": "Explanatory"
+| }
++ home/.claude/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ home/.claude/skills/greet/scripts/wave.sh (executable)
+| #!/bin/sh
+| echo wave
++ home/.codex/AGENTS.md
+| Be concise. Prefer plain text.
++ home/.codex/agents/reviewer.toml
+| name = "reviewer"
+| description = "Reviews a diff for correctness bugs before it is committed."
+| developer_instructions = """
+| You review diffs. Report only high-confidence bugs, each with a file and line.
+| """
++ home/.codex/config.toml
+| model = "gpt-6"
+| model_reasoning_effort = "high"
+|
+| [mcp_servers.tldraw]
+| url = "https://tldraw.example/mcp"
+|
+| [mcp_servers.weather]
+| command = "npx"
+| args = [ "-y", "@acme/weather-mcp@1.2.0" ]
+|
+| [shell_environment_policy.set]
+| CI = "1"
++ home/.codex/hooks.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           }
+|         ]
+|       }
+|     ],
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ home/.codex/prompts/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ home/.codex/rules/dots.rules
+| # Written by weft from com.me/dots.
+| prefix_rule(pattern = ["git", "push"], decision = "prompt")
++ home/.cursor/cli-config.json
+| {
+|   "permissions": {
+|     "allow": [
+|       "Mcp(github:get_issue)",
+|       "Read(./docs/**)"
+|     ],
+|     "deny": [
+|       "Read(./.env)",
+|       "WebFetch(example.com)",
+|       "Write(./secrets/**)"
+|     ]
+|   },
+|   "attribution": {
+|     "attributeCommitsToAgent": false,
+|     "attributePRsToAgent": false
+|   }
+| }
++ home/.cursor/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ home/.cursor/mcp.json
+| {
+|   "mcpServers": {
+|     "tldraw": {
+|       "url": "https://tldraw.example/mcp"
+|     },
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ]
+|     }
+|   }
+| }
++ home/.cursor/permissions.json
+| {
+|   "terminalAllowlist": [
+|     "git diff"
+|   ],
+|   "mcpAllowlist": [
+|     "github:get_issue"
+|   ]
+| }
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/dots": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".claude/skills/greet/SKILL.md",
+|           "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".claude/skills/greet/scripts/wave.sh",
+|           "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".claude/agents/reviewer.md",
+|           "hash": "45374f3e3ed4cfdf42a3b2a3c6ff7057a171d49830a9324d840c2499cedc7ec4",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".claude/commands/ship.md",
+|           "hash": "110c79e2740c03a4e2b47bdccbe431502531e73def94429b1ce7d9f27d2628b9",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".claude/CLAUDE.md",
+|           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "type": "http",
+|             "url": "https://tldraw.example/mcp"
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "weather"
+|           ],
+|           "value": {
+|             "type": "stdio",
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/weather-mcp@1.2.0"
+|             ],
+|             "env": {}
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "SessionStart"
+|           ],
+|           "value": {
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/agent-env",
+|                 "timeout": 10
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Bash",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/guard"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "Stop"
+|           ],
+|           "value": {
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/notify"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "defaultMode"
+|           ],
+|           "value": "acceptEdits",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(git diff)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(git diff *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "mcp__github__get_issue",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Read(./docs/**)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "ask"
+|           ],
+|           "value": "Bash(git push)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "ask"
+|           ],
+|           "value": "Bash(git push *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Read(./.env)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "WebFetch(domain:example.com)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Edit(./secrets/**)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "model"
+|           ],
+|           "value": "claude-opus-5-5",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "modelSettings",
+|             "claude-opus-5-5",
+|             "effortLevel"
+|           ],
+|           "value": "high",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "env",
+|             "CI"
+|           ],
+|           "value": "1",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "attribution"
+|           ],
+|           "value": false,
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "outputStyle"
+|           ],
+|           "value": "Explanatory",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/greet/SKILL.md",
+|           "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/greet/scripts/wave.sh",
+|           "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/agents/reviewer.toml",
+|           "hash": "3b641d950275d4624c77b73b0cbc3189f3add99b96097083f9ea6d64ed716ce6",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/prompts/ship.md",
+|           "hash": "110c79e2740c03a4e2b47bdccbe431502531e73def94429b1ce7d9f27d2628b9",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/AGENTS.md",
+|           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "url": "https://tldraw.example/mcp"
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "weather"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/weather-mcp@1.2.0"
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "SessionStart"
+|           ],
+|           "value": {
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/agent-env",
+|                 "timeout": 10
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Bash",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/guard"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "Stop"
+|           ],
+|           "value": {
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/notify"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/rules/dots.rules",
+|           "hash": "e5a157111d0b96e929becafdfc1fb7bbbfb98f0cccef2f6df88dad8500fe550f",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "model"
+|           ],
+|           "value": "gpt-6",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "model_reasoning_effort"
+|           ],
+|           "value": "high",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "shell_environment_policy",
+|             "set",
+|             "CI"
+|           ],
+|           "value": "1",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".cursor/commands/ship.md",
+|           "hash": "110c79e2740c03a4e2b47bdccbe431502531e73def94429b1ce7d9f27d2628b9",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".cursor/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "url": "https://tldraw.example/mcp"
+|           },
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".cursor/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "weather"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/weather-mcp@1.2.0"
+|             ]
+|           },
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/permissions.json",
+|           "format": "json",
+|           "key": [
+|             "terminalAllowlist"
+|           ],
+|           "value": "git diff",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/permissions.json",
+|           "format": "json",
+|           "key": [
+|             "mcpAllowlist"
+|           ],
+|           "value": "github:get_issue",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/cli-config.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Mcp(github:get_issue)",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/cli-config.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Read(./docs/**)",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/cli-config.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Read(./.env)",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/cli-config.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "WebFetch(example.com)",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/cli-config.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Write(./secrets/**)",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".cursor/cli-config.json",
+|           "format": "json",
+|           "key": [
+|             "attribution",
+|             "attributeCommitsToAgent"
+|           ],
+|           "value": false,
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".cursor/cli-config.json",
+|           "format": "json",
+|           "key": [
+|             "attribution",
+|             "attributePRsToAgent"
+|           ],
+|           "value": false,
+|           "targets": [
+|             "cursor"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }

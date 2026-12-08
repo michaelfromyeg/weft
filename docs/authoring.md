@@ -2,11 +2,12 @@
 
 A plugin is a directory with a `weft.yaml` (or `weft.json5`) and the component files it
 references. Manifests are parsed in YAML 1.2 core mode (so `no`/`yes`/`on`/`off` stay
-strings) or as JSON5, then validated by Zod. A JSON Schema for each file is published in
-the `@michaelfromyeg/weft-schema` package, for editor autocomplete and validators:
+strings) or as JSON5, then validated with path-precise errors. A JSON Schema for each file
+is published in the `@michaelfromyeg/weft-schema` npm package, for editor autocomplete and
+validators:
 
 ```yaml
-# yaml-language-server: $schema=https://unpkg.com/@michaelfromyeg/weft-schema@1/dist/schemas/weft-yaml.schema.json
+# yaml-language-server: $schema=https://unpkg.com/@michaelfromyeg/weft-schema@2/dist/schemas/weft-yaml.schema.json
 ```
 
 The others are `marketplace-yaml`, `cases-yaml`, `weft-lock` and `hooks-json`
@@ -211,6 +212,13 @@ cases:
 Assertion kinds and their gating defaults are documented in the spec (§12). `trace`
 assertions degrade to `output` assertions on harnesses that expose no structured trace
 (e.g. GitHub Copilot today).
+
+An `output` assertion checks the final text with any of `equals` (compared trimmed),
+`matches` (a regular expression; a leading `(?i)` sets flags) and `jsonSchema`. A
+`jsonSchema` is either inline schema text (`'{"type": "object", "required": ["bugs"]}'`)
+or a path to a schema file relative to the plugin (`evals/report.schema.json`). The text
+must parse as JSON and validate against the schema; a failure names the first constraint
+it broke. A missing file or an invalid schema fails loading the evals.
 
 Evals work for every component kind, in one of two ways:
 

@@ -1,0 +1,174 @@
+# build/transitive-dependencies
+
+$ weft build app --target claude --no-harness-check
+exit 0
+-- stdout
+| Built com.me/app -> .weft-out/
+|   claude: 5 files (catalog at .weft-out/claude)
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "app",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "app",
+|       "source": "./plugins/app",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/claude/plugins/app/.claude-plugin/plugin.json
+| {
+|   "name": "app",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.weft-out/claude/plugins/app/skills/deep/SKILL.md
+| ---
+| name: deep
+| description: A skill two dependencies down from the plugin being built.
+| ---
+| Deep.
++ work/.weft-out/claude/plugins/app/skills/left/SKILL.md
+| ---
+| name: left
+| description: A dependency that itself depends on the base plugin.
+| ---
+| Left.
++ work/.weft-out/claude/plugins/app/skills/right/SKILL.md
+| ---
+| name: right
+| description: A second dependency on the base plugin, making a diamond.
+| ---
+| Right.
+
+$ weft install app --all --target claude
+exit 0
+-- stdout
+|
+| Trust summary for com.me/app@1.0.0
+|   publisher: Me <com.me> (unverified)
+|   components: 3 skill
+|   executables: none
+|   mcp servers that will run: 0
+|   badges: valid (computed) | signed/verified/scanned: not yet
+|
+| Installed com.me/app@1.0.0 (project)
+|   4 artifacts placed
+|   lockfile: <SB>/work/weft.lock
++ work/.claude/plugins/app/.claude-plugin/plugin.json
+| {
+|   "name": "app",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.claude/plugins/app/skills/deep/SKILL.md
+| ---
+| name: deep
+| description: A skill two dependencies down from the plugin being built.
+| ---
+| Deep.
++ work/.claude/plugins/app/skills/left/SKILL.md
+| ---
+| name: left
+| description: A dependency that itself depends on the base plugin.
+| ---
+| Left.
++ work/.claude/plugins/app/skills/right/SKILL.md
+| ---
+| name: right
+| description: A second dependency on the base plugin, making a diamond.
+| ---
+| Right.
++ work/weft.lock
+| {
+|   "weftVersion": "2.0.0",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.me/app",
+|       "version": "1.0.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [
+|         {
+|           "id": "com.me/left",
+|           "range": "*",
+|           "resolvedSha": ""
+|         },
+|         {
+|           "id": "com.me/base",
+|           "range": "*",
+|           "resolvedSha": ""
+|         },
+|         {
+|           "id": "com.me/right",
+|           "range": "*",
+|           "resolvedSha": ""
+|         }
+|       ],
+|       "aliases": {
+|         "left": "com.me/app:left",
+|         "deep": "com.me/app:deep",
+|         "right": "com.me/app:right"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.me/app",
+|       "component": "com.me/app:left",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/app/skills/left/SKILL.md",
+|       "hash": "19a942532b5b4533b35028e785cb29965e0b34f35cdc69530583994cb0239cf0",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.me/app",
+|       "component": "com.me/app:deep",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/app/skills/deep/SKILL.md",
+|       "hash": "5cd73fed7639b985683fb0880f54505bacdf16c5b4a5e5facc7e161bddb4da42",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.me/app",
+|       "component": "com.me/app:right",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/app/skills/right/SKILL.md",
+|       "hash": "f8efa9a9f83406a424687c07748d76c0f5aefbf5b8d2400a75fcc34f7e5a57be",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.me/app",
+|       "component": "com.me/app",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/app/.claude-plugin/plugin.json",
+|       "hash": "3240a497c7650215093259c00ba98c758d2d32b6526bf96be2a152bb3c278804",
+|       "placement": "copy",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "claude": {
+|       "version": "0.1.0",
+|       "targetSchema": "claude-code-plugin/2.1",
+|       "harnessRange": ">=2.0.0 <3.0.0"
+|     }
+|   }
+| }
+
+$ sh: test -z "$(ls -A ../tmp)"

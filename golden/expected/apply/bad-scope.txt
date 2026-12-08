@@ -1,0 +1,7 @@
+# apply/bad-scope
+
+$ weft apply dots --scope global
+exit 1
+-- stderr
+|
+| --scope must be "user", "project" or "local", not "global"

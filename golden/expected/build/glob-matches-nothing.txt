@@ -1,0 +1,8 @@
+# build/glob-matches-nothing
+
+$ weft build plugin --target claude --no-harness-check
+exit 1
+-- stderr
+|
+| failed to load plugin in <SB>/work/plugin:
+|   error components.0: "skills/*" matches no files

@@ -1,0 +1,10 @@
+# apply/strict-fails
+
+$ weft apply dots --target pi --strict
+exit 1
+-- stderr
+|
+| harness versions (--strict):
+|   error pi: pi 0.90.0 is outside the range weft has verified (>=1.0.0 <2.0.0)
+|   error <SB>/home/.pi/agent/mcp.json: com.me/dots:tldraw needs pi 0.99.0 or newer; 0.90.0 is installed
+|   error <SB>/home/.pi/agent/mcp.json: com.me/dots:weather needs pi 0.99.0 or newer; 0.90.0 is installed

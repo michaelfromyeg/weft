@@ -1,0 +1,11 @@
+# sign/sign-without-lock
+
+$ weft sign
+exit 1
+-- stderr
+| no weft.lock found (run `weft install` first)
+
+$ weft verify
+exit 1
+-- stderr
+| no weft.lock found

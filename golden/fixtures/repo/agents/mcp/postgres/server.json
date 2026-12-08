@@ -1,0 +1,14 @@
+{
+  "name": "io.acme/postgres",
+  "description": "Query the local development database.",
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@acme/postgres-mcp",
+      "version": "0.3.0",
+      "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "postgres://localhost/acme" }]
+    }
+  ]
+}

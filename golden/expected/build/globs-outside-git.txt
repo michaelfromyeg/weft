@@ -1,0 +1,82 @@
+# build/globs-outside-git
+
+$ weft build repo --target claude --no-harness-check
+exit 0
+-- stdout
+| Built com.acme/repo -> .weft-out/
+|   claude: 7 files (catalog at .weft-out/claude)
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "repo",
+|   "owner": {
+|     "name": "Acme"
+|   },
+|   "plugins": [
+|     {
+|       "name": "repo",
+|       "source": "./plugins/repo",
+|       "description": "The acme repo's agent config.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "description": "The acme repo's agent config."
+| }
++ work/.weft-out/claude/plugins/repo/.claude-plugin/plugin.json
+| {
+|   "name": "repo",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme"
+|   },
+|   "description": "The acme repo's agent config.",
+|   "mcpServers": {
+|     "postgres": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/postgres-mcp@0.3.0"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/claude/plugins/repo/agents/planner.md
+| ---
+| name: planner
+| description: Breaks a large change into small, reviewable steps.
+| ---
+| Write a numbered plan.
++ work/.weft-out/claude/plugins/repo/hooks/format.json
+| {
+|   "hooks": {
+|     "PostToolUse": [
+|       { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "make fmt", "timeout": 30 }] }
+|     ]
+|   }
+| }
++ work/.weft-out/claude/plugins/repo/mcp/postgres/server.json
+| {
+|   "name": "io.acme/postgres",
+|   "description": "Query the local development database.",
+|   "version": "0.3.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/postgres-mcp",
+|       "version": "0.3.0",
+|       "transport": { "type": "stdio" },
+|       "packageArguments": [{ "type": "positional", "value": "postgres://localhost/acme" }]
+|     }
+|   ]
+| }
++ work/.weft-out/claude/plugins/repo/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Runs the linters and fixes what they report.
+| ---
+| Run `make lint` and fix every finding.
++ work/.weft-out/claude/plugins/repo/skills/test-runner/SKILL.md
+| ---
+| name: test-runner
+| description: Runs the tests that cover the files you changed.
+| ---
+| Run `make test`.

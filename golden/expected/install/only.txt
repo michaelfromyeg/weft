@@ -1,0 +1,92 @@
+# install/only
+
+$ weft install plugin --all --target claude --only code-review
+exit 0
+-- stdout
+|
+| Trust summary for com.acme/sample-plugin@0.1.0
+|   publisher: Acme Tools <com.acme> (unverified)
+|   components: 1 skill
+|   executables: none
+|   mcp servers that will run: 0
+|   badges: valid (computed) | signed/verified/scanned: not yet
+|
+| Installed com.acme/sample-plugin@0.1.0 (project)
+|   2 artifacts placed
+|   lockfile: <SB>/work/weft.lock
++ work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json
+| {
+|   "name": "sample-plugin",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server."
+| }
++ work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
++ work/weft.lock
+| {
+|   "weftVersion": "2.0.0",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.acme/sample-plugin",
+|       "version": "0.1.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "code-review": "com.acme/sample-plugin:code-review"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:code-review",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md",
+|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json",
+|       "hash": "eef06d48d83eeaeaab6e148560f351ea27624b087a158487162b98f4211b74a7",
+|       "placement": "copy",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "claude": {
+|       "version": "0.1.0",
+|       "targetSchema": "claude-code-plugin/2.1",
+|       "harnessRange": ">=2.0.0 <3.0.0"
+|     }
+|   }
+| }
+
+$ weft install plugin --all --target claude --only nope
+exit 1
+-- stderr
+|
+| compile failed:
+|   error only: component "nope" not found; available: code-review, weather

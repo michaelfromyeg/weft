@@ -1,0 +1,38 @@
+# eval/publish-blocked
+
+$ weft publish p --snapshot
+exit 1
+-- stdout
+| Publish check: com.acme/sample-plugin@0.1.0
+|   valid: yes
+|   scan: clean
+|   badges: valid, scanned
+|   harness coverage: none
+|
+| Eval: com.acme/sample-plugin:code-review
+|   claude: FAIL
+|     - reads-before-reviewing: fail
+|         trace: fail (0/1 samples passed (minPassRate 1))
+|         output: fail (0/1 samples matched (minPassRate 1))
+-- stderr
+|
+| Publish BLOCKED: the deterministic tier failed.
++ home/.fake-harness.log
+| claude -p Review the change described in CHANGES.md and list any correctness bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
++ work/p/evals/.baselines/com.acme_sample-plugin_code-review/claude.json
+| {
+|   "version": "current",
+|   "score": 0
+| }
+
+$ weft publish p --json
+exit 1
+-- stdout
+| {"id":"com.acme/sample-plugin","version":"0.1.0","ok":false,"valid":true,"scanClean":true,"badges":["valid","scanned"],"harnessCoverage":[]}
+| {"component":"com.acme/sample-plugin:code-review","harnesses":[{"harness":"claude","status":"tested","cases":[{"name":"reads-before-reviewing","assertions":[{"kind":"trace","status":"fail","detail":"0/1 samples passed (minPassRate 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"}],"score":0,"pass":false}],"score":0,"pass":false}]}
+-- stderr
+|
+| Publish BLOCKED: the deterministic tier failed.
+~ home/.fake-harness.log
+| claude -p Review the change described in CHANGES.md and list any correctness bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Review the change described in CHANGES.md and list any correctness bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task

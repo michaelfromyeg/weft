@@ -28,11 +28,13 @@ Weft is a compiler plus conventions (not a hosted platform) that fixes this:
 ## Install
 
 ```sh
-brew install michaelfromyeg/tap/weft    # macOS and Linux; a standalone binary, no Node needed
+brew install michaelfromyeg/tap/weft    # macOS and Linux; one small static binary
 ```
 
-Or from npm (Node 20+): `npm install -g @michaelfromyeg/weft-cli`, or run it once with
-`npx @michaelfromyeg/weft-cli <command>`.
+Or download a binary from the [releases](https://github.com/michaelfromyeg/weft/releases),
+or build from source with `cargo install --path crates/weft`. Weft 1.x was a TypeScript
+CLI on npm (`@michaelfromyeg/weft-cli`); 2.0 is the same CLI in Rust, and everything it
+writes is byte-identical, so upgrading changes nothing on disk.
 
 ## Quickstart
 
@@ -43,24 +45,23 @@ weft build my-plugin --out out   # compile to harness manifests
 weft install my-plugin --scope project   # place files + write weft.lock
 ```
 
-To work on weft itself, `pnpm install && pnpm build`; during development the CLI runs
-straight off TypeScript source via Bun:
+To work on weft itself, see [AGENTS.md](AGENTS.md):
 
 ```sh
-bun packages/cli/src/index.ts validate fixtures/sample-plugin
+cargo run -p weft -- validate fixtures/sample-plugin
 ```
 
 ## Status
 
-All four phases are implemented and tested (212 tests, ~92% coverage). A plugin
+All four phases are implemented and tested. A plugin
 compiles to every harness's native manifests with zero hand-written JSON, passes
 `claude plugin validate --strict`, installs with a content-addressed `weft.lock`, and is
 proven end-to-end against a real headless Claude (see the [demo](docs/demo.md)).
 
 - Phase 0: the compile loop (Claude Code).
-- Phase 1: all five adapters plus `@michaelfromyeg/weft-eval` (real headless drivers, honest UNTESTED,
+- Phase 1: all five adapters plus evals (real headless drivers, honest UNTESTED,
   Copilot trace->output degradation), plus remote resolver, dependencies, secrets, `weft update`.
-- Phase 2: `@michaelfromyeg/weft-index` (build + MCP-Registry federation), `valid`/`tested` badges,
+- Phase 2: the index (build + MCP-Registry federation), `valid`/`tested` badges,
   the `weft publish` deterministic gate plus a CI action.
 - Phase 3: judge + differential evals + baselines, security scan, ed25519 signing
   (`signed` badge), and managed-mode install gating.
@@ -73,25 +74,29 @@ See [docs/roadmap.md](docs/roadmap.md) for the per-criterion acceptance status.
 - [Demo](docs/demo.md): real-world use cases, end to end (`bash examples/demo.sh`).
 - [Getting started](docs/getting-started.md): a full CLI walkthrough.
 - [CLI reference](docs/cli.md): a generated map of every command (`weft docs`).
-- [Architecture](docs/architecture.md): the compile pipeline, packages, and the adapter seam.
+- [Architecture](docs/architecture.md): the compile pipeline, modules, and the adapter seam.
 - [Harness config](docs/apply.md): `weft apply`, one source for every harness's skills, agents, MCP servers and hooks, in your user config or a project.
 - [Authoring plugins](docs/authoring.md): the `weft.yaml` / `marketplace.yaml` / `cases.yaml` reference.
-- [Writing an adapter](docs/writing-adapters.md): the public contract a community adapter implements.
+- [Writing an adapter](docs/writing-adapters.md): adding a harness.
 - [Harness research](docs/harness-research.md): verified facts per harness (mid-2026).
 - [Roadmap](docs/roadmap.md): phased build plan and acceptance status.
 
 ## Repository layout
 
 ```
-packages/
-  schema/          @michaelfromyeg/weft-schema       Zod schemas + types + JSON-Schema export
-  core/            @michaelfromyeg/weft-core         compile pipeline, resolver, deps, secrets, lockfile,
-                                      signing, managed-mode, namespacing
-  adapter-kit/     @michaelfromyeg/weft-adapter-kit  public HarnessAdapter/Driver interfaces + helpers
-  adapter-claude/  @michaelfromyeg/weft-adapter-claude   (+ codex, cursor, copilot, opencode)
-  eval/            @michaelfromyeg/weft-eval         headless drivers + runner + judge/differential + baselines
-  index/           @michaelfromyeg/weft-index        metadata index, MCP-Registry federation, badges, publish gate
-  cli/             @michaelfromyeg/weft-cli          the `weft` binary (thin shell over the above)
+crates/
+  weft/            the `weft` CLI and library
+    src/schema/      the manifests: zod-compatible validation, JSON Schema export
+    src/core/        compile pipeline, resolver, deps, secrets, lockfile, signing,
+                     managed mode, namespacing, apply
+    src/adapters/    one module per harness (claude, codex, cursor, copilot, opencode,
+                     pi, antigravity, generic skills)
+    src/eval/        headless drivers, runner, judge/differential, baselines
+    src/index/       metadata index, MCP-Registry federation, badges, publish gate
+    src/cli/         the command line
+  xtask/           golden-corpus runner, JSON Schema emitter
+golden/            end-to-end cases and their expected output
+npm/weft-schema/   the JSON Schemas, published to npm for $schema URLs
 fixtures/
   sample-plugin/                      end-to-end test plugin (1 skill + 1 mcp + evals)
   sample-marketplace/                 a 2-plugin marketplace
@@ -101,9 +106,9 @@ examples/
 
 ## Toolchain
 
-TypeScript (strict), developed with Bun, shipped Node-compatible (published
-packages use only `node:*` APIs). pnpm workspaces, Vitest, Biome, changesets, tsup.
-The standalone binary is produced with `bun build --compile`.
+Rust (one crate, `crates/weft`), with clap, serde_json and saphyr. The golden corpus in
+`golden/` checks every command end to end; see [docs/rust-port.md](docs/rust-port.md)
+for how the TypeScript became Rust without changing a byte of output.
 
 ## License
 

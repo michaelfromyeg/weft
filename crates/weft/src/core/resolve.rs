@@ -1,0 +1,389 @@
+//! Plugin sources: a local path, a git repository (`github:owner/repo`, a URL,
+//! `owner/repo`), or an npm package, with an optional `//subdir` and `#ref`. Remote
+//! sources are fetched into `~/.weft/cache` and pinned.
+
+use std::process::{Command, Stdio};
+use std::sync::LazyLock;
+
+use regex::Regex;
+
+use crate::core::diagnostics::{Error, Result};
+use crate::core::fsx;
+use crate::core::loader::{FetchedPlugin, load_plugin_dir};
+use crate::path;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Source {
+    Local(String),
+    Github {
+        repo: String,
+        reference: Option<String>,
+        subdir: Option<String>,
+    },
+    Git {
+        url: String,
+        reference: Option<String>,
+        subdir: Option<String>,
+    },
+    Npm {
+        package: String,
+        version: Option<String>,
+        subdir: Option<String>,
+    },
+}
+
+/// Split a remote source into its base, `//subdir` and `#ref`. A protocol's own `//`
+/// isn't a subdir.
+fn split_ref_and_subdir(s: &str) -> (String, Option<String>, Option<String>) {
+    static PROTO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[a-z+]+://").unwrap());
+    let (head, reference) = match s.find('#') {
+        Some(i) => (&s[..i], Some(s[i + 1..].to_string())),
+        None => (s, None),
+    };
+    let reference = reference.filter(|r| !r.is_empty());
+    let proto = PROTO.find(head).map_or("", |m| m.as_str());
+    let rest = &head[proto.len()..];
+    match rest.find("//") {
+        None => (head.to_string(), None, reference),
+        Some(i) => (
+            format!("{proto}{}", &rest[..i]),
+            Some(rest[i + 2..].to_string()).filter(|s| !s.is_empty()),
+            reference,
+        ),
+    }
+}
+
+/// Parse a plugin or dependency source (spec §6.1).
+pub fn parse_source(src: &str) -> Source {
+    static OWNER_REPO: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[\w.-]+/[\w.-]+$").unwrap());
+    static HTTP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^https?://").unwrap());
+    if src.starts_with("./") || src.starts_with("../") || path::is_absolute(src) {
+        return Source::Local(src.to_string());
+    }
+    if let Some(raw) = src.strip_prefix("npm:") {
+        let (spec, subdir) = match raw.find("//") {
+            Some(i) => (&raw[..i], Some(raw[i + 2..].to_string())),
+            None => (raw, None),
+        };
+        // A version follows the last `@`, as long as that isn't a scope's leading `@`.
+        let (package, version) = match spec.rfind('@') {
+            Some(i) if i > 0 => (&spec[..i], Some(spec[i + 1..].to_string())),
+            _ => (spec, None),
+        };
+        return Source::Npm {
+            package: package.to_string(),
+            version: version.filter(|v| !v.is_empty()),
+            subdir: subdir.filter(|s| !s.is_empty()),
+        };
+    }
+    if let Some(rest) = src.strip_prefix("github:") {
+        let (repo, subdir, reference) = split_ref_and_subdir(rest);
+        return Source::Github {
+            repo,
+            reference,
+            subdir,
+        };
+    }
+    if src.starts_with("git@")
+        || src.starts_with("git+")
+        || src.starts_with("file://")
+        || HTTP.is_match(src)
+    {
+        let (url, subdir, reference) =
+            split_ref_and_subdir(src.strip_prefix("git+").unwrap_or(src));
+        return Source::Git {
+            url,
+            reference,
+            subdir,
+        };
+    }
+    let (base, subdir, reference) = split_ref_and_subdir(src);
+    if OWNER_REPO.is_match(&base) {
+        return Source::Github {
+            repo: base,
+            reference,
+            subdir,
+        };
+    }
+    Source::Local(src.to_string())
+}
+
+fn cache_dir() -> String {
+    path::join(&[&crate::core::home(), ".weft", "cache"])
+}
+
+fn cache_dir_for(key: &str) -> String {
+    path::join2(
+        &cache_dir(),
+        &crate::core::place::sha256(key.as_bytes())[..16],
+    )
+}
+
+/// Run a command, returning its trimmed stdout, or its error output as the error.
+fn run(program: &str, args: &[&str], cwd: Option<&str>) -> Result<String> {
+    let mut cmd = Command::new(program);
+    cmd.args(args).stdin(Stdio::null());
+    if let Some(cwd) = cwd {
+        cmd.current_dir(cwd);
+    }
+    let output = cmd
+        .output()
+        .map_err(|e| Error::msg(format!("{program}: {e}")))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(Error::msg(format!(
+            "Command failed with exit code {}: {program} {}\n\n{}",
+            output.status.code().unwrap_or(1),
+            args.join(" "),
+            stderr.trim_end()
+        )));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+/// Clone (or refresh) a repository into the cache and check out `reference`.
+fn git_fetch(url: &str, reference: Option<&str>) -> Result<(String, String)> {
+    static SHA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[0-9a-f]{40}$").unwrap());
+    std::fs::create_dir_all(cache_dir()).map_err(|e| Error::msg(e.to_string()))?;
+    let dir = cache_dir_for(&format!("{url}@{}", reference.unwrap_or("default")));
+    if fsx::exists(&path::join2(&dir, ".git")) {
+        let mut args = vec!["fetch", "origin"];
+        args.extend(reference);
+        run("git", &args, Some(&dir))?;
+        let _ = run(
+            "git",
+            &["checkout", reference.unwrap_or("FETCH_HEAD")],
+            Some(&dir),
+        );
+    } else if let Some(sha) = reference.filter(|r| SHA.is_match(r)) {
+        run("git", &["clone", url, &dir], None)?;
+        run("git", &["checkout", sha], Some(&dir))?;
+    } else {
+        let mut args = vec!["clone", "--depth", "1"];
+        if let Some(r) = reference {
+            args.extend(["--branch", r]);
+        }
+        args.extend([url, dir.as_str()]);
+        run("git", &args, None)?;
+    }
+    let sha = run("git", &["rev-parse", "HEAD"], Some(&dir))?;
+    Ok((dir, sha))
+}
+
+/// Fetch an npm package's tarball into the cache and extract it (no dependency
+/// install). Returns the package directory and its resolved version.
+fn npm_fetch(package: &str, version: Option<&str>) -> Result<(String, String)> {
+    let spec = match version {
+        Some(v) => format!("{package}@{v}"),
+        None => package.to_string(),
+    };
+    let dir = cache_dir_for(&format!("npm:{spec}"));
+    let package_dir = path::join2(&dir, "package");
+    // A pinned version is immutable; an unpinned spec re-fetches to pick up a publish.
+    if let Some(v) = version
+        && fsx::exists(&package_dir)
+    {
+        return Ok((package_dir, v.to_string()));
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| Error::msg(e.to_string()))?;
+    let stdout = run(
+        "npm",
+        &["pack", &spec, "--pack-destination", &dir, "--json"],
+        Some(&dir),
+    )?;
+    let meta: serde_json::Value =
+        crate::json::parse(&stdout).map_err(|e| Error::msg(e.to_string()))?;
+    let first = meta
+        .get(0)
+        .ok_or_else(|| Error::msg(format!("npm pack produced no tarball for \"{spec}\"")))?;
+    let filename = first
+        .get("filename")
+        .and_then(|f| f.as_str())
+        .unwrap_or_default();
+    run(
+        "tar",
+        &["-xzf", &path::join2(&dir, filename), "-C", &dir],
+        None,
+    )?;
+    let resolved = first
+        .get("version")
+        .and_then(|v| v.as_str())
+        .map(String::from)
+        .or_else(|| version.map(String::from))
+        .unwrap_or_default();
+    Ok((package_dir, resolved))
+}
+
+/// A source fetched to a directory, with the ref and SHA it resolved to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedSource {
+    pub dir: String,
+    pub reference: String,
+    pub sha: String,
+}
+
+fn fetch_source_dir(src: &Source) -> Result<ResolvedSource> {
+    let with_subdir = |dir: String, subdir: &Option<String>| match subdir {
+        Some(s) => path::join2(&dir, s),
+        None => dir,
+    };
+    match src {
+        Source::Github {
+            repo,
+            reference,
+            subdir,
+        }
+        | Source::Git {
+            url: repo,
+            reference,
+            subdir,
+        } => {
+            let url = match src {
+                Source::Github { .. } => format!("https://github.com/{repo}.git"),
+                _ => repo.clone(),
+            };
+            let (dir, sha) = git_fetch(&url, reference.as_deref())?;
+            Ok(ResolvedSource {
+                dir: with_subdir(dir, subdir),
+                reference: reference.clone().unwrap_or_else(|| "default".into()),
+                sha,
+            })
+        }
+        Source::Npm {
+            package,
+            version,
+            subdir,
+        } => {
+            let (dir, sha) = npm_fetch(package, version.as_deref())?;
+            Ok(ResolvedSource {
+                dir: with_subdir(dir, subdir),
+                reference: version.clone().unwrap_or_else(|| "latest".into()),
+                sha,
+            })
+        }
+        Source::Local(_) => unreachable!("local sources aren't fetched"),
+    }
+}
+
+/// A fetched plugin plus the ref and SHA it resolved to (for the lockfile).
+pub struct ResolvedPlugin {
+    pub fb: FetchedPlugin,
+    pub reference: String,
+    pub sha: String,
+}
+
+/// Resolve a plugin source: local paths relative to `from_root`, remote ones fetched.
+pub fn resolve_plugin_ref(source: &str, from_root: &str) -> Result<ResolvedPlugin> {
+    let src = parse_source(source);
+    if let Source::Local(p) = &src {
+        let dir = if path::is_absolute(p) {
+            p.clone()
+        } else {
+            path::resolve(&[from_root, p])
+        };
+        return Ok(ResolvedPlugin {
+            fb: load_or_message(&dir, source)?,
+            reference: "local".into(),
+            sha: String::new(),
+        });
+    }
+    let fetched = fetch_source_dir(&src)?;
+    Ok(ResolvedPlugin {
+        fb: load_or_message(&fetched.dir, source)?,
+        reference: fetched.reference,
+        sha: fetched.sha,
+    })
+}
+
+/// Resolve a build or install target (a plugin or a marketplace) to a directory. A
+/// path that exists is always local, so `a/b` isn't read as GitHub's `owner/repo`.
+pub fn resolve_source_dir(source: &str, from_root: &str) -> Result<ResolvedSource> {
+    let local = if path::is_absolute(source) {
+        source.to_string()
+    } else {
+        path::resolve(&[from_root, source])
+    };
+    let local_source = || ResolvedSource {
+        dir: local.clone(),
+        reference: "local".into(),
+        sha: String::new(),
+    };
+    if fsx::exists(&local) {
+        return Ok(local_source());
+    }
+    match parse_source(source) {
+        Source::Local(_) => Ok(local_source()),
+        remote => fetch_source_dir(&remote),
+    }
+}
+
+fn load_or_message(dir: &str, source: &str) -> Result<FetchedPlugin> {
+    load_plugin_dir(dir).map_err(|issues| {
+        let lines: Vec<String> = issues
+            .iter()
+            .map(|i| format!("  {}: {}", i.path, i.message))
+            .collect();
+        Error::msg(format!(
+            "failed to load \"{source}\":\n{}",
+            lines.join("\n")
+        ))
+    })
+}
+
+/// Best-effort git ref and SHA for the lockfile; sentinels outside a repository.
+pub fn git_info(dir: &str) -> (String, String) {
+    let Ok(sha) = run("git", &["rev-parse", "HEAD"], Some(dir)) else {
+        return ("local".into(), String::new());
+    };
+    let reference = run("git", &["describe", "--tags", "--exact-match"], Some(dir))
+        .or_else(|_| run("git", &["rev-parse", "--abbrev-ref", "HEAD"], Some(dir)))
+        .unwrap_or_else(|_| "HEAD".into());
+    (reference, sha)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn relative_paths_are_local() {
+        assert_eq!(parse_source("../base"), Source::Local("../base".into()));
+    }
+
+    #[test]
+    fn owner_repo_is_github_shorthand() {
+        assert_eq!(
+            parse_source("acme/tools//plugins/x#v1"),
+            Source::Github {
+                repo: "acme/tools".into(),
+                reference: Some("v1".into()),
+                subdir: Some("plugins/x".into())
+            }
+        );
+    }
+
+    #[test]
+    fn a_file_url_keeps_its_protocol_slashes() {
+        assert_eq!(
+            parse_source("file:///repos/src"),
+            Source::Git {
+                url: "file:///repos/src".into(),
+                reference: None,
+                subdir: None
+            }
+        );
+    }
+
+    #[test]
+    fn a_scoped_npm_package_with_a_version() {
+        assert_eq!(
+            parse_source("npm:@acme/tools@1.2.0"),
+            Source::Npm {
+                package: "@acme/tools".into(),
+                version: Some("1.2.0".into()),
+                subdir: None
+            }
+        );
+    }
+}

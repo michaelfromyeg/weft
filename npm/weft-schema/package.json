@@ -1,0 +1,32 @@
+{
+  "name": "@michaelfromyeg/weft-schema",
+  "version": "2.0.0",
+  "description": "JSON Schemas for weft's manifests (weft.yaml, marketplace.yaml, weft.lock, cases.yaml, hooks.json, settings), for editor autocomplete via $schema.",
+  "files": [
+    "dist/schemas"
+  ],
+  "license": "MIT",
+  "author": "Michael DeMarco",
+  "homepage": "https://github.com/michaelfromyeg/weft#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/michaelfromyeg/weft.git",
+    "directory": "npm/weft-schema"
+  },
+  "bugs": {
+    "url": "https://github.com/michaelfromyeg/weft/issues"
+  },
+  "keywords": [
+    "weft",
+    "json-schema",
+    "coding-agent",
+    "claude-code",
+    "codex",
+    "mcp",
+    "plugin",
+    "skill"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

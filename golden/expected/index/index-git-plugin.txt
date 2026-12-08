@@ -1,0 +1,27 @@
+# index/index-git-plugin
+
+$ weft index a
+exit 0
+-- stdout
+| Wrote index (1 plugins) -> index.json
++ work/index.json
+| {
+|   "schema": "weft.index/1",
+|   "plugins": [
+|     {
+|       "id": "com.acme/sample-plugin",
+|       "source": "a",
+|       "versions": [
+|         {
+|           "version": "0.1.0",
+|           "ref": "main",
+|           "sha": "7de3e2ca1150537b6c6f58a198d65009562035c0",
+|           "badges": [
+|             "valid"
+|           ],
+|           "harnessCoverage": []
+|         }
+|       ]
+|     }
+|   ]
+| }

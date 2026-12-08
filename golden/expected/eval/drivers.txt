@@ -1,0 +1,190 @@
+# eval/drivers
+
+$ weft eval p
+exit 1
+-- stdout
+|
+| Eval: com.acme/sample-plugin:code-review
+|   claude: FAIL
+|     - trace-and-output: fail
+|         trace: fail (0/2 samples passed (minPassRate 1))
+|         trace: pass (2/2 samples passed (minPassRate 1))
+|         trace: fail (0/2 samples passed (minPassRate 0.5))
+|         output: pass (2/2 samples matched (minPassRate 1))
+|         output: pass (2/2 samples matched (minPassRate 1))
+|     - judge-and-differential: fail
+|         judge: skipped (no judge model configured (advisory))
+|         judge: skipped (no judge model configured (advisory))
+|         differential: pass (score 0.25 vs baseline 0.13 (noWorseThan 0.1))
+|         output: fail (0/1 samples matched (minPassRate 1); sample 1: output is not JSON (expected value at line 1 column 1))
+|         output: fail (0/1 samples matched (minPassRate 1))
+|         output: pass (1/1 samples matched (minPassRate 1))
+|         output: fail (0/1 samples matched (minPassRate 1))
+|     - verify-fails: fail
+|     - verify-passes: pass
+|     - no-samples: fail
+|         trace: fail (0/0 samples passed (minPassRate 1))
+|         output: fail (no samples)
+|   codex: FAIL
+|     - trace-and-output: pass
+|         trace: pass (2/2 samples passed (minPassRate 1))
+|         trace: pass (2/2 samples passed (minPassRate 1))
+|         trace: pass (2/2 samples passed (minPassRate 0.5))
+|         output: pass (2/2 samples matched (minPassRate 1))
+|         output: pass (2/2 samples matched (minPassRate 1))
+|     - judge-and-differential: fail
+|         judge: skipped (no judge model configured (advisory))
+|         judge: skipped (no judge model configured (advisory))
+|         differential: skipped (no baseline (run weft publish to snapshot one))
+|         output: fail (0/1 samples matched (minPassRate 1); sample 1: output is not JSON (expected value at line 1 column 1))
+|         output: fail (0/1 samples matched (minPassRate 1))
+|         output: pass (1/1 samples matched (minPassRate 1))
+|         output: fail (0/1 samples matched (minPassRate 1))
+|     - verify-fails: fail
+|     - verify-passes: pass
+|     - no-samples: fail
+|         trace: fail (0/0 samples passed (minPassRate 1))
+|         output: fail (no samples)
+|   cursor: FAIL
+|     - trace-and-output: fail
+|         trace: pass (2/2 samples passed (minPassRate 1))
+|         trace: fail (0/2 samples passed (minPassRate 1))
+|         trace: pass (2/2 samples passed (minPassRate 0.5))
+|         output: pass (2/2 samples matched (minPassRate 1))
+|         output: pass (2/2 samples matched (minPassRate 1))
+|     - judge-and-differential: fail
+|         judge: skipped (no judge model configured (advisory))
+|         judge: skipped (no judge model configured (advisory))
+|         differential: skipped (no baseline (run weft publish to snapshot one))
+|         output: fail (0/1 samples matched (minPassRate 1); sample 1: output is not JSON (expected value at line 1 column 1))
+|         output: fail (0/1 samples matched (minPassRate 1))
+|         output: pass (1/1 samples matched (minPassRate 1))
+|         output: fail (0/1 samples matched (minPassRate 1))
+|     - verify-fails: fail
+|     - verify-passes: pass
+|     - no-samples: fail
+|         trace: fail (0/0 samples passed (minPassRate 1))
+|         output: fail (no samples)
+|   copilot: FAIL
+|     - trace-and-output: pass
+|         trace: degraded (harness exposes no tool-call trace; trace assertion not evaluated)
+|         trace: degraded (harness exposes no tool-call trace; trace assertion not evaluated)
+|         trace: degraded (harness exposes no tool-call trace; trace assertion not evaluated)
+|         output: pass (2/2 samples matched (minPassRate 1))
+|         output: pass (2/2 samples matched (minPassRate 1))
+|     - judge-and-differential: fail
+|         judge: skipped (no judge model configured (advisory))
+|         judge: skipped (no judge model configured (advisory))
+|         differential: skipped (no baseline (run weft publish to snapshot one))
+|         output: fail (0/1 samples matched (minPassRate 1); sample 1: output is not JSON (expected value at line 1 column 1))
+|         output: fail (0/1 samples matched (minPassRate 1))
+|         output: pass (1/1 samples matched (minPassRate 1))
+|         output: fail (0/1 samples matched (minPassRate 1))
+|     - verify-fails: fail
+|     - verify-passes: pass
+|     - no-samples: fail
+|         trace: fail (0/0 samples passed (minPassRate 1))
+|         output: fail (no samples)
+|   opencode: FAIL
+|     - trace-and-output: pass
+|         trace: pass (2/2 samples passed (minPassRate 1))
+|         trace: pass (2/2 samples passed (minPassRate 1))
+|         trace: pass (2/2 samples passed (minPassRate 0.5))
+|         output: pass (2/2 samples matched (minPassRate 1))
+|         output: pass (2/2 samples matched (minPassRate 1))
+|     - judge-and-differential: fail
+|         judge: skipped (no judge model configured (advisory))
+|         judge: skipped (no judge model configured (advisory))
+|         differential: fail (score 0.25 vs baseline 0.88 (noWorseThan 0.1))
+|         output: fail (0/1 samples matched (minPassRate 1); sample 1: output is not JSON (expected value at line 1 column 1))
+|         output: fail (0/1 samples matched (minPassRate 1))
+|         output: pass (1/1 samples matched (minPassRate 1))
+|         output: fail (0/1 samples matched (minPassRate 1))
+|     - verify-fails: fail
+|     - verify-passes: pass
+|     - no-samples: fail
+|         trace: fail (0/0 samples passed (minPassRate 1))
+|         output: fail (no samples)
+|   zed: UNTESTED (no driver for this harness)
++ home/.fake-harness.log
+| claude -p Review CHANGES.md and list any bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Review CHANGES.md and list any bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Explain the bug. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Explain the bug.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
+| cursor-agent -p Review CHANGES.md and list any bugs. --force --output-format stream-json
+| cursor-agent -p Review CHANGES.md and list any bugs. --force --output-format stream-json
+| cursor-agent -p Explain the bug. --force --output-format stream-json
+| cursor-agent -p Do nothing. --force --output-format stream-json
+| cursor-agent -p Do nothing. --force --output-format stream-json
+| copilot -p Review CHANGES.md and list any bugs. -s --allow-all
+| copilot -p Review CHANGES.md and list any bugs. -s --allow-all
+| copilot -p Explain the bug. -s --allow-all
+| copilot -p Do nothing. -s --allow-all
+| copilot -p Do nothing. -s --allow-all
+| opencode run Review CHANGES.md and list any bugs. --format json
+| opencode run Review CHANGES.md and list any bugs. --format json
+| opencode run Explain the bug. --format json
+| opencode run Do nothing. --format json
+| opencode run Do nothing. --format json
+
+$ weft eval p --json
+exit 1
+-- stdout
+| {"component":"com.acme/sample-plugin:code-review","harnesses":[{"harness":"claude","status":"tested","cases":[{"name":"trace-and-output","assertions":[{"kind":"trace","status":"fail","detail":"0/2 samples passed (minPassRate 1)"},{"kind":"trace","status":"pass","detail":"2/2 samples passed (minPassRate 1)"},{"kind":"trace","status":"fail","detail":"0/2 samples passed (minPassRate 0.5)"},{"kind":"output","status":"pass","detail":"2/2 samples matched (minPassRate 1)"},{"kind":"output","status":"pass","detail":"2/2 samples matched (minPassRate 1)"}],"score":0.6,"pass":false},{"name":"judge-and-differential","assertions":[{"kind":"judge","status":"skipped","detail":"no judge model configured (advisory)"},{"kind":"judge","status":"skipped","detail":"no judge model configured (advisory)"},{"kind":"differential","status":"pass","detail":"score 0.25 vs baseline 0.13 (noWorseThan 0.1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1); sample 1: output is not JSON (expected value at line 1 column 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"},{"kind":"output","status":"pass","detail":"1/1 samples matched (minPassRate 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"}],"score":0.25,"pass":false},{"name":"verify-fails","assertions":[],"verifyPassed":false,"score":1,"pass":false},{"name":"verify-passes","assertions":[],"verifyPassed":true,"score":1,"pass":true},{"name":"no-samples","assertions":[{"kind":"trace","status":"fail","detail":"0/0 samples passed (minPassRate 1)"},{"kind":"output","status":"fail","detail":"no samples"}],"score":0,"pass":false}],"score":0.5700000000000001,"pass":false},{"harness":"codex","status":"tested","cases":[{"name":"trace-and-output","assertions":[{"kind":"trace","status":"pass","detail":"2/2 samples passed (minPassRate 1)"},{"kind":"trace","status":"pass","detail":"2/2 samples passed (minPassRate 1)"},{"kind":"trace","status":"pass","detail":"2/2 samples passed (minPassRate 0.5)"},{"kind":"output","status":"pass","detail":"2/2 samples matched (minPassRate 1)"},{"kind":"output","status":"pass","detail":"2/2 samples matched (minPassRate 1)"}],"score":1,"pass":true},{"name":"judge-and-differential","assertions":[{"kind":"judge","status":"skipped","detail":"no judge model configured (advisory)"},{"kind":"judge","status":"skipped","detail":"no judge model configured (advisory)"},{"kind":"differential","status":"skipped","detail":"no baseline (run weft publish to snapshot one)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1); sample 1: output is not JSON (expected value at line 1 column 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"},{"kind":"output","status":"pass","detail":"1/1 samples matched (minPassRate 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"}],"score":0.25,"pass":false},{"name":"verify-fails","assertions":[],"verifyPassed":false,"score":1,"pass":false},{"name":"verify-passes","assertions":[],"verifyPassed":true,"score":1,"pass":true},{"name":"no-samples","assertions":[{"kind":"trace","status":"fail","detail":"0/0 samples passed (minPassRate 1)"},{"kind":"output","status":"fail","detail":"no samples"}],"score":0,"pass":false}],"score":0.65,"pass":false},{"harness":"cursor","status":"tested","cases":[{"name":"trace-and-output","assertions":[{"kind":"trace","status":"pass","detail":"2/2 samples passed (minPassRate 1)"},{"kind":"trace","status":"fail","detail":"0/2 samples passed (minPassRate 1)"},{"kind":"trace","status":"pass","detail":"2/2 samples passed (minPassRate 0.5)"},{"kind":"output","status":"pass","detail":"2/2 samples matched (minPassRate 1)"},{"kind":"output","status":"pass","detail":"2/2 samples matched (minPassRate 1)"}],"score":0.8,"pass":false},{"name":"judge-and-differential","assertions":[{"kind":"judge","status":"skipped","detail":"no judge model configured (advisory)"},{"kind":"judge","status":"skipped","detail":"no judge model configured (advisory)"},{"kind":"differential","status":"skipped","detail":"no baseline (run weft publish to snapshot one)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1); sample 1: output is not JSON (expected value at line 1 column 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"},{"kind":"output","status":"pass","detail":"1/1 samples matched (minPassRate 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"}],"score":0.25,"pass":false},{"name":"verify-fails","assertions":[],"verifyPassed":false,"score":1,"pass":false},{"name":"verify-passes","assertions":[],"verifyPassed":true,"score":1,"pass":true},{"name":"no-samples","assertions":[{"kind":"trace","status":"fail","detail":"0/0 samples passed (minPassRate 1)"},{"kind":"output","status":"fail","detail":"no samples"}],"score":0,"pass":false}],"score":0.61,"pass":false},{"harness":"copilot","status":"tested","cases":[{"name":"trace-and-output","assertions":[{"kind":"trace","status":"degraded","detail":"harness exposes no tool-call trace; trace assertion not evaluated"},{"kind":"trace","status":"degraded","detail":"harness exposes no tool-call trace; trace assertion not evaluated"},{"kind":"trace","status":"degraded","detail":"harness exposes no tool-call trace; trace assertion not evaluated"},{"kind":"output","status":"pass","detail":"2/2 samples matched (minPassRate 1)"},{"kind":"output","status":"pass","detail":"2/2 samples matched (minPassRate 1)"}],"score":0.4,"pass":true},{"name":"judge-and-differential","assertions":[{"kind":"judge","status":"skipped","detail":"no judge model configured (advisory)"},{"kind":"judge","status":"skipped","detail":"no judge model configured (advisory)"},{"kind":"differential","status":"skipped","detail":"no baseline (run weft publish to snapshot one)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1); sample 1: output is not JSON (expected value at line 1 column 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"},{"kind":"output","status":"pass","detail":"1/1 samples matched (minPassRate 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"}],"score":0.25,"pass":false},{"name":"verify-fails","assertions":[],"verifyPassed":false,"score":1,"pass":false},{"name":"verify-passes","assertions":[],"verifyPassed":true,"score":1,"pass":true},{"name":"no-samples","assertions":[{"kind":"trace","status":"fail","detail":"0/0 samples passed (minPassRate 1)"},{"kind":"output","status":"fail","detail":"no samples"}],"score":0,"pass":false}],"score":0.53,"pass":false},{"harness":"opencode","status":"tested","cases":[{"name":"trace-and-output","assertions":[{"kind":"trace","status":"pass","detail":"2/2 samples passed (minPassRate 1)"},{"kind":"trace","status":"pass","detail":"2/2 samples passed (minPassRate 1)"},{"kind":"trace","status":"pass","detail":"2/2 samples passed (minPassRate 0.5)"},{"kind":"output","status":"pass","detail":"2/2 samples matched (minPassRate 1)"},{"kind":"output","status":"pass","detail":"2/2 samples matched (minPassRate 1)"}],"score":1,"pass":true},{"name":"judge-and-differential","assertions":[{"kind":"judge","status":"skipped","detail":"no judge model configured (advisory)"},{"kind":"judge","status":"skipped","detail":"no judge model configured (advisory)"},{"kind":"differential","status":"fail","detail":"score 0.25 vs baseline 0.88 (noWorseThan 0.1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1); sample 1: output is not JSON (expected value at line 1 column 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"},{"kind":"output","status":"pass","detail":"1/1 samples matched (minPassRate 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"}],"score":0.25,"pass":false},{"name":"verify-fails","assertions":[],"verifyPassed":false,"score":1,"pass":false},{"name":"verify-passes","assertions":[],"verifyPassed":true,"score":1,"pass":true},{"name":"no-samples","assertions":[{"kind":"trace","status":"fail","detail":"0/0 samples passed (minPassRate 1)"},{"kind":"output","status":"fail","detail":"no samples"}],"score":0,"pass":false}],"score":0.65,"pass":false},{"harness":"zed","status":"untested","reason":"no driver for this harness","cases":[],"score":0,"pass":false}]}
+~ home/.fake-harness.log
+| claude -p Review CHANGES.md and list any bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Review CHANGES.md and list any bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Explain the bug. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Explain the bug.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
+| cursor-agent -p Review CHANGES.md and list any bugs. --force --output-format stream-json
+| cursor-agent -p Review CHANGES.md and list any bugs. --force --output-format stream-json
+| cursor-agent -p Explain the bug. --force --output-format stream-json
+| cursor-agent -p Do nothing. --force --output-format stream-json
+| cursor-agent -p Do nothing. --force --output-format stream-json
+| copilot -p Review CHANGES.md and list any bugs. -s --allow-all
+| copilot -p Review CHANGES.md and list any bugs. -s --allow-all
+| copilot -p Explain the bug. -s --allow-all
+| copilot -p Do nothing. -s --allow-all
+| copilot -p Do nothing. -s --allow-all
+| opencode run Review CHANGES.md and list any bugs. --format json
+| opencode run Review CHANGES.md and list any bugs. --format json
+| opencode run Explain the bug. --format json
+| opencode run Do nothing. --format json
+| opencode run Do nothing. --format json
+| claude -p Review CHANGES.md and list any bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Review CHANGES.md and list any bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Explain the bug. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Explain the bug.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
+| cursor-agent -p Review CHANGES.md and list any bugs. --force --output-format stream-json
+| cursor-agent -p Review CHANGES.md and list any bugs. --force --output-format stream-json
+| cursor-agent -p Explain the bug. --force --output-format stream-json
+| cursor-agent -p Do nothing. --force --output-format stream-json
+| cursor-agent -p Do nothing. --force --output-format stream-json
+| copilot -p Review CHANGES.md and list any bugs. -s --allow-all
+| copilot -p Review CHANGES.md and list any bugs. -s --allow-all
+| copilot -p Explain the bug. -s --allow-all
+| copilot -p Do nothing. -s --allow-all
+| copilot -p Do nothing. -s --allow-all
+| opencode run Review CHANGES.md and list any bugs. --format json
+| opencode run Review CHANGES.md and list any bugs. --format json
+| opencode run Explain the bug. --format json
+| opencode run Do nothing. --format json
+| opencode run Do nothing. --format json

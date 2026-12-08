@@ -1,0 +1,22 @@
+# marketplace/none-installed
+
+$ weft marketplace add acme/tools
+exit 0
+-- stdout
+| Registering marketplace acme/tools:
+|   skip Claude Code: not installed
+|   skip Codex CLI: not installed
+|   app  Cursor: register in-app -> Settings -> Plugins -> Team Marketplaces -> Add Marketplace -> Import from Repo, pointing at acme/tools
+|   skip Copilot CLI: not installed
+
+$ weft marketplace add acme/tools --target opencode
+exit 0
+-- stdout
+| Registering marketplace acme/tools:
+-- stderr
+| No registered harness exposes a marketplace.
+
+$ weft marketplace install lint
+exit 1
+-- stderr
+| specify the marketplace: `weft marketplace install <plugin>@<marketplace>` or --marketplace <name>

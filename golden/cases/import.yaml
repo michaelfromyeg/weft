@@ -1,0 +1,91 @@
+- name: round-trip-claude
+  fixtures: { work/plugin: fixtures/all-kinds }
+  steps:
+    - weft: build plugin --target claude --out native --bare --no-harness-check
+    - weft: import native --from claude --out imported --namespace com.example
+    - weft: build imported --target claude --out again --no-harness-check
+
+- name: from-each-harness
+  fixtures: { work/plugin: golden/fixtures/dots }
+  steps:
+    - weft: build plugin --target codex,cursor,copilot,opencode --no-harness-check
+    - weft: import .weft-out/codex --from codex --out from-codex
+    - weft: import .weft-out/cursor --from cursor --out from-cursor
+    - weft: import .weft-out/copilot --from copilot --out from-copilot
+    - weft: import .weft-out/opencode --from opencode --out from-opencode
+    - weft: build from-codex --target codex --out again-codex --no-harness-check
+    - weft: build from-cursor --target cursor --out again-cursor --no-harness-check
+    - weft: build from-copilot --target copilot --out again-copilot --no-harness-check
+    - weft: build from-opencode --target opencode --out again-opencode --no-harness-check
+
+- name: single-plugin-dir
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: build plugin --target claude --no-harness-check
+    - weft: import .weft-out/claude/plugins/sample-plugin --out single --json
+
+- name: marketplace
+  fixtures: { work/mkt: fixtures/sample-marketplace }
+  steps:
+    - weft: build mkt --target claude --out native --bare --no-harness-check
+    - weft: import native --out imported
+    - weft: build imported --target claude --out again --no-harness-check
+
+- name: not-native
+  steps:
+    - sh: mkdir empty
+    - weft: import empty
+    - weft: import empty --from nowhere
+
+- name: loosely-typed-manifests
+  files:
+    work/native/.claude-plugin/marketplace.json: |
+      {
+        "name": "messy",
+        "owner": { "name": 42, "email": 7 },
+        "description": { "text": "not a string" },
+        "plugins": [
+          { "name": "tools", "source": "./plugins/tools", "version": 1, "tags": ["a", 2, {}] },
+          { "name": "nowhere", "source": { "source": "npm" } },
+          { "name": "odd", "source": { "source": "svn", "url": "svn://x" } },
+          { "name": "bare" }
+        ]
+      }
+    work/native/plugins/tools/.claude-plugin/plugin.json: |
+      { "name": "tools", "version": 2, "author": { "name": 1999 }, "description": ["not", "text"] }
+    work/native/plugins/tools/skills/hello/SKILL.md: |
+      ---
+      name: hello
+      description: Say hello.
+      ---
+      Say hello.
+  steps:
+    - weft: import native --out imported
+    - weft: build imported --target claude --out again --no-harness-check
+
+- name: remote-plugin
+  files:
+    work/native/.claude-plugin/marketplace.json: |
+      {
+        "name": "far",
+        "owner": { "name": "Acme" },
+        "plugins": [{ "name": "far", "source": { "source": "github", "repo": "acme/far" } }]
+      }
+  steps:
+    - weft: import native --out imported
+
+- name: claude-mcp-config-file
+  files:
+    work/native/.claude-plugin/plugin.json: |
+      { "name": "servers", "mcpServers": "./servers.json" }
+    work/native/servers.json: |
+      {
+        "mcpServers": {
+          "api": { "type": "http", "url": "https://api.example/mcp", "headers": { "X-Key": "k" } },
+          "local": { "command": "node", "args": ["server.js"], "env": "not-an-object" },
+          "broken": null
+        }
+      }
+  steps:
+    - weft: import native --out imported
+    - weft: build imported --target claude --out again --no-harness-check

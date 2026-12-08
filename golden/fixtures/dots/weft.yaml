@@ -1,0 +1,17 @@
+name: dots
+version: "1.0.0"
+owner: { name: Me, namespace: com.me }
+description: My agent config, applied to every harness.
+components:
+  - skill: skills/greet
+  - agent: agents/reviewer.md
+  - command: commands/ship.md
+  - instructions: AGENTS.md
+  - mcp: mcp/tldraw
+  - mcp: mcp/weather
+    config:
+      - env: WEATHER_API_KEY
+        secret: true
+        prompt: Your weather API key
+  - hook: hooks/agent-env.json
+  - settings: settings.yaml

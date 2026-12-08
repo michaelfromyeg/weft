@@ -1,0 +1,26 @@
+# eval/untested-failures
+
+$ weft eval broken
+exit 0
+-- stdout
+|
+| Eval: com.acme/sample-plugin:code-review
+|   claude: UNTESTED (install failed: failed to load "../nowhere":
+|   <SB>/work/nowhere: no plugin manifest found (one of: weft.yaml, weft.yml, weft.json5, weft.json))
+
+$ weft eval p
+exit 0
+-- stdout
+|
+| Eval: com.acme/sample-plugin:code-review
+|   claude: UNTESTED (run failed in case "reads-before-reviewing": unexpected transcript: line 2 is JSON null, not an event)
++ home/.fake-harness.log
+| claude -p Review the change described in CHANGES.md and list any correctness bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+
+$ weft eval p --json
+exit 0
+-- stdout
+| {"component":"com.acme/sample-plugin:code-review","harnesses":[{"harness":"claude","status":"untested","reason":"run failed in case \"reads-before-reviewing\": unexpected transcript: line 2 is JSON null, not an event","cases":[],"score":0,"pass":false}]}
+~ home/.fake-harness.log
+| claude -p Review the change described in CHANGES.md and list any correctness bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Review the change described in CHANGES.md and list any correctness bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task

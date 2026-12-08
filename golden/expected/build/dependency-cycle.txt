@@ -1,0 +1,7 @@
+# build/dependency-cycle
+
+$ weft build a --target claude --no-harness-check
+exit 1
+-- stderr
+|
+| dependency cycle: com.me/a -> com.me/b -> com.me/a

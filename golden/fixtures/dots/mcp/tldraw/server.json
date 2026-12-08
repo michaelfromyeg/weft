@@ -1,0 +1,6 @@
+{
+  "name": "com.tldraw/tldraw",
+  "description": "Draw on a tldraw canvas from the agent.",
+  "version": "1.0.0",
+  "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+}

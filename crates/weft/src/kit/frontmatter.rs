@@ -1,0 +1,90 @@
+//! YAML frontmatter on Markdown files (SKILL.md, agents, commands).
+
+use std::sync::LazyLock;
+
+use regex::Regex;
+use serde_json::{Map, Value};
+
+use crate::yaml::{self, YamlError};
+
+static FM: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^---\r?\n([\s\S]*?)\r?\n---\r?\n?").unwrap());
+
+/// A Markdown document split into its frontmatter and body.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Frontmatter {
+    /// The frontmatter's value: an object for well-formed frontmatter, possibly another
+    /// value for odd YAML, and an empty object when there is none.
+    pub data: Value,
+    pub body: String,
+}
+
+impl Frontmatter {
+    /// A frontmatter field, if the frontmatter is a mapping that has it.
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        self.data.as_object().and_then(|m| m.get(key))
+    }
+
+    /// A field's value, if it is a non-empty string (JavaScript truthiness).
+    pub fn str(&self, key: &str) -> Option<&str> {
+        self.get(key)
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+    }
+}
+
+pub fn parse(md: &str) -> Result<Frontmatter, YamlError> {
+    let Some(caps) = FM.captures(md) else {
+        return Ok(Frontmatter {
+            data: Value::Object(Map::new()),
+            body: md.to_string(),
+        });
+    };
+    let data = match yaml::parse(&caps[1])? {
+        Value::Null => Value::Object(Map::new()),
+        other => other,
+    };
+    Ok(Frontmatter {
+        data,
+        body: md[caps[0].len()..].to_string(),
+    })
+}
+
+/// Re-emit a Markdown document with the given frontmatter and body.
+pub fn render(data: &Value, body: &str) -> String {
+    let text = yaml::stringify(data);
+    let text = text.trim_end();
+    let body = body.strip_prefix('\n').unwrap_or(body);
+    format!("---\n{text}\n---\n{body}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn splits_frontmatter_from_the_body() {
+        let fm = parse("---\nname: greet\ndescription: Says hi.\n---\nBody.\n").unwrap();
+        assert_eq!(
+            fm,
+            Frontmatter {
+                data: json!({ "name": "greet", "description": "Says hi." }),
+                body: "Body.\n".into()
+            }
+        );
+    }
+
+    #[test]
+    fn a_document_without_frontmatter_has_empty_data() {
+        assert_eq!(parse("Just text.\n").unwrap().data, json!({}));
+    }
+
+    #[test]
+    fn renders_frontmatter_and_drops_one_leading_newline_of_the_body() {
+        assert_eq!(
+            render(&json!({ "name": "x" }), "\nBody.\n"),
+            "---\nname: x\n---\nBody.\n"
+        );
+    }
+}

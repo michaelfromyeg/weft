@@ -50,7 +50,9 @@ Weft does not replace plugins and marketplaces; it wraps and cross-compiles them
 - `weft import` reads an existing native plugin or marketplace and reverse-compiles it into
   the Weft model, so `weft build` can cross-compile it to the others. This is the "federate,
   don't wall off" goal applied to assets you already maintain. Every harness has an
-  `importNative`, so import is any-to-any (`weft import --from <harness>`).
+  `importNative`, so import is any-to-any (`weft import --from <harness>`). Importing a
+  marketplace also imports each plugin stored inside it, where its `marketplace.yaml`
+  entry points; an entry whose source is remote (git, npm) stays a reference to it.
 
 ## The one wrinkle: building a single plugin emits a marketplace too
 

@@ -1,0 +1,32 @@
+[package]
+name = "weft"
+version = "2.0.0"
+description = "Author an agent plugin once, compile it to every coding-agent harness."
+edition.workspace = true
+license.workspace = true
+repository = "https://github.com/michaelfromyeg/weft"
+publish = false
+
+[[bin]]
+name = "weft"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.23"
+clap = { version = "4.6", features = ["derive"] }
+ed25519-dalek = { version = "3", features = ["pkcs8", "pem"] }
+fancy-regex = "0.21"
+getrandom = "0.3"
+globset = "0.4"
+json5 = "1.3"
+regex = "1.13"
+saphyr-parser = "0.4"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.11"
+toml = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+ureq = "3"
+jsonschema = { version = "0.65", default-features = false }
+
+[lints]
+workspace = true

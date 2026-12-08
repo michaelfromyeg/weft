@@ -1,0 +1,192 @@
+# apply/local-instructions-and-settings
+
+$ weft apply --scope local --only AGENTS,settings --target claude,codex
+exit 0
+-- stdout
+|   write  CLAUDE.local.md
+|   set    .claude/settings.local.json permissions.defaultMode
+|   add    .claude/settings.local.json permissions.allow
+|   add    .claude/settings.local.json permissions.allow
+|   add    .claude/settings.local.json permissions.allow
+|   add    .claude/settings.local.json permissions.allow
+|   add    .claude/settings.local.json permissions.deny
+|   add    .claude/settings.local.json permissions.deny
+|   add    .claude/settings.local.json permissions.deny
+|   set    .claude/settings.local.json env.ACME_ENV
+| com.acme/repo: made 10 change(s)
+-- stderr
+|   skip   com.acme/repo:settings for codex: permissions.allow {"shell":"make test"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.acme/repo:settings for codex: permissions.allow {"shell":"make lint"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.acme/repo:settings for codex: permissions.deny {"read":"./.env"}: Codex rules match commands only
+|   skip   com.acme/repo:settings for codex: .codex/config.toml isn't git-ignored, so a per-developer change would be committed
+|   skip   com.acme/repo:settings for codex: .codex/config.toml isn't git-ignored, so a per-developer change would be committed
+|   skip   com.acme/repo:settings for codex: .codex/config.toml isn't git-ignored, so a per-developer change would be committed
+|   skip   com.acme/repo:settings for codex: .codex/rules/repo.rules isn't git-ignored, so a per-developer change would be committed
+|   skip   com.acme/repo:settings for codex: .codex/config.toml isn't git-ignored, so a per-developer change would be committed
+|   skip   com.acme/repo:settings for codex: .codex/config.toml isn't git-ignored, so a per-developer change would be committed
++ work/repo/.claude/settings.local.json
+| {
+|   "permissions": {
+|     "defaultMode": "default",
+|     "allow": [
+|       "Bash(make test)",
+|       "Bash(make test *)",
+|       "Bash(make lint)",
+|       "Bash(make lint *)"
+|     ],
+|     "deny": [
+|       "Bash(terraform apply)",
+|       "Bash(terraform apply *)",
+|       "Read(./.env)"
+|     ]
+|   },
+|   "env": {
+|     "ACME_ENV": "dev"
+|   }
+| }
++ work/repo/.weft/.gitignore
+| backup/
+| applied.local.json
++ work/repo/.weft/applied.local.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.acme/repo": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": "CLAUDE.local.md",
+|           "hash": "dc3a668ea680b29ba2e7983383d5ef357dfd69fca18cde68e36b4b2d06df3e9b",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.local.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "defaultMode"
+|           ],
+|           "value": "default",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.local.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make test)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.local.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make test *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.local.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make lint)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.local.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make lint *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.local.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Bash(terraform apply)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.local.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Bash(terraform apply *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.local.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Read(./.env)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.local.json",
+|           "format": "json",
+|           "key": [
+|             "env",
+|             "ACME_ENV"
+|           ],
+|           "value": "dev",
+|           "targets": [
+|             "claude"
+|           ]
+|         }
+|       ],
+|       "only": [
+|         "AGENTS",
+|         "settings"
+|       ]
+|     }
+|   }
+| }
++ work/repo/CLAUDE.local.md
+| # Acme
+|
+| Run `make check` before pushing.

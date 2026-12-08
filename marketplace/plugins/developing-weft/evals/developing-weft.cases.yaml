@@ -2,14 +2,14 @@ component: io.github.michaelfromyeg/developing-weft:developing-weft
 harnesses: [claude]
 cases:
   - name: adapter-dependency-rule
-    prompt: "In the Weft monorepo, a harness adapter package may only depend on which two Weft packages? Answer with the package names."
+    prompt: "In Weft's Rust crate, a harness adapter may depend on which two modules? Answer with the module names."
     assert:
       - kind: output
-        matches: "(?i)adapter-kit"
+        matches: "(?i)kit"
       - kind: output
         matches: "(?i)schema"
-  - name: coverage-gate
-    prompt: "What minimum test coverage percentage must changes to Weft keep, per its contributor guidance? Give the number."
+  - name: golden-corpus
+    prompt: "In Weft, what command checks every CLI command end to end against its recorded output? Give the command."
     assert:
       - kind: output
-        matches: "80"
+        matches: "xtask golden"

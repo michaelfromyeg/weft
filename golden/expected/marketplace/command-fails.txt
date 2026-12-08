@@ -1,0 +1,10 @@
+# marketplace/command-fails
+
+$ weft marketplace add acme/tools --target claude
+exit 1
+-- stdout
+| Registering marketplace acme/tools:
+-- stderr
+|   FAIL Claude Code: Command failed with exit code 1: claude plugin marketplace add acme/tools
++ home/.fake-harness.log
+| claude plugin marketplace add acme/tools

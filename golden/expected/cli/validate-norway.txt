@@ -1,0 +1,6 @@
+# cli/validate-norway
+
+$ weft validate plugin
+exit 0
+-- stdout
+| com.no/norway: valid (0 components)

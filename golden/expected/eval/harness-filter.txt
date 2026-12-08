@@ -1,0 +1,19 @@
+# eval/harness-filter
+
+$ weft eval p --harness codex,opencode
+exit 0
+-- stdout
+|
+| Eval: com.acme/sample-plugin:code-review
+|   codex: PASS
+|     - answers: pass
+|         output: pass (1/1 samples matched (minPassRate 1))
+|   opencode: UNTESTED (CLI not installed or not headless-capable)
++ home/.fake-harness.log
+| codex exec --json --dangerously-bypass-approvals-and-sandbox Review it.
+
+$ weft eval p --harness zed
+exit 0
+-- stdout
+|
+| Eval: com.acme/sample-plugin:code-review

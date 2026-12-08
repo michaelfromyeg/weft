@@ -2,13 +2,14 @@
 #
 # Weft end-to-end demo: real-world use cases, start to finish.
 # Run from anywhere:  bash examples/demo.sh
-# Requires: bun (dev runtime) + this repo. The optional eval step also needs the
+# Requires: a Rust toolchain + this repo. The optional eval step also needs the
 # `claude` CLI (authenticated); everything else runs offline.
 #
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-weft() { bun "$REPO/packages/cli/src/index.ts" "$@"; }
+cargo build -q --manifest-path "$REPO/Cargo.toml" -p weft
+weft() { "$REPO/target/debug/weft" "$@"; }
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 cd "$WORK"

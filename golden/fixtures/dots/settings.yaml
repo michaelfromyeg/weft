@@ -1,0 +1,11 @@
+permissions:
+  mode: accept-edits
+  allow: [{ shell: git diff }, { mcp: github/get_issue }, { read: ./docs/** }]
+  ask: [{ shell: git push }]
+  deny: [{ read: ./.env }, { fetch: example.com }, { edit: ./secrets/** }]
+model: { claude: claude-opus-5-5, codex: gpt-6, pi: anthropic/claude-opus-5-5, omp: anthropic/claude-opus-5-5 }
+effort: high
+env: { CI: "1" }
+attribution: false
+passthrough:
+  claude: { outputStyle: Explanatory }

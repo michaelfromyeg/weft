@@ -1,0 +1,175 @@
+# install/remote-file-url
+
+$ weft install file://<SB>/work/src --all --target claude
+exit 0
+-- stdout
+|
+| Trust summary for com.acme/sample-plugin@0.1.0
+|   publisher: Acme Tools <com.acme> (unverified)
+|   components: 1 skill, 1 mcp
+|   executables: none
+|   mcp servers that will run: 1
+|   badges: valid (computed) | signed/verified/scanned: not yet
+|
+| Installed com.acme/sample-plugin@0.1.0 (project)
+|   3 artifacts placed
+|   lockfile: <SB>/work/weft.lock
++ home/.weft/cache/026d4e26506d4adf/evals/code-review.cases.yaml
+| component: com.acme/sample-plugin:code-review
+| harnesses: [claude]
+| cases:
+|   - name: reads-before-reviewing
+|     prompt: "Review the change described in CHANGES.md and list any correctness bugs."
+|     setup: "printf 'def add(a,b):\\n    return a - b\\n' > CHANGES.md"
+|     cleanup: "rm -f CHANGES.md"
+|     assert:
+|       - kind: trace
+|         toolCalled: Read
+|         minPassRate: 1.0
+|       - kind: output
+|         matches: "(?i)(bug|subtract|minus|wrong|incorrect)"
++ home/.weft/cache/026d4e26506d4adf/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ home/.weft/cache/026d4e26506d4adf/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
++ home/.weft/cache/026d4e26506d4adf/weft.yaml
+| name: sample-plugin
+| version: 0.1.0
+| owner:
+|   name: Acme Tools
+|   namespace: com.acme
+|   email: tools@acme.example
+| description: A sample Weft plugin with a code-review skill and a weather MCP server.
+| license: MIT
+| components:
+|   - skill: skills/code-review
+|     evals: evals/code-review.cases.yaml
+|   - mcp: mcp/weather
++ work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json
+| {
+|   "name": "sample-plugin",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.claude/plugins/sample-plugin/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
++ work/weft.lock
+| {
+|   "weftVersion": "2.0.0",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.acme/sample-plugin",
+|       "version": "0.1.0",
+|       "ref": "main",
+|       "sha": "7de3e2ca1150537b6c6f58a198d65009562035c0",
+|       "dependencies": [],
+|       "aliases": {
+|         "code-review": "com.acme/sample-plugin:code-review",
+|         "weather": "com.acme/sample-plugin:weather"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:code-review",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md",
+|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:weather",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/mcp/weather/server.json",
+|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json",
+|       "hash": "f3ea0b0e3f60ecc1090344e4b6a0687a8fb220c266589d3dede45e673ba9d4fe",
+|       "placement": "copy",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "claude": {
+|       "version": "0.1.0",
+|       "targetSchema": "claude-code-plugin/2.1",
+|       "harnessRange": ">=2.0.0 <3.0.0"
+|     }
+|   }
+| }

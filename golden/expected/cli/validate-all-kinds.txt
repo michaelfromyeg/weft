@@ -1,0 +1,6 @@
+# cli/validate-all-kinds
+
+$ weft validate plugin
+exit 0
+-- stdout
+| com.example/all-kinds: valid (6 components)

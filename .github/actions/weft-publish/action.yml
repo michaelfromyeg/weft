@@ -10,16 +10,10 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: pnpm/action-setup@v6
-    - uses: actions/setup-node@v6
-      with:
-        node-version: 22
-        cache: pnpm
-    - run: pnpm install --frozen-lockfile
-      shell: bash
-    - run: pnpm build
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo build --release -p weft --locked
       shell: bash
     # Exits non-zero when the deterministic tier fails -> the step (and job) fails,
     # blocking the publish. Harnesses absent on the runner are reported UNTESTED.
-    - run: node packages/cli/dist/index.js publish "${{ inputs.plugin-dir }}"
+    - run: ./target/release/weft publish "${{ inputs.plugin-dir }}"
       shell: bash

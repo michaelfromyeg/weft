@@ -1,0 +1,153 @@
+//! OpenCode: a directory convention (`agents/`, `commands/`, `skills/`, `plugins/`) plus
+//! an `mcp` block merged into `opencode.json`. OpenCode has no plugin manifest and no
+//! marketplace.
+
+pub mod import;
+pub mod mcp;
+
+use serde_json::{Map, Value, json};
+
+use crate::core::diagnostics::Result;
+use crate::kit::{
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, PluginCtx,
+    ResolvedMarketplace, Scope, catalog_plugin, copy_dir, copy_file_or_dir, dot_relative,
+    insert_opt, json_file,
+};
+use crate::path;
+use crate::schema::{Component, Plugin};
+
+/// Bump on any change to OpenCode's directory convention or `opencode.json` shape
+/// (spec §5).
+const TARGET_SCHEMA: &str = "opencode/1";
+
+pub struct Opencode {
+    compat: HarnessCompat,
+}
+
+impl Default for Opencode {
+    fn default() -> Self {
+        Opencode {
+            compat: HarnessCompat {
+                name: "OpenCode",
+                version_command: Some("opencode --version"),
+                // The agents/skills/mcp layout is stable across the 0.x line.
+                range: ">=0.1.0 <1.0.0",
+                marketplace: None,
+            },
+        }
+    }
+}
+
+impl HarnessAdapter for Opencode {
+    fn target(&self) -> &'static str {
+        "opencode"
+    }
+
+    fn version(&self) -> &'static str {
+        "0.1.0"
+    }
+
+    fn target_schema(&self) -> &'static str {
+        TARGET_SCHEMA
+    }
+
+    fn harness(&self) -> Option<&HarnessCompat> {
+        Some(&self.compat)
+    }
+
+    /// User config lives under XDG `~/.config/opencode`, project config under
+    /// `<cwd>/.opencode`.
+    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths {
+        let root = match scope {
+            Scope::User => path::join2(&crate::core::home(), ".config/opencode"),
+            Scope::Project => path::join2(cwd, ".opencode"),
+        };
+        InstallPaths {
+            plugins: path::join2(&root, "plugins"),
+            root,
+        }
+    }
+
+    fn transform(&self, component: &Component, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
+        let reference = component.reference();
+        let leaf = component.leaf_name();
+        match component.kind() {
+            "skill" => copy_dir(
+                ctx,
+                reference,
+                &format!("skills/{leaf}"),
+                ArtifactKind::Skill,
+            ),
+            "agent" => copy_file_or_dir(
+                ctx,
+                reference,
+                &format!("agents/{leaf}"),
+                ArtifactKind::Agent,
+            ),
+            "command" => copy_file_or_dir(
+                ctx,
+                reference,
+                &format!("commands/{leaf}"),
+                ArtifactKind::Command,
+            ),
+            // OpenCode has no hooks dir: hooks and passthrough scripts are executable
+            // plugins in plugins/, placed disabled (spec §11).
+            "hook" | "passthrough" => Ok(vec![Artifact {
+                executable: true,
+                ..Artifact::new(
+                    format!("plugins/{}", path::basename(reference)),
+                    ctx.read(reference)?,
+                    ArtifactKind::Hook,
+                )
+            }]),
+            // A verbatim provenance copy; the runnable config goes into opencode.json.
+            "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
+            _ => Ok(Vec::new()),
+        }
+    }
+
+    /// Only the aggregated `mcp` block, which install merges into the user's existing
+    /// opencode.json rather than replacing it.
+    fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
+        let servers = crate::kit::mcp::servers(plugin, ctx, mcp::run_config);
+        if servers.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(vec![Artifact::new(
+            "opencode.json",
+            json_file(&json!({ "mcp": servers })),
+            ArtifactKind::Manifest,
+        )])
+    }
+
+    /// OpenCode reads no catalog, so this is a weft-only index that keeps the build
+    /// output inspectable.
+    fn emit_catalog(&self, marketplace: &ResolvedMarketplace) -> Vec<Artifact> {
+        let plugins: Vec<Value> = marketplace
+            .entries
+            .iter()
+            .map(|entry| catalog_plugin(entry, dot_relative(&entry.source)))
+            .collect();
+        let mut catalog = Map::new();
+        catalog.insert("name".into(), marketplace.name.clone().into());
+        catalog.insert(
+            "owner".into(),
+            serde_json::to_value(&marketplace.owner).expect("an owner serializes"),
+        );
+        catalog.insert("plugins".into(), Value::Array(plugins));
+        insert_opt(
+            &mut catalog,
+            "description",
+            marketplace.description.as_deref(),
+        );
+        vec![Artifact::new(
+            "weft-marketplace.json",
+            json_file(&Value::Object(catalog)),
+            ArtifactKind::Catalog,
+        )]
+    }
+
+    fn importer(&self) -> Option<crate::kit::import::Importer> {
+        Some(import::import_opencode)
+    }
+}

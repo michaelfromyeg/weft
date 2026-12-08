@@ -1,0 +1,168 @@
+# sign/sign-verify
+
+$ weft install plugin --all --target claude
+exit 0
+-- stdout
+|
+| Trust summary for com.acme/sample-plugin@0.1.0
+|   publisher: Acme Tools <com.acme> (unverified)
+|   components: 1 skill, 1 mcp
+|   executables: none
+|   mcp servers that will run: 1
+|   badges: valid (computed) | signed/verified/scanned: not yet
+|
+| Installed com.acme/sample-plugin@0.1.0 (project)
+|   3 artifacts placed
+|   lockfile: <SB>/work/weft.lock
++ work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json
+| {
+|   "name": "sample-plugin",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.claude/plugins/sample-plugin/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
++ work/weft.lock
+| {
+|   "weftVersion": "2.0.0",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.acme/sample-plugin",
+|       "version": "0.1.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "code-review": "com.acme/sample-plugin:code-review",
+|         "weather": "com.acme/sample-plugin:weather"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:code-review",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md",
+|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:weather",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/mcp/weather/server.json",
+|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json",
+|       "hash": "f3ea0b0e3f60ecc1090344e4b6a0687a8fb220c266589d3dede45e673ba9d4fe",
+|       "placement": "copy",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "claude": {
+|       "version": "0.1.0",
+|       "targetSchema": "claude-code-plugin/2.1",
+|       "harnessRange": ">=2.0.0 <3.0.0"
+|     }
+|   }
+| }
+
+$ weft sign
+exit 0
+-- stdout
+| Signed 3 artifacts -> weft.sig (key kept in .weft/, public key in weft.pub)
++ work/.weft/.gitignore
+| *
++ work/weft.sig
+| 4l/nyCJ896zrXl0JyaeJHOeQtrbVOjoro//H9eCd5tPPtl3aHCrOba/AfBe7g0+eYtEgKapongleFF1pA3XrCQ==
+
+$ weft verify
+exit 0
+-- stdout
+| signature: valid
+| tampered artifacts: 0
+| signed badge verified.
+
+$ sh: printf 'tampered\n' >> .claude/plugins/sample-plugin/skills/code-review/SKILL.md
+~ work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
+| tampered
+
+$ weft verify --json
+exit 1
+-- stdout
+| {"signatureValid":true,"tampered":["<SB>/work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md"]}
+
+$ sh: printf 'AAAA\n' > weft.sig
+~ work/weft.sig
+| AAAA
+
+$ weft verify
+exit 1
+-- stdout
+| signature: INVALID
+| tampered artifacts: 1
+|   ! <SB>/work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md

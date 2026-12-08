@@ -1,0 +1,20 @@
+- name: add-remove-install
+  harnesses: [claude, codex, copilot]
+  steps:
+    - weft: marketplace add github:acme/tools
+    - weft: marketplace add ./local-mkt --target claude
+    - weft: marketplace install lint@acme-tools
+    - weft: marketplace install lint --marketplace acme-tools --target codex
+    - weft: marketplace remove acme-tools
+
+- name: none-installed
+  steps:
+    - weft: marketplace add acme/tools
+    - weft: marketplace add acme/tools --target opencode
+    - weft: marketplace install lint
+
+- name: command-fails
+  harnesses: [claude]
+  env: { FAKE_EXIT: "1" }
+  steps:
+    - weft: marketplace add acme/tools --target claude

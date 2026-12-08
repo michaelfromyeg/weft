@@ -1,0 +1,59 @@
+# eval/all-kinds
+
+$ weft eval b
+exit 0
+-- stdout
+|
+| Eval: com.example/all-kinds:demo-skill
+|   claude: PASS
+|     - skill-activates: pass
+|         output: pass (1/1 samples matched (minPassRate 1))
+|
+| Eval: com.example/all-kinds:demo-mcp
+|   claude: PASS
+|     - mcp-tool-available: pass
+|         output: pass (1/1 samples matched (minPassRate 1))
+|
+| Eval: com.example/all-kinds:demo-agent
+|   claude: PASS
+|     - agent-spawns: pass
+|         trace: pass (1/1 samples passed (minPassRate 1))
+|         output: pass (1/1 samples matched (minPassRate 1))
+|
+| Eval: com.example/all-kinds:demo-command
+|   claude: PASS
+|     - command-runs: pass
+|         output: pass (1/1 samples matched (minPassRate 1))
+|
+| Eval: com.example/all-kinds:demo-hook
+|   claude: PASS
+|     - hook-verify-path: pass
+|
+| Eval: com.example/all-kinds:demo-pass
+|   claude: PASS
+|     - passthrough-verify-path: pass
++ home/.fake-harness.log
+| claude -p Follow your demo skill and reply. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Use the demo MCP server. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Delegate to the demo sub-agent. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p /demo-command --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p (hook eval runs via setup+verify, not the model) --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p (passthrough eval runs via setup+verify, not the model) --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+
+$ weft eval b --component demo-hook --json
+exit 0
+-- stdout
+| {"component":"com.example/all-kinds:demo-hook","harnesses":[{"harness":"claude","status":"tested","cases":[{"name":"hook-verify-path","assertions":[],"verifyPassed":true,"score":1,"pass":true}],"score":1,"pass":true}]}
+~ home/.fake-harness.log
+| claude -p Follow your demo skill and reply. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Use the demo MCP server. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Delegate to the demo sub-agent. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p /demo-command --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p (hook eval runs via setup+verify, not the model) --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p (passthrough eval runs via setup+verify, not the model) --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p (hook eval runs via setup+verify, not the model) --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+
+$ weft eval b --component nope
+exit 0
+-- stdout
+| No evals found (a component adds them with an `evals:` file).

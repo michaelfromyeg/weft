@@ -1,0 +1,23 @@
+# eval/publish-invalid
+
+$ weft publish p
+exit 1
+-- stdout
+| Publish check: com.acme/sample-plugin@0.1.0
+|   valid: NO
+|   scan: skipped (the plugin is invalid)
+|   badges: none
+|   harness coverage: none
+-- stderr
+|   error components.code-review: ambiguous component name "code-review": com.acme/sample-plugin:code-review vs com.acme/sample-plugin:code-review; qualify or choose which keeps the bare alias
+|
+| Publish BLOCKED: the deterministic tier failed.
+
+$ weft publish p --json
+exit 1
+-- stdout
+| {"id":"com.acme/sample-plugin","version":"0.1.0","ok":false,"valid":false,"scanClean":null,"badges":[],"harnessCoverage":[]}
+-- stderr
+|   error components.code-review: ambiguous component name "code-review": com.acme/sample-plugin:code-review vs com.acme/sample-plugin:code-review; qualify or choose which keeps the bare alias
+|
+| Publish BLOCKED: the deterministic tier failed.

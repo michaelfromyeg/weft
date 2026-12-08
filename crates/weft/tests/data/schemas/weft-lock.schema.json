@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "weftVersion": {
+      "type": "string"
+    },
+    "generatedAt": {
+      "type": "string"
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "sha": {
+            "type": "string"
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "range": {
+                  "type": "string"
+                },
+                "resolvedSha": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "range",
+                "resolvedSha"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "aliases": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "ref",
+          "sha",
+          "dependencies",
+          "aliases"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "plugin": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "codex",
+              "cursor",
+              "copilot",
+              "opencode",
+              "zed",
+              "gemini",
+              "amp",
+              "aider",
+              "pi",
+              "omp",
+              "antigravity",
+              "claude-desktop"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "user",
+              "project"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string"
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "copy",
+              "shared"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plugin",
+          "component",
+          "target",
+          "scope",
+          "path",
+          "hash",
+          "placement",
+          "enabled"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "adapters": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "targetSchema": {
+            "type": "string"
+          },
+          "harnessRange": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "targetSchema"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "weftVersion",
+    "generatedAt",
+    "plugins",
+    "artifacts",
+    "adapters"
+  ],
+  "additionalProperties": false
+}

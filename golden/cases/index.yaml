@@ -1,0 +1,13 @@
+- name: index
+  fixtures:
+    work/a: fixtures/sample-plugin
+    work/b: fixtures/all-kinds
+  steps:
+    - weft: index a b --out index.json
+    - weft: index a --json
+
+- name: index-git-plugin
+  fixtures: { work/a: fixtures/sample-plugin }
+  git: [work/a]
+  steps:
+    - weft: index a

@@ -14,52 +14,96 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS too: its /tmp is a symlink, which keeps path handling honest.
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
 
-      - uses: pnpm/action-setup@v6
+      - uses: Swatinem/rust-cache@v2
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Lint (Biome)
-        run: pnpm lint
-
-      - name: Knip (unused files/exports/deps)
-        run: pnpm knip
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Test + coverage
-        run: pnpm test:coverage
-
-      - name: Build
-        run: pnpm build
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
-
-      # The Homebrew formula ships a Bun-compiled binary; catch anything that breaks
-      # standalone compilation before a release does.
-      - name: Standalone binary compiles and runs
+      - name: Format and lint
         run: |
-          bash packaging/homebrew/build-binaries.sh ci "${RUNNER_TEMP}/dist" linux-x64
-          tar -xzf "${RUNNER_TEMP}/dist/weft-ci-linux-x64.tar.gz" -C "${RUNNER_TEMP}"
-          expected="$(node -p "require('./packages/cli/package.json').version")"
-          actual="$("${RUNNER_TEMP}/weft" --version)"
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace
+
+      # End-to-end: every CLI command in a sandbox, byte for byte against golden/expected.
+      # Cases run under /private/tmp, the real path of macOS's /tmp, so hashed absolute
+      # paths match on every machine.
+      - name: Golden corpus
+        run: |
+          if [ ! -d /private/tmp ]; then
+            sudo mkdir -p /private/tmp
+            sudo chmod 1777 /private/tmp
+          fi
+          cargo build -q -p weft
+          cargo xtask golden
+
+      - name: CLI reference is up to date
+        run: |
+          ./target/debug/weft docs --out docs/cli.md
+          git diff --exit-code docs/cli.md
+
+      # Dogfood: this repo's agent config (AGENTS.md, CLAUDE.md, the Claude hook) is
+      # applied from weft.yaml. Fails if it was edited by hand or not re-applied.
+      - name: Agent config in sync with weft.yaml
+        run: ./target/debug/weft apply --scope project --check
+
+      - name: Release binary builds and reports its version
+        run: |
+          cargo build --release -p weft --locked
+          expected="$(cargo pkgid -p weft | sed 's/.*[#@]//')"
+          actual="$(./target/release/weft --version)"
           if [ "${actual}" != "${expected}" ]; then
             echo "::error::weft --version printed '${actual}', expected '${expected}'"
             exit 1
           fi
 
-      # Dogfood: this repo's agent config (AGENTS.md, CLAUDE.md, the Claude hook) is
-      # applied from weft.yaml. Fails if it was edited by hand or not re-applied.
-      - name: Agent config in sync with weft.yaml
-        run: node packages/cli/dist/index.js apply --scope project --check
+  # The binaries a release ships, built the same way on the same runners as
+  # release.yml, so a broken target shows up here rather than on a tag.
+  release-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            platforms: darwin-arm64 darwin-x64
+            native: darwin-arm64
+          - runner: ubuntu-latest
+            platforms: linux-x64
+            native: linux-x64
+          - runner: ubuntu-24.04-arm
+            platforms: linux-arm64
+            native: linux-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: Swatinem/rust-cache@v2
+      - name: Install musl
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build binaries
+        run: bash packaging/homebrew/build-binaries.sh ci dist ${{ matrix.platforms }}
+      - name: Every binary is the right architecture, and the native one runs
+        run: |
+          for f in dist/*.tar.gz; do
+            tar -xzf "$f" -C "${RUNNER_TEMP}" && file "${RUNNER_TEMP}/weft"
+          done
+          tar -xzf "dist/weft-ci-${{ matrix.native }}.tar.gz" -C "${RUNNER_TEMP}"
+          expected="$(cargo pkgid -p weft | sed 's/.*[#@]//')"
+          actual="$("${RUNNER_TEMP}/weft" --version)"
+          if [ "${actual}" != "${expected}" ]; then
+            echo "::error::weft --version printed '${actual}', expected '${expected}'"
+            exit 1
+          fi
+      - name: Linux binaries are static
+        if: runner.os == 'Linux'
+        run: |
+          tar -xzf "dist/weft-ci-${{ matrix.native }}.tar.gz" -C "${RUNNER_TEMP}"
+          file "${RUNNER_TEMP}/weft" | grep -Eq "statically linked|static-pie linked"

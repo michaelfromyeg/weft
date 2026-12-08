@@ -7,54 +7,61 @@ with `weft build`/`install`, or straight into each harness's own config with
 
 ## Layout
 
-pnpm workspace, TypeScript, one package per directory in `packages/`. Dependencies point
-one way: `schema <- core <- (adapter-*, eval, index) <- cli`. `adapter-kit` is the public
-contract adapters build against; core never imports a concrete adapter (the CLI's
-`registry.ts` wires them up). Adding a harness means a new `adapter-*` package, not
-changes to core.
+A Cargo workspace. `crates/weft` is the CLI and library, one module per concern:
+`schema` (the manifests and their validation) <- `core` (compile, placement, the
+lockfile, apply) <- `adapters/*` (one per harness), `eval`, `index` <- `cli`. Core
+never names a concrete adapter; `adapters::registry()` and `adapters::config_adapters()`
+wire them up, so adding a harness means a new module under `adapters/`, not changes to
+core. `crates/xtask` holds the golden-corpus runner and the JSON Schema emitter.
 
 ## Commands
 
 ```sh
-pnpm install
-pnpm lint          # Biome (formatting + lint); `pnpm format` to fix formatting
-pnpm knip          # unused files, exports and dependencies
-pnpm typecheck
-pnpm test          # Vitest; tests live in packages/*/test
-pnpm build         # tsup; also emits the JSON Schemas in packages/schema/dist/schemas
-pnpm weft <args>   # the CLI from source (needs Bun)
-pnpm docs:cli      # regenerate docs/cli.md after changing CLI commands or flags
+cargo build -p weft                   # the CLI, at target/debug/weft
+cargo test --workspace                # unit tests, and differential tests in crates/weft/tests
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all
+cargo xtask golden                    # end-to-end golden corpus; --update re-records
+target/debug/weft docs --out docs/cli.md   # after changing CLI commands or flags
+git config core.hooksPath .githooks   # once: fmt on commit; lint, tests, corpus on push
 ```
 
-CI runs lint, knip, typecheck, tests with coverage, and build. The git hooks run Biome on
-commit and typecheck plus tests on push.
+CI runs all of these on Linux and macOS, checks docs/cli.md is current, and checks this
+repo's agent config is in sync with `weft.yaml`.
 
 ## Conventions
 
 - Conventional commits (`feat:`, `fix:`, `chore:`, ...).
-- `docs/cli.md` is generated: change the command definitions, then run `pnpm docs:cli`.
+- `docs/cli.md` is generated: change the command definitions, then regenerate it.
+- The golden corpus (`golden/cases/*.yaml`, expected output in `golden/expected/`) is
+  the CLI's end-to-end spec. A change to what the CLI prints or writes re-records it
+  (`cargo xtask golden --update <filter>`) in the same PR; review the diff.
+- Files weft writes stay byte-identical to what weft 1.x wrote (see docs/rust-port.md):
+  JSON as `JSON.stringify` writes it, YAML as the `yaml` package does, Node path
+  semantics, JavaScript's key order. Helpers for these live in `json`, `yaml`, `path`
+  and `js`; use them rather than serde's defaults.
 - Tests run real code against temp directories and real files. Don't mock the thing
   under test; assert on outputs and resulting files.
 - Facts about a harness (file locations, formats, version where a feature arrived) must
   come from its docs, source or changelog, not memory. Record them in
   docs/harness-research.md or next to the code that depends on them.
 - Each adapter declares the harness version range its format was verified against
-  (`harness.range`). Only widen it after verifying against the newer version.
+  (`HarnessCompat::range`). Only widen it after verifying against the newer version.
 
 ## Releasing
 
-Bump `version` in every `packages/*/package.json` and `WEFT_VERSION` in
-`packages/core/src/version.ts`, run `pnpm docs:cli`, and merge. Then tag the merge
-commit `vX.Y.Z` and push the tag; `.github/workflows/release.yml` publishes every
-package to npm, creates the GitHub Release, attaches Bun-compiled binaries for
-macOS and Linux (arm64 and x64), and pushes the updated formula to the
-`michaelfromyeg/homebrew-tap` repo (`brew install michaelfromyeg/tap/weft`). The
-binaries and formula come from `packaging/homebrew/`; the tap push needs the
-`HOMEBREW_TAP_TOKEN` secret and fails the release if it is missing.
+Bump `version` in `crates/weft/Cargo.toml` (and `npm/weft-schema/package.json` when
+the schemas change), re-record the golden corpus and regenerate docs/cli.md, and
+merge. Then tag the merge commit `vX.Y.Z` and push the tag;
+`.github/workflows/release.yml` creates the GitHub Release, attaches static binaries
+for macOS and Linux (arm64 and x64), pushes the updated formula to the
+`michaelfromyeg/homebrew-tap` repo (`brew install michaelfromyeg/tap/weft`), and
+publishes the JSON Schemas as `@michaelfromyeg/weft-schema`. The tap push needs the
+`HOMEBREW_TAP_TOKEN` secret and npm needs `NPM_TOKEN`.
 
 ## Agent config in this repo
 
 This file, `CLAUDE.md` and the Claude hook in `.claude/settings.json` are applied from
 `weft.yaml` with `weft apply --scope project`. Edit this file or `weft.yaml`, then run
-`pnpm weft apply --scope project` and commit the result with `.weft/applied.json`.
-CI fails if they drift.
+`target/debug/weft apply --scope project` and commit the result with
+`.weft/applied.json`. CI fails if they drift.

@@ -1,0 +1,13 @@
+# eval/untested
+
+$ weft eval p
+exit 0
+-- stdout
+|
+| Eval: com.acme/sample-plugin:code-review
+|   claude: UNTESTED (CLI not installed or not headless-capable)
+
+$ weft eval p --json
+exit 0
+-- stdout
+| {"component":"com.acme/sample-plugin:code-review","harnesses":[{"harness":"claude","status":"untested","reason":"CLI not installed or not headless-capable","cases":[],"score":0,"pass":false}]}

@@ -1,0 +1,11 @@
+# cli/validate-sample
+
+$ weft validate plugin
+exit 0
+-- stdout
+| com.acme/sample-plugin: valid (2 components)
+
+$ weft validate plugin --json
+exit 0
+-- stdout
+| {"id":"com.acme/sample-plugin","valid":true,"components":2}

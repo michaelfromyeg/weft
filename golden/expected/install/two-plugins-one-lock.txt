@@ -1,0 +1,443 @@
+# install/two-plugins-one-lock
+
+$ weft install a --all --target claude
+exit 0
+-- stdout
+|
+| Trust summary for com.acme/sample-plugin@0.1.0
+|   publisher: Acme Tools <com.acme> (unverified)
+|   components: 1 skill, 1 mcp
+|   executables: none
+|   mcp servers that will run: 1
+|   badges: valid (computed) | signed/verified/scanned: not yet
+|
+| Installed com.acme/sample-plugin@0.1.0 (project)
+|   3 artifacts placed
+|   lockfile: <SB>/work/weft.lock
++ work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json
+| {
+|   "name": "sample-plugin",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.claude/plugins/sample-plugin/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
++ work/weft.lock
+| {
+|   "weftVersion": "2.0.0",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.acme/sample-plugin",
+|       "version": "0.1.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "code-review": "com.acme/sample-plugin:code-review",
+|         "weather": "com.acme/sample-plugin:weather"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:code-review",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md",
+|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:weather",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/mcp/weather/server.json",
+|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json",
+|       "hash": "f3ea0b0e3f60ecc1090344e4b6a0687a8fb220c266589d3dede45e673ba9d4fe",
+|       "placement": "copy",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "claude": {
+|       "version": "0.1.0",
+|       "targetSchema": "claude-code-plugin/2.1",
+|       "harnessRange": ">=2.0.0 <3.0.0"
+|     }
+|   }
+| }
+
+$ weft install b --all --target claude
+exit 0
+-- stdout
+|
+| Trust summary for com.example/all-kinds@1.0.0
+|   publisher: Test <com.example> (unverified)
+|   components: 1 skill, 1 mcp, 1 agent, 1 command, 1 hook, 1 passthrough
+|   executables (placed DISABLED): claude:hooks/demo-pass.sh
+|   mcp servers that will run: 1
+|   badges: valid (computed) | signed/verified/scanned: not yet
+|
+| Installed com.example/all-kinds@1.0.0 (project)
+|   7 artifacts placed
+|   lockfile: <SB>/work/weft.lock
++ work/.claude/plugins/all-kinds/.claude-plugin/plugin.json
+| {
+|   "name": "all-kinds",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Test"
+|   },
+|   "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|   "mcpServers": {
+|     "demo-mcp": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "demo-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.claude/plugins/all-kinds/agents/demo-agent.md
+| ---
+| name: demo-agent
+| description: A demo sub-agent used to prove that agent evals run end to end.
+| ---
+| You are a demo agent. Reply DONE.
++ work/.claude/plugins/all-kinds/commands/demo-command.md
+| ---
+| name: demo-command
+| description: A demo slash command used to prove that command evals run.
+| ---
+| Print the word DEMO.
++ work/.claude/plugins/all-kinds/hooks/demo-hook.sh
+| #!/bin/sh
+| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
+| echo "hook-ran" > "${1:-hook.marker}"
++ work/.claude/plugins/all-kinds/hooks/demo-pass.sh
+| #!/bin/sh
+| echo "passthrough-ran" > "${1:-pass.marker}"
++ work/.claude/plugins/all-kinds/mcp/demo-mcp/server.json
+| {
+|   "name": "com.example/demo-mcp",
+|   "description": "A demo MCP server used to prove mcp evals run.",
+|   "version": "1.0.0",
+|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
+| }
++ work/.claude/plugins/all-kinds/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.
+~ work/weft.lock
+| {
+|   "weftVersion": "2.0.0",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.acme/sample-plugin",
+|       "version": "0.1.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "code-review": "com.acme/sample-plugin:code-review",
+|         "weather": "com.acme/sample-plugin:weather"
+|       }
+|     },
+|     {
+|       "id": "com.example/all-kinds",
+|       "version": "1.0.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "demo-skill": "com.example/all-kinds:demo-skill",
+|         "demo-mcp": "com.example/all-kinds:demo-mcp",
+|         "demo-agent": "com.example/all-kinds:demo-agent",
+|         "demo-command": "com.example/all-kinds:demo-command",
+|         "demo-hook": "com.example/all-kinds:demo-hook",
+|         "demo-pass": "com.example/all-kinds:demo-pass"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:code-review",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md",
+|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:weather",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/mcp/weather/server.json",
+|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json",
+|       "hash": "f3ea0b0e3f60ecc1090344e4b6a0687a8fb220c266589d3dede45e673ba9d4fe",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-skill",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/skills/demo-skill/SKILL.md",
+|       "hash": "63f836c91556e03918b4900d20d08981eb7d75a58a1f0132fcddaef86bedff47",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-mcp",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/mcp/demo-mcp/server.json",
+|       "hash": "19d64f238b5c95f41a7487e2170793e5c6a89390ca3b8817a55a6062ae32e135",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-agent",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/agents/demo-agent.md",
+|       "hash": "c2728970861f767b0bbf571a7169a43d1d7e15646ad954e2a997f4ccab132480",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-command",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/commands/demo-command.md",
+|       "hash": "40863decdfef31b1f81e5b35d020162936949d4580a727d26812c0d22947edc8",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-hook",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-hook.sh",
+|       "hash": "14eaa9d6824a969d9ce5419ac5e1e47b4152456582e9dc3c9a33be33082dbef6",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-pass",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-pass.sh",
+|       "hash": "01ee4e1bc43246ec6544c11ea108700c09cad1d3cd08693899a08f49a027d6e8",
+|       "placement": "copy",
+|       "enabled": false
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/.claude-plugin/plugin.json",
+|       "hash": "25b92ca317d325b8ffb2c4cd6edc70de01226a46255c1fdf106c625d02a43611",
+|       "placement": "copy",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "claude": {
+|       "version": "0.1.0",
+|       "targetSchema": "claude-code-plugin/2.1",
+|       "harnessRange": ">=2.0.0 <3.0.0"
+|     }
+|   }
+| }
+
+$ weft uninstall --plugin com.acme/sample-plugin
+exit 0
+-- stdout
+| Uninstalled 1 plugin(s), 3 artifact(s)
+- work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json
+- work/.claude/plugins/sample-plugin/mcp/weather/server.json
+- work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md
+~ work/weft.lock
+| {
+|   "weftVersion": "2.0.0",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.example/all-kinds",
+|       "version": "1.0.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "demo-skill": "com.example/all-kinds:demo-skill",
+|         "demo-mcp": "com.example/all-kinds:demo-mcp",
+|         "demo-agent": "com.example/all-kinds:demo-agent",
+|         "demo-command": "com.example/all-kinds:demo-command",
+|         "demo-hook": "com.example/all-kinds:demo-hook",
+|         "demo-pass": "com.example/all-kinds:demo-pass"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-skill",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/skills/demo-skill/SKILL.md",
+|       "hash": "63f836c91556e03918b4900d20d08981eb7d75a58a1f0132fcddaef86bedff47",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-mcp",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/mcp/demo-mcp/server.json",
+|       "hash": "19d64f238b5c95f41a7487e2170793e5c6a89390ca3b8817a55a6062ae32e135",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-agent",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/agents/demo-agent.md",
+|       "hash": "c2728970861f767b0bbf571a7169a43d1d7e15646ad954e2a997f4ccab132480",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-command",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/commands/demo-command.md",
+|       "hash": "40863decdfef31b1f81e5b35d020162936949d4580a727d26812c0d22947edc8",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-hook",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-hook.sh",
+|       "hash": "14eaa9d6824a969d9ce5419ac5e1e47b4152456582e9dc3c9a33be33082dbef6",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds:demo-pass",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-pass.sh",
+|       "hash": "01ee4e1bc43246ec6544c11ea108700c09cad1d3cd08693899a08f49a027d6e8",
+|       "placement": "copy",
+|       "enabled": false
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "com.example/all-kinds",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/all-kinds/.claude-plugin/plugin.json",
+|       "hash": "25b92ca317d325b8ffb2c4cd6edc70de01226a46255c1fdf106c625d02a43611",
+|       "placement": "copy",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "claude": {
+|       "version": "0.1.0",
+|       "targetSchema": "claude-code-plugin/2.1",
+|       "harnessRange": ">=2.0.0 <3.0.0"
+|     }
+|   }
+| }
+
+$ weft uninstall --plugin nope
+exit 1
+-- stderr
+|
+| plugin "nope" is not installed here:
+|   error weft.lock: no plugin matching "nope"

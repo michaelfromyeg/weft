@@ -4,48 +4,25 @@ This walks through the full Phase 0 loop with the Claude Code adapter.
 
 ## Installing the CLI
 
-To use weft without working on it, install the standalone binary with Homebrew (macOS
-and Linux):
+Install the standalone binary with Homebrew (macOS and Linux):
 
 ```sh
 brew install michaelfromyeg/tap/weft
 ```
 
-or the npm package (Node 20+): `npm install -g @michaelfromyeg/weft-cli`. The rest of this
-guide runs the CLI from a checkout of this repo, which works the same way.
-
-## Prerequisites
-
-- Node 20+ and pnpm 10+.
-- Bun (for the dev loop and the standalone binary): `curl -fsSL https://bun.sh/install | bash`.
-- Optional: the `claude` CLI, to run `claude plugin validate` on generated output.
+or download one from the [releases](https://github.com/michaelfromyeg/weft/releases).
+To run it from a checkout of this repo instead, with a Rust toolchain:
 
 ```sh
-pnpm install
+cargo build -p weft          # then use target/debug/weft wherever this guide says weft
 ```
 
-## Running the CLI
-
-During development the CLI runs straight off TypeScript source via Bun (it resolves
-`@michaelfromyeg/weft-*` through the workspace tsconfig `paths`):
-
-```sh
-bun packages/cli/src/index.ts <command>
-```
-
-After `pnpm build`, the Node-compatible binary is at `packages/cli/dist/index.js`, and a
-standalone executable can be produced with:
-
-```sh
-bun build packages/cli/src/index.ts --compile --outfile weft
-```
-
-Release binaries for every platform are built by `packaging/homebrew/build-binaries.sh`.
+Optional: the `claude` CLI, to run `claude plugin validate` on generated output.
 
 ## 1. Scaffold a plugin
 
 ```sh
-bun packages/cli/src/index.ts init my-plugin --namespace com.example
+weft init my-plugin --namespace com.example
 ```
 
 Creates `my-plugin/weft.yaml` and a sample `skills/hello/SKILL.md`. `init` never clobbers
@@ -54,7 +31,7 @@ an existing plugin.
 ## 2. Validate
 
 ```sh
-bun packages/cli/src/index.ts validate my-plugin
+weft validate my-plugin
 # com.example/my-plugin: valid (1 components)
 ```
 
@@ -64,7 +41,7 @@ bun packages/cli/src/index.ts validate my-plugin
 ## 3. Build
 
 ```sh
-bun packages/cli/src/index.ts build fixtures/sample-plugin --out out
+weft build fixtures/sample-plugin --out out
 ```
 
 Produces, per target, an inspectable marketplace + plugin layout:
@@ -87,7 +64,7 @@ claude plugin validate out/claude --strict   # exit 0
 ## 4. Install
 
 ```sh
-bun packages/cli/src/index.ts install fixtures/sample-plugin \
+weft install fixtures/sample-plugin \
   --scope project --cwd /tmp/sandbox
 ```
 

@@ -1,0 +1,101 @@
+# build/codex-own-skill-sidecar
+
+$ weft build plugin --target codex --no-harness-check
+exit 0
+-- stdout
+| Built com.me/own-sidecar -> .weft-out/
+|   codex: 4 files (catalog at .weft-out/codex)
++ work/.weft-out/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "own-sidecar",
+|   "interface": {
+|     "displayName": "own-sidecar"
+|   },
+|   "plugins": [
+|     {
+|       "name": "own-sidecar",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/own-sidecar"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/.weft-out/codex/plugins/own-sidecar/.codex-plugin/plugin.json
+| {
+|   "name": "own-sidecar",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "skills": "./skills/",
+|   "interface": {
+|     "displayName": "own-sidecar"
+|   }
+| }
++ work/.weft-out/codex/plugins/own-sidecar/skills/tuned/SKILL.md
+| ---
+| name: tuned
+| description: A skill that ships its own Codex interface sidecar.
+| ---
+| Tuned.
++ work/.weft-out/codex/plugins/own-sidecar/skills/tuned/agents/openai.yaml
+| interface:
+|   display_name: "Tuned by hand"
+| policy:
+|   allow_implicit_invocation: false
+
+$ weft build mkt --target codex --out mkt-out --no-harness-check
+exit 0
+-- stdout
+| Built marketplace mkt (1 plugins) -> mkt-out/
+|   codex: 4 files
++ work/mkt-out/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "mkt",
+|   "interface": {
+|     "displayName": "mkt"
+|   },
+|   "plugins": [
+|     {
+|       "name": "own-sidecar",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/own-sidecar"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/mkt-out/codex/plugins/own-sidecar/.codex-plugin/plugin.json
+| {
+|   "name": "own-sidecar",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "skills": "./skills/",
+|   "interface": {
+|     "displayName": "own-sidecar"
+|   }
+| }
++ work/mkt-out/codex/plugins/own-sidecar/skills/tuned/SKILL.md
+| ---
+| name: tuned
+| description: A skill that ships its own Codex interface sidecar.
+| ---
+| Tuned.
++ work/mkt-out/codex/plugins/own-sidecar/skills/tuned/agents/openai.yaml
+| interface:
+|   display_name: "Tuned by hand"
+| policy:
+|   allow_implicit_invocation: false

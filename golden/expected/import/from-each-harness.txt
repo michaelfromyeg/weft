@@ -1,0 +1,1082 @@
+# import/from-each-harness
+
+$ weft build plugin --target codex,cursor,copilot,opencode --no-harness-check
+exit 0
+-- stdout
+| Built com.me/dots -> .weft-out/
+|   codex: 11 files (catalog at .weft-out/codex)
+|   cursor: 9 files (catalog at .weft-out/cursor)
+|   copilot: 9 files (catalog at .weft-out/copilot)
+|   opencode: 9 files (catalog at .weft-out/opencode)
++ work/.weft-out/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "dots",
+|   "interface": {
+|     "displayName": "dots"
+|   },
+|   "plugins": [
+|     {
+|       "name": "dots",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/dots"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/.weft-out/codex/plugins/dots/.codex-plugin/plugin.json
+| {
+|   "name": "dots",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "description": "My agent config, applied to every harness.",
+|   "skills": "./skills/",
+|   "mcpServers": "./.mcp.json",
+|   "interface": {
+|     "displayName": "dots",
+|     "shortDescription": "My agent config, applied to every harness."
+|   }
+| }
++ work/.weft-out/codex/plugins/dots/.mcp.json
+| {
+|   "tldraw": {
+|     "url": "https://tldraw.example/mcp"
+|   },
+|   "weather": {
+|     "command": "npx",
+|     "args": [
+|       "-y",
+|       "@acme/weather-mcp@1.2.0"
+|     ]
+|   }
+| }
++ work/.weft-out/codex/plugins/dots/agents/reviewer.toml
+| name = "reviewer"
+| description = "Reviews a diff for correctness bugs before it is committed."
+| developer_instructions = """
+| You review diffs. Report only high-confidence bugs, each with a file and line.
+| """
++ work/.weft-out/codex/plugins/dots/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/.weft-out/codex/plugins/dots/hooks/agent-env.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
+|     ],
+|     "PreToolUse": [
+|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
+|     ],
+|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
+|   }
+| }
++ work/.weft-out/codex/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/.weft-out/codex/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/.weft-out/codex/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/.weft-out/codex/plugins/dots/skills/greet/agents/openai.yaml
+| interface:
+|   display_name: "greet"
+|   short_description: "Greets the user warmly by name when they say hello."
+| policy:
+|   allow_implicit_invocation: true
+| dependencies:
+|   tools: []
++ work/.weft-out/codex/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
++ work/.weft-out/copilot/.github/plugin/marketplace.json
+| {
+|   "name": "dots",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "dots",
+|       "source": "./plugins/dots",
+|       "description": "My agent config, applied to every harness.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "metadata": {
+|     "description": "My agent config, applied to every harness."
+|   }
+| }
++ work/.weft-out/copilot/plugins/dots/agents/reviewer.agent.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools: Read, Grep, Bash
+| model: sonnet
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ work/.weft-out/copilot/plugins/dots/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/.weft-out/copilot/plugins/dots/hooks/agent-env.md
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
+|     ],
+|     "PreToolUse": [
+|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
+|     ],
+|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
+|   }
+| }
++ work/.weft-out/copilot/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/.weft-out/copilot/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/.weft-out/copilot/plugins/dots/plugin.json
+| {
+|   "name": "dots",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "description": "My agent config, applied to every harness.",
+|   "mcpServers": {
+|     "tldraw": {
+|       "type": "http",
+|       "url": "https://tldraw.example/mcp",
+|       "tools": [
+|         "*"
+|       ]
+|     },
+|     "weather": {
+|       "type": "local",
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ],
+|       "tools": [
+|         "*"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/copilot/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/.weft-out/copilot/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
++ work/.weft-out/cursor/.cursor-plugin/marketplace.json
+| {
+|   "name": "dots",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "dots",
+|       "source": "plugins/dots",
+|       "description": "My agent config, applied to every harness.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "metadata": {
+|     "description": "My agent config, applied to every harness."
+|   }
+| }
++ work/.weft-out/cursor/plugins/dots/.cursor-plugin/plugin.json
+| {
+|   "name": "dots",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "description": "My agent config, applied to every harness.",
+|   "mcpServers": {
+|     "tldraw": {
+|       "url": "https://tldraw.example/mcp"
+|     },
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/cursor/plugins/dots/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools: Read, Grep, Bash
+| model: sonnet
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ work/.weft-out/cursor/plugins/dots/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/.weft-out/cursor/plugins/dots/hooks/agent-env.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
+|     ],
+|     "PreToolUse": [
+|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
+|     ],
+|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
+|   }
+| }
++ work/.weft-out/cursor/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/.weft-out/cursor/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/.weft-out/cursor/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/.weft-out/cursor/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
++ work/.weft-out/opencode/plugins/dots/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools: Read, Grep, Bash
+| model: sonnet
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ work/.weft-out/opencode/plugins/dots/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/.weft-out/opencode/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/.weft-out/opencode/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/.weft-out/opencode/plugins/dots/opencode.json
+| {
+|   "mcp": {
+|     "tldraw": {
+|       "type": "remote",
+|       "url": "https://tldraw.example/mcp",
+|       "enabled": true
+|     },
+|     "weather": {
+|       "type": "local",
+|       "command": [
+|         "npx",
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ],
+|       "enabled": true
+|     }
+|   }
+| }
++ work/.weft-out/opencode/plugins/dots/plugins/agent-env.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
+|     ],
+|     "PreToolUse": [
+|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
+|     ],
+|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
+|   }
+| }
++ work/.weft-out/opencode/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/.weft-out/opencode/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
++ work/.weft-out/opencode/weft-marketplace.json
+| {
+|   "name": "dots",
+|   "owner": {
+|     "name": "Me",
+|     "namespace": "com.me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "dots",
+|       "source": "./plugins/dots",
+|       "description": "My agent config, applied to every harness.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "description": "My agent config, applied to every harness."
+| }
+
+$ weft import .weft-out/codex --from codex --out from-codex
+exit 0
+-- stdout
+| Imported marketplace "dots" -> from-codex/marketplace.yaml
+|   plugin "dots" -> from-codex/plugins/dots (6 component file(s))
+|   next: weft build from-codex
++ work/from-codex/marketplace.yaml
+| name: dots
+| owner:
+|   name: dots
+|   namespace: com.imported
+| plugins:
+|   - plugin: ./plugins/dots
+|     category: Productivity
++ work/from-codex/plugins/dots/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ work/from-codex/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/from-codex/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/from-codex/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/from-codex/plugins/dots/skills/greet/agents/openai.yaml
+| interface:
+|   display_name: "greet"
+|   short_description: "Greets the user warmly by name when they say hello."
+| policy:
+|   allow_implicit_invocation: true
+| dependencies:
+|   tools: []
++ work/from-codex/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
++ work/from-codex/plugins/dots/weft.yaml
+| name: dots
+| version: 1.0.0
+| owner:
+|   name: Me
+|   namespace: com.imported
+| description: My agent config, applied to every harness.
+| components:
+|   - skill: skills/greet
+|   - agent: agents/reviewer.md
+|   - mcp: mcp/tldraw
+|   - mcp: mcp/weather
+
+$ weft import .weft-out/cursor --from cursor --out from-cursor
+exit 0
+-- stdout
+| Imported marketplace "dots" -> from-cursor/marketplace.yaml
+|   plugin "dots" -> from-cursor/plugins/dots (6 component file(s))
+|   next: weft build from-cursor
++ work/from-cursor/marketplace.yaml
+| name: dots
+| owner:
+|   name: Me
+|   namespace: com.imported
+| description: My agent config, applied to every harness.
+| plugins:
+|   - plugin: ./plugins/dots
+|     version: 1.0.0
++ work/from-cursor/plugins/dots/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools: Read, Grep, Bash
+| model: sonnet
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ work/from-cursor/plugins/dots/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/from-cursor/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/from-cursor/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/from-cursor/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/from-cursor/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
++ work/from-cursor/plugins/dots/weft.yaml
+| name: dots
+| version: 1.0.0
+| owner:
+|   name: Me
+|   namespace: com.imported
+| description: My agent config, applied to every harness.
+| components:
+|   - skill: skills/greet
+|   - agent: agents/reviewer.md
+|   - command: commands/ship.md
+|   - mcp: mcp/tldraw
+|   - mcp: mcp/weather
+
+$ weft import .weft-out/copilot --from copilot --out from-copilot
+exit 0
+-- stdout
+| Imported marketplace "dots" -> from-copilot/marketplace.yaml
+|   plugin "dots" -> from-copilot/plugins/dots (6 component file(s))
+|   next: weft build from-copilot
++ work/from-copilot/marketplace.yaml
+| name: dots
+| owner:
+|   name: Me
+|   namespace: com.imported
+| description: My agent config, applied to every harness.
+| plugins:
+|   - plugin: ./plugins/dots
+|     version: 1.0.0
++ work/from-copilot/plugins/dots/agents/reviewer.agent.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools: Read, Grep, Bash
+| model: sonnet
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ work/from-copilot/plugins/dots/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/from-copilot/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/from-copilot/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/from-copilot/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/from-copilot/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
++ work/from-copilot/plugins/dots/weft.yaml
+| name: dots
+| version: 1.0.0
+| owner:
+|   name: Me
+|   namespace: com.imported
+| description: My agent config, applied to every harness.
+| components:
+|   - skill: skills/greet
+|   - agent: agents/reviewer.agent.md
+|   - command: commands/ship.md
+|   - mcp: mcp/tldraw
+|   - mcp: mcp/weather
+
+$ weft import .weft-out/opencode --from opencode --out from-opencode
+exit 0
+-- stdout
+| Imported marketplace "dots" -> from-opencode/marketplace.yaml
+|   plugin "dots" -> from-opencode/plugins/dots (6 component file(s))
+|   next: weft build from-opencode
++ work/from-opencode/marketplace.yaml
+| name: dots
+| owner:
+|   name: Me
+|   namespace: com.imported
+| description: My agent config, applied to every harness.
+| plugins:
+|   - plugin: ./plugins/dots
+|     version: 1.0.0
++ work/from-opencode/plugins/dots/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools: Read, Grep, Bash
+| model: sonnet
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ work/from-opencode/plugins/dots/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/from-opencode/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/from-opencode/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/from-opencode/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/from-opencode/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
++ work/from-opencode/plugins/dots/weft.yaml
+| name: dots
+| version: 0.1.0
+| owner:
+|   name: dots
+|   namespace: com.imported
+| components:
+|   - skill: skills/greet
+|   - agent: agents/reviewer.md
+|   - command: commands/ship.md
+|   - mcp: mcp/tldraw
+|   - mcp: mcp/weather
+
+$ weft build from-codex --target codex --out again-codex --no-harness-check
+exit 0
+-- stdout
+| Built marketplace dots (1 plugins) -> again-codex/
+|   codex: 9 files
++ work/again-codex/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "dots",
+|   "interface": {
+|     "displayName": "dots"
+|   },
+|   "plugins": [
+|     {
+|       "name": "dots",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/dots"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/again-codex/codex/plugins/dots/.codex-plugin/plugin.json
+| {
+|   "name": "dots",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "description": "My agent config, applied to every harness.",
+|   "skills": "./skills/",
+|   "mcpServers": "./.mcp.json",
+|   "interface": {
+|     "displayName": "dots",
+|     "shortDescription": "My agent config, applied to every harness."
+|   }
+| }
++ work/again-codex/codex/plugins/dots/.mcp.json
+| {
+|   "tldraw": {
+|     "url": "https://tldraw.example/mcp"
+|   },
+|   "weather": {
+|     "command": "npx",
+|     "args": [
+|       "-y",
+|       "@acme/weather-mcp@1.2.0"
+|     ]
+|   }
+| }
++ work/again-codex/codex/plugins/dots/agents/reviewer.toml
+| name = "reviewer"
+| description = "Reviews a diff for correctness bugs before it is committed."
+| developer_instructions = """
+| You review diffs. Report only high-confidence bugs, each with a file and line.
+| """
++ work/again-codex/codex/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/again-codex/codex/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/again-codex/codex/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/again-codex/codex/plugins/dots/skills/greet/agents/openai.yaml
+| interface:
+|   display_name: "greet"
+|   short_description: "Greets the user warmly by name when they say hello."
+| policy:
+|   allow_implicit_invocation: true
+| dependencies:
+|   tools: []
++ work/again-codex/codex/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
+
+$ weft build from-cursor --target cursor --out again-cursor --no-harness-check
+exit 0
+-- stdout
+| Built marketplace dots (1 plugins) -> again-cursor/
+|   cursor: 8 files
++ work/again-cursor/cursor/.cursor-plugin/marketplace.json
+| {
+|   "name": "dots",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "dots",
+|       "source": "plugins/dots",
+|       "description": "My agent config, applied to every harness.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "metadata": {
+|     "description": "My agent config, applied to every harness."
+|   }
+| }
++ work/again-cursor/cursor/plugins/dots/.cursor-plugin/plugin.json
+| {
+|   "name": "dots",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "description": "My agent config, applied to every harness.",
+|   "mcpServers": {
+|     "tldraw": {
+|       "url": "https://tldraw.example/mcp"
+|     },
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ]
+|     }
+|   }
+| }
++ work/again-cursor/cursor/plugins/dots/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools: Read, Grep, Bash
+| model: sonnet
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ work/again-cursor/cursor/plugins/dots/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/again-cursor/cursor/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/again-cursor/cursor/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/again-cursor/cursor/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/again-cursor/cursor/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
+
+$ weft build from-copilot --target copilot --out again-copilot --no-harness-check
+exit 0
+-- stdout
+| Built marketplace dots (1 plugins) -> again-copilot/
+|   copilot: 8 files
++ work/again-copilot/copilot/.github/plugin/marketplace.json
+| {
+|   "name": "dots",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "dots",
+|       "source": "./plugins/dots",
+|       "description": "My agent config, applied to every harness.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "metadata": {
+|     "description": "My agent config, applied to every harness."
+|   }
+| }
++ work/again-copilot/copilot/plugins/dots/agents/reviewer.agent.agent.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools: Read, Grep, Bash
+| model: sonnet
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ work/again-copilot/copilot/plugins/dots/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/again-copilot/copilot/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/again-copilot/copilot/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/again-copilot/copilot/plugins/dots/plugin.json
+| {
+|   "name": "dots",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "description": "My agent config, applied to every harness.",
+|   "mcpServers": {
+|     "tldraw": {
+|       "type": "http",
+|       "url": "https://tldraw.example/mcp",
+|       "tools": [
+|         "*"
+|       ]
+|     },
+|     "weather": {
+|       "type": "local",
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ],
+|       "tools": [
+|         "*"
+|       ]
+|     }
+|   }
+| }
++ work/again-copilot/copilot/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/again-copilot/copilot/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
+
+$ weft build from-opencode --target opencode --out again-opencode --no-harness-check
+exit 0
+-- stdout
+| Built marketplace dots (1 plugins) -> again-opencode/
+|   opencode: 8 files
++ work/again-opencode/opencode/plugins/dots/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools: Read, Grep, Bash
+| model: sonnet
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ work/again-opencode/opencode/plugins/dots/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/again-opencode/opencode/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/again-opencode/opencode/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/again-opencode/opencode/plugins/dots/opencode.json
+| {
+|   "mcp": {
+|     "tldraw": {
+|       "type": "remote",
+|       "url": "https://tldraw.example/mcp",
+|       "enabled": true
+|     },
+|     "weather": {
+|       "type": "local",
+|       "command": [
+|         "npx",
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ],
+|       "enabled": true
+|     }
+|   }
+| }
++ work/again-opencode/opencode/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/again-opencode/opencode/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
++ work/again-opencode/opencode/weft-marketplace.json
+| {
+|   "name": "dots",
+|   "owner": {
+|     "name": "Me",
+|     "namespace": "com.imported"
+|   },
+|   "plugins": [
+|     {
+|       "name": "dots",
+|       "source": "./plugins/dots",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "description": "My agent config, applied to every harness."
+| }

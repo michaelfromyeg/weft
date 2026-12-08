@@ -1,0 +1,26 @@
+# eval/errors
+
+$ weft eval nope
+exit 1
+-- stderr
+|
+| nope: no plugin manifest found (one of: weft.yaml, weft.yml, weft.json5, weft.json)
+
+$ weft eval bad
+exit 1
+-- stderr
+|
+| invalid evals "evals/code-review.cases.yaml": Invalid input; Invalid input; Invalid input
+
+$ weft eval missing
+exit 1
+-- stderr
+|
+| ENOENT: no such file or directory, open 'missing/evals/nowhere.yaml'
+
+$ weft publish nope
+exit 1
+-- stderr
+|
+| failed to load plugin in nope:
+|   error nope: no plugin manifest found (one of: weft.yaml, weft.yml, weft.json5, weft.json)

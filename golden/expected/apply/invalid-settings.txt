@@ -1,0 +1,8 @@
+# apply/invalid-settings
+
+$ weft apply p
+exit 1
+-- stderr
+|
+| validation failed:
+|   error components[0].settings.permissions.mode: Invalid input

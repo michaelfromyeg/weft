@@ -6,7 +6,10 @@
         {
           "kind": "file",
           "path": "CLAUDE.md",
-          "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
+          "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+          "targets": [
+            "claude"
+          ]
         },
         {
           "kind": "element",
@@ -22,10 +25,13 @@
               {
                 "type": "command",
                 "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format.sh\"",
-                "statusMessage": "Formatting with Biome"
+                "statusMessage": "Formatting with rustfmt"
               }
             ]
-          }
+          },
+          "targets": [
+            "claude"
+          ]
         }
       ]
     }

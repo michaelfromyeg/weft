@@ -1,0 +1,92 @@
+- name: project-all
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: install plugin --all --target claude,codex,cursor,copilot,opencode,zed
+    - weft: uninstall
+
+- name: detects-harnesses
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  harnesses: [claude, opencode]
+  steps:
+    - weft: install plugin
+
+- name: no-harness-detected
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: install plugin --target claude
+
+- name: user-scope
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: install plugin --scope user --all --target claude,codex --json
+    - weft: uninstall --scope user
+
+- name: only
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: install plugin --all --target claude --only code-review
+    - weft: install plugin --all --target claude --only nope
+
+- name: managed
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: install plugin --all --target claude --managed com.other
+    - weft: install plugin --all --target claude --managed com.other,com.acme
+
+- name: all-kinds
+  fixtures: { work/plugin: fixtures/all-kinds }
+  steps:
+    - weft: install plugin --all --target claude,codex,cursor,copilot,opencode
+
+- name: secrets
+  fixtures: { work/dots: golden/fixtures/dots }
+  env: { WEATHER_API_KEY: sk-not-a-real-key }
+  steps:
+    - weft: install dots --all --target claude
+
+- name: secrets-missing
+  fixtures: { work/dots: golden/fixtures/dots }
+  steps:
+    - weft: install dots --all --target claude
+
+- name: marketplace
+  fixtures: { work/mkt: fixtures/sample-marketplace }
+  steps:
+    - weft: install mkt --all --target claude,codex
+    - weft: uninstall --plugin weather-tools
+    - weft: uninstall
+
+- name: two-plugins-one-lock
+  fixtures:
+    work/a: fixtures/sample-plugin
+    work/b: fixtures/all-kinds
+  steps:
+    - weft: install a --all --target claude
+    - weft: install b --all --target claude
+    - weft: uninstall --plugin com.acme/sample-plugin
+    - weft: uninstall --plugin nope
+
+- name: update
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: install plugin --all --target claude,codex
+    - weft: update plugin
+    - sh: printf '\nAlso check error handling.\n' >> plugin/skills/code-review/SKILL.md
+    - weft: update plugin
+    - weft: update plugin --target claude --json
+
+- name: uninstall-without-lock
+  steps:
+    - weft: uninstall
+
+- name: install-into-cwd
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - sh: mkdir proj
+    - weft: install plugin --all --target claude --cwd proj
+
+- name: remote-file-url
+  fixtures: { work/src: fixtures/sample-plugin }
+  git: [work/src]
+  steps:
+    - weft: install file://<SB>/work/src --all --target claude

@@ -1,0 +1,68 @@
+//! Manifests (valid ones and random mutations of them) validated by weft's zod schemas
+//! in TypeScript, with the shipped binary's locale-free messages: the parsed value, or
+//! every issue with its path, must match.
+
+use weft::schema::{self, defs};
+
+#[test]
+fn matches_the_zod_schemas() {
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/zod.json"))
+        .unwrap();
+    let cases: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+    let mut failures = Vec::new();
+    for (i, case) in cases.iter().enumerate() {
+        let input = &case["input"];
+        let result: Result<serde_json::Value, Vec<schema::ParseIssue>> =
+            match case["schema"].as_str().unwrap() {
+                "plugin" => schema::parse_plugin(input).map(|p| serde_json::to_value(p).unwrap()),
+                "settings" => schema::validate(&defs::SETTINGS, input),
+                "hooks" => schema::validate(&defs::HOOKS_FILE, input),
+                "marketplace" => schema::validate(&defs::MARKETPLACE, input),
+                "lockfile" => schema::validate(&defs::LOCKFILE, input),
+                "evals" => schema::validate(&defs::EVAL_FILE, input),
+                "index" => schema::validate(&defs::INDEX_FILE, input),
+                other => panic!("unknown schema {other}"),
+            };
+        let actual = match result {
+            Ok(v) => format!("ok {}", weft::json::to_js_string(&v)),
+            Err(issues) => format!(
+                "issues {:?}",
+                issues
+                    .iter()
+                    .map(|i| format!("{}: {}", i.path, i.message))
+                    .collect::<Vec<_>>()
+            ),
+        };
+        let expected = match case.get("ok") {
+            Some(v) => format!("ok {}", weft::json::to_js_string(v)),
+            None => format!(
+                "issues {:?}",
+                case["issues"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_str().unwrap().to_string())
+                    .collect::<Vec<_>>()
+            ),
+        };
+        if actual != expected {
+            failures.push(format!(
+                "case {i} ({}): {}\n  expected: {expected}\n  actual:   {actual}",
+                case["schema"],
+                weft::json::to_js_string(input)
+            ));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} of {} differ:\n{}",
+        failures.len(),
+        cases.len(),
+        failures
+            .iter()
+            .take(12)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+}

@@ -1,0 +1,78 @@
+# marketplace/add-remove-install
+
+$ weft marketplace add github:acme/tools
+exit 0
+-- stdout
+| Registering marketplace github:acme/tools:
+|   ok   Claude Code: claude plugin marketplace add acme/tools
+|   ok   Codex CLI: codex plugin marketplace add acme/tools
+|   app  Cursor: register in-app -> Settings -> Plugins -> Team Marketplaces -> Add Marketplace -> Import from Repo, pointing at acme/tools
+|   ok   Copilot CLI: copilot plugin marketplace add acme/tools
++ home/.fake-harness.log
+| claude plugin marketplace add acme/tools
+| codex plugin marketplace add acme/tools
+| copilot plugin marketplace add acme/tools
+
+$ weft marketplace add ./local-mkt --target claude
+exit 0
+-- stdout
+| Registering marketplace ./local-mkt:
+|   ok   Claude Code: claude plugin marketplace add ./local-mkt
+~ home/.fake-harness.log
+| claude plugin marketplace add acme/tools
+| codex plugin marketplace add acme/tools
+| copilot plugin marketplace add acme/tools
+| claude plugin marketplace add ./local-mkt
+
+$ weft marketplace install lint@acme-tools
+exit 0
+-- stdout
+| Installing lint from acme-tools:
+|   ok   Claude Code: claude plugin install lint@acme-tools
+|   ok   Codex CLI: codex plugin add lint@acme-tools
+|   app  Cursor: install in-app -> Settings -> Plugins -> Team Marketplaces -> Add Marketplace -> Import from Repo
+|   ok   Copilot CLI: copilot plugin install lint@acme-tools
+~ home/.fake-harness.log
+| claude plugin marketplace add acme/tools
+| codex plugin marketplace add acme/tools
+| copilot plugin marketplace add acme/tools
+| claude plugin marketplace add ./local-mkt
+| claude plugin install lint@acme-tools
+| codex plugin add lint@acme-tools
+| copilot plugin install lint@acme-tools
+
+$ weft marketplace install lint --marketplace acme-tools --target codex
+exit 0
+-- stdout
+| Installing lint from acme-tools:
+|   ok   Codex CLI: codex plugin add lint@acme-tools
+~ home/.fake-harness.log
+| claude plugin marketplace add acme/tools
+| codex plugin marketplace add acme/tools
+| copilot plugin marketplace add acme/tools
+| claude plugin marketplace add ./local-mkt
+| claude plugin install lint@acme-tools
+| codex plugin add lint@acme-tools
+| copilot plugin install lint@acme-tools
+| codex plugin add lint@acme-tools
+
+$ weft marketplace remove acme-tools
+exit 0
+-- stdout
+| Removing marketplace acme-tools:
+|   ok   Claude Code: claude plugin marketplace remove acme-tools
+|   ok   Codex CLI: codex plugin marketplace remove acme-tools
+|   app  Cursor: remove in-app -> Settings -> Plugins -> Team Marketplaces -> Add Marketplace -> Import from Repo
+|   ok   Copilot CLI: copilot plugin marketplace remove acme-tools
+~ home/.fake-harness.log
+| claude plugin marketplace add acme/tools
+| codex plugin marketplace add acme/tools
+| copilot plugin marketplace add acme/tools
+| claude plugin marketplace add ./local-mkt
+| claude plugin install lint@acme-tools
+| codex plugin add lint@acme-tools
+| copilot plugin install lint@acme-tools
+| codex plugin add lint@acme-tools
+| claude plugin marketplace remove acme-tools
+| codex plugin marketplace remove acme-tools
+| copilot plugin marketplace remove acme-tools
