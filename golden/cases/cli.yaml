@@ -112,9 +112,11 @@
       components:
         - skill: skills/nofront
         - skill: skills/short
+        - skill: skills/badyaml
         - mcp: mcp/badjson
         - hook: hooks/bad.json
         - settings: settings.yaml
+        - hook: hooks/empty.json
     work/plugin/skills/nofront/SKILL.md: |
       Just text, no frontmatter.
     work/plugin/skills/short/SKILL.md: |
@@ -123,10 +125,17 @@
       description: Short.
       ---
       Body.
+    work/plugin/skills/badyaml/SKILL.md: |
+      ---
+      name: [unclosed
+      ---
+      Body.
     work/plugin/mcp/badjson/server.json: |
       { "name": "x", 
     work/plugin/hooks/bad.json: |
       { "hooks": { "Stop": [] } }
+    work/plugin/hooks/empty.json: |
+      { "description": "declares nothing" }
     work/plugin/settings.yaml: |
       permissions:
         mode: yolo

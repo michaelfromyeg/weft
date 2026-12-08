@@ -6,7 +6,9 @@
 //! validates.
 
 use std::fs;
+use std::sync::LazyLock;
 
+use regex::Regex;
 use serde_json::{Map, Value, json};
 
 use super::{Artifact, ArtifactKind};
@@ -25,6 +27,11 @@ pub struct ImportOptions {
     /// Import `dir` as a plugin even when it also holds a marketplace catalog, as a
     /// marketplace's plugin at its own root does.
     pub plugin_only: bool,
+    /// The native marketplace entry that lists this plugin, when importing one of a
+    /// marketplace's plugins: an entry can declare or add to the plugin's components.
+    pub entry: Option<Value>,
+    /// Whether that entry's source is the marketplace's own root.
+    pub entry_at_root: bool,
 }
 
 impl ImportOptions {
@@ -64,6 +71,8 @@ pub struct ImportedMarketplace {
 pub struct CatalogEntry {
     /// The entry's `name` (or `#<position>` without one), for messages.
     pub name: String,
+    /// The native entry as written.
+    pub native: Value,
     pub source: PluginSource,
     /// The entry's other `marketplace.yaml` fields (`version`, `category`, `tags`).
     pub fields: Map<String, Value>,
@@ -77,6 +86,9 @@ pub enum PluginSource {
     /// A weft source string (`github:...`, a git URL, `npm:...`) that can't be imported
     /// from disk, kept as a reference.
     Remote(String),
+    /// A source only this harness can use (a Claude `command` source, say): the entry
+    /// is kept as this harness's own catalog entry.
+    Native(&'static str),
 }
 
 /// An adapter's importer: `None` when `dir` holds nothing it recognizes.
@@ -135,6 +147,21 @@ pub fn subdirs_with(dir: &str, marker: &str) -> Result<Vec<String>> {
     Ok(out)
 }
 
+/// Every subdirectory of `dir`, sorted.
+pub fn subdirs(dir: &str) -> Result<Vec<String>> {
+    if !is_dir(dir) {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    for name in read_dir_names(dir)? {
+        if stat_is_dir(&path::join2(dir, &name))? {
+            out.push(name);
+        }
+    }
+    js::sort_strings(&mut out);
+    Ok(out)
+}
+
 /// Files directly in `dir` whose names end in `ext`, sorted.
 pub fn files_with_ext(dir: &str, ext: &str) -> Result<Vec<String>> {
     if !is_dir(dir) {
@@ -161,7 +188,8 @@ pub fn copy_tree(src_dir: &str, dest_prefix: &str, kind: ArtifactKind) -> Result
     ) -> Result<()> {
         let mut names = read_dir_names(dir)?;
         js::sort_strings(&mut names);
-        for name in names {
+        // Version-control metadata is never part of a component.
+        for name in names.into_iter().filter(|n| n != ".git") {
             let abs = path::join2(dir, &name);
             if stat_is_dir(&abs)? {
                 walk(&abs, src_dir, dest_prefix, kind, out)?;
@@ -186,6 +214,8 @@ pub struct Components {
     components: Vec<Value>,
     files: Vec<Artifact>,
     warnings: Vec<String>,
+    /// A harness's own manifest fields to pass through, by target.
+    native: Map<String, Value>,
 }
 
 impl Components {
@@ -196,13 +226,104 @@ impl Components {
 
     /// Each `skills/<name>` directory holding a `SKILL.md`, with every file in it.
     pub fn add_skills(&mut self, dir: &str) -> Result<()> {
-        let skills_dir = path::join2(dir, "skills");
-        for sk in subdirs_with(&skills_dir, "SKILL.md")? {
-            let rel = format!("skills/{sk}");
+        self.add_skills_at(dir, "skills")
+    }
+
+    /// The skills at `rel` under `dir`: `rel` itself when it holds a `SKILL.md`,
+    /// otherwise each subdirectory of it that does. A skill already added is skipped.
+    pub fn add_skills_at(&mut self, dir: &str, rel: &str) -> Result<()> {
+        let abs = path::join2(dir, rel);
+        let rels: Vec<String> = if fs::metadata(path::join2(&abs, "SKILL.md")).is_ok() {
+            vec![rel.to_string()]
+        } else {
+            subdirs_with(&abs, "SKILL.md")?
+                .into_iter()
+                .map(|sk| path::join2(rel, &sk))
+                .collect()
+        };
+        for src in rels {
+            let name = match path::basename(&src).as_str() {
+                "." | "" => dir_name(dir),
+                base => base.to_string(),
+            };
+            // A plugin whose root is itself a skill (`skills: ["./"]`) gets it under
+            // skills/, beside the plugin's own files rather than holding them.
+            let rel = if src == "." {
+                format!("skills/{name}")
+            } else {
+                src.clone()
+            };
+            if self.has("skill", &rel) {
+                continue;
+            }
             self.components.push(json!({ "skill": rel }));
-            let files = copy_tree(&path::join2(&skills_dir, &sk), &rel, ArtifactKind::Skill)?;
+            let mut files = copy_tree(&path::join2(dir, &src), &rel, ArtifactKind::Skill)?;
+            if src == "." {
+                files.retain(|f| {
+                    let within = &f.rel_path[rel.len() + 1..];
+                    ![
+                        ".claude-plugin/",
+                        ".codex-plugin/",
+                        ".cursor-plugin/",
+                        "skills/",
+                    ]
+                    .iter()
+                    .any(|d| within.starts_with(d))
+                });
+            }
+            let skill_md = path::join2(&rel, "SKILL.md");
+            for f in files.iter_mut().filter(|f| f.rel_path == skill_md) {
+                if let Some(named) = with_skill_name(&f.contents, &name) {
+                    f.contents = named;
+                    self.warnings.push(format!(
+                        "{skill_md} has no name; named it \"{name}\" after its directory, as Claude Code does"
+                    ));
+                }
+            }
             self.files.extend(files);
         }
+        Ok(())
+    }
+
+    /// Pass a manifest field through for `target` (weft.yaml's `native`).
+    pub fn add_native(&mut self, target: &str, key: &str, value: Value) {
+        let fields = self.native.entry(target).or_insert_with(|| json!({}));
+        if let Some(fields) = fields.as_object_mut() {
+            fields.insert(key.into(), value);
+        }
+    }
+
+    /// Whether nothing has been gathered.
+    pub fn is_empty(&self) -> bool {
+        self.components.is_empty()
+    }
+
+    /// Whether a `key` component already points at `rel`.
+    pub fn has(&self, key: &str, rel: &str) -> bool {
+        self.components
+            .iter()
+            .any(|c| c.get(key).and_then(Value::as_str) == Some(rel))
+    }
+
+    /// Whether a file has been gathered at `rel`, or under it when it is a directory.
+    pub fn has_file_at(&self, rel: &str) -> bool {
+        let prefix = format!("{rel}/");
+        self.files
+            .iter()
+            .any(|f| f.rel_path == rel || f.rel_path.starts_with(&prefix))
+    }
+
+    /// A directory's every file as one `key` component at `rel`.
+    pub fn add_source_dir(
+        &mut self,
+        key: &str,
+        dir: &str,
+        rel: &str,
+        kind: ArtifactKind,
+    ) -> Result<()> {
+        self.components.push(json!({ key: rel }));
+        let files = copy_tree(&path::join2(dir, rel), rel, kind)?;
+        self.files.extend(files);
         Ok(())
     }
 
@@ -218,7 +339,10 @@ impl Components {
     ) -> Result<()> {
         let sub_dir = path::join2(dir, sub);
         for f in files_with_ext(&sub_dir, ext)? {
-            self.add_source_file(key, format!("{sub}/{f}"), &path::join2(&sub_dir, &f), kind)?;
+            let rel = path::join2(sub, &f);
+            if !self.has(key, &rel) {
+                self.add_source_file(key, rel, &path::join2(&sub_dir, &f), kind)?;
+            }
         }
         Ok(())
     }
@@ -278,12 +402,309 @@ impl Components {
             plugin.insert("description".into(), d.into());
         }
         plugin.insert("components".into(), self.components.into());
+        if !self.native.is_empty() {
+            plugin.insert("native".into(), Value::Object(self.native));
+        }
         ImportResult::Plugin {
             plugin: Value::Object(plugin),
             files: self.files,
             warnings: self.warnings,
         }
     }
+}
+
+/// A SKILL.md whose frontmatter has no `name`, with `name` added as its first field;
+/// `None` when it has one (or has no frontmatter to add it to). The Agent Skills format
+/// other harnesses read requires the name; Claude Code falls back to the directory's.
+fn with_skill_name(contents: &[u8], name: &str) -> Option<Vec<u8>> {
+    let text = String::from_utf8_lossy(contents);
+    let rest = text
+        .strip_prefix("---\n")
+        .or_else(|| text.strip_prefix("---\r\n"))?;
+    let fm = crate::kit::frontmatter::parse(&text).ok()?;
+    if fm.get("name").is_some() {
+        return None;
+    }
+    Some(
+        format!(
+            "---\nname: {}\n{rest}",
+            crate::yaml::stringify(&Value::String(name.into())).trim_end()
+        )
+        .into_bytes(),
+    )
+}
+
+// --- hooks ---------------------------------------------------------------------------
+
+/// A hooks file a native plugin declares (or the inline hooks its manifest holds).
+pub struct HookSource {
+    /// Its plugin-relative path, or `plugin.json` for an inline value.
+    pub origin: String,
+    pub value: Value,
+    /// Whether the event map sits under a top-level `hooks` key (a file) rather than
+    /// being the value itself (inline, in Claude Code's manifest).
+    pub wrapped: bool,
+}
+
+/// A plugin's hooks files: the first of `defaults` that exists, then each entry of the
+/// manifest's `hooks` field (a path, an inline value, or an array of either).
+pub fn hook_sources(
+    dir: &str,
+    defaults: &[&str],
+    declared: Option<&Value>,
+    parts: &mut Components,
+) -> Vec<HookSource> {
+    let mut sources = Vec::new();
+    if let Some((rel, file)) = defaults
+        .iter()
+        .find_map(|rel| Some((rel.to_string(), read_json(&path::join2(dir, rel))?)))
+    {
+        sources.push(HookSource {
+            origin: rel,
+            value: file,
+            wrapped: true,
+        });
+    }
+    let declared = match declared {
+        Some(Value::Array(items)) => items.clone(),
+        Some(Value::Null) | None => Vec::new(),
+        Some(one) => vec![one.clone()],
+    };
+    for item in declared {
+        match item {
+            Value::String(rel) => {
+                let rel = path::normalize(rel.strip_prefix("./").unwrap_or(&rel));
+                if sources.iter().any(|s| s.origin == rel) {
+                    continue;
+                }
+                match read_json(&path::join2(dir, &rel)) {
+                    Some(file) => sources.push(HookSource {
+                        origin: rel,
+                        value: file,
+                        wrapped: true,
+                    }),
+                    None => parts.warn(format!(
+                        "hooks file {rel} could not be read; its hooks were not imported"
+                    )),
+                }
+            }
+            inline @ Value::Object(_) => {
+                let wrapped = inline.get("hooks").is_some_and(Value::is_object);
+                sources.push(HookSource {
+                    origin: "plugin.json".into(),
+                    value: inline,
+                    wrapped,
+                });
+            }
+            other => parts.warn(format!(
+                "plugin.json hooks entry {} isn't a path or a hooks object; skipped",
+                crate::json::to_js_string(&other)
+            )),
+        }
+    }
+    sources
+}
+
+/// The imported hooks as one canonical `hooks/hooks.json` component (Claude Code's
+/// format), and the files they run: the rest of `hooks/` (less `sources` and other
+/// harnesses' hooks files, which weft writes from this one), and any other plugin file
+/// a command reaches through `${CLAUDE_PLUGIN_ROOT}` or a module lists, with the
+/// directory it is in, for the helpers it may source. `harness` names the source for
+/// messages.
+pub fn add_canonical_hooks(
+    dir: &str,
+    events: &Map<String, Value>,
+    modules: &[String],
+    sources: &[HookSource],
+    harness: &str,
+    parts: &mut Components,
+) -> Result<()> {
+    if !events.is_empty() || !modules.is_empty() {
+        let mut file = Map::new();
+        if !events.is_empty() {
+            file.insert("hooks".into(), Value::Object(events.clone()));
+        }
+        if !modules.is_empty() {
+            let from_hooks: Vec<Value> = modules
+                .iter()
+                .map(|m| format!("./{}", path::relative("hooks", m)).into())
+                .collect();
+            file.insert("modules".into(), Value::Array(from_hooks));
+        }
+        let file = super::json_file(&Value::Object(file));
+        parts.add_file("hook", "hooks/hooks.json".into(), file, ArtifactKind::Hook);
+    }
+    let hooks_dir = path::join2(dir, "hooks");
+    for sub in subdirs(&hooks_dir)? {
+        parts.add_source_dir("hook", dir, &format!("hooks/{sub}"), ArtifactKind::Hook)?;
+    }
+    for f in files_with_ext(&hooks_dir, "")? {
+        let rel = format!("hooks/{f}");
+        if f == "hooks.json" || sources.iter().any(|s| s.origin == rel) {
+            continue;
+        }
+        let abs = path::join2(&hooks_dir, &f);
+        if f.ends_with(".json") {
+            if read_json(&abs).is_some_and(|v| v.get("hooks").is_some()) {
+                parts.warn(format!(
+                    "{rel} is a hooks file {harness} doesn't load (another harness's, say); skipped, since weft writes each harness's hooks from hooks/hooks.json"
+                ));
+                continue;
+            }
+            // Data the hooks read (a config, a tsconfig.json): a plain plugin file,
+            // since a JSON hook component is a hooks file.
+            parts.add_source_file("file", rel, &abs, ArtifactKind::Hook)?;
+            continue;
+        }
+        parts.add_source_file("hook", rel, &abs, ArtifactKind::Hook)?;
+    }
+    for rel in plugin_paths(events)
+        .into_iter()
+        .chain(modules.iter().cloned())
+    {
+        ship_hook_path(dir, &rel, parts)?;
+    }
+    Ok(())
+}
+
+/// A command whose plugin files are reached through `root_vars` (a harness's plugin
+/// root variables) or a leading `./` (a command run from the plugin's directory),
+/// rewritten to reach them through `${CLAUDE_PLUGIN_ROOT}`.
+pub fn from_plugin_root(command: &str, root_vars: &[&str], leading_dot: bool) -> String {
+    let mut out = command.to_string();
+    for var in root_vars {
+        out = out
+            .replace(&format!("${{{var}}}"), "${CLAUDE_PLUGIN_ROOT}")
+            .replace(&format!("${var}/"), "${CLAUDE_PLUGIN_ROOT}/");
+    }
+    match out.strip_prefix("./").filter(|_| leading_dot) {
+        Some(rest) => match rest.split_once(' ') {
+            Some((first, tail)) => format!("\"${{CLAUDE_PLUGIN_ROOT}}/{first}\" {tail}"),
+            None => format!("\"${{CLAUDE_PLUGIN_ROOT}}/{rest}\""),
+        },
+        None => out,
+    }
+}
+
+/// A path the manifest lists, when it stays inside the plugin.
+pub fn inside_plugin(rel: &str, parts: &mut Components) -> bool {
+    let escapes = rel == ".." || rel.starts_with("../") || path::is_absolute(rel);
+    if escapes {
+        parts.warn(format!("{rel} is outside the plugin directory; skipped"));
+    }
+    !escapes
+}
+
+/// Ship a plugin file a hook command reaches, unless an imported component already
+/// carries it: the directory it is in (scripts often source their neighbours), or the
+/// file alone at the plugin root.
+pub fn ship_hook_path(dir: &str, rel: &str, parts: &mut Components) -> Result<()> {
+    if !inside_plugin(rel, parts) || parts.has_file_at(rel) {
+        return Ok(());
+    }
+    let abs = path::join2(dir, rel);
+    if !crate::core::fsx::exists(&abs) {
+        parts.warn(format!(
+            "a hook runs ${{CLAUDE_PLUGIN_ROOT}}/{rel}, which isn't in the plugin"
+        ));
+        return Ok(());
+    }
+    let parent = path::dirname(rel);
+    // A harness's manifest directory holds the native manifests weft writes itself, so
+    // only the file the hook runs comes from there.
+    let in_manifest_dir = MANIFEST_DIRS
+        .iter()
+        .any(|d| parent == *d || parent.starts_with(&format!("{d}/")));
+    // A JSON file is data the hook reads; as a `hook` it would be a hooks file.
+    let key = if rel.ends_with(".json") {
+        "file"
+    } else {
+        "hook"
+    };
+    if is_dir(&abs) {
+        parts.add_source_dir("hook", dir, rel, ArtifactKind::Hook)
+    } else if parent == "." || parent.is_empty() || in_manifest_dir || parts.has_file_at(&parent) {
+        parts.add_source_file(key, rel.to_string(), &abs, ArtifactKind::Hook)
+    } else {
+        parts.add_source_dir("hook", dir, &parent, ArtifactKind::Hook)
+    }
+}
+
+/// Where each harness keeps its plugin manifest.
+const MANIFEST_DIRS: [&str; 5] = [
+    ".claude-plugin",
+    ".codex-plugin",
+    ".cursor-plugin",
+    ".github",
+    ".plugin",
+];
+
+/// A hook group with only its `command` handlers, which is what weft's hooks format
+/// carries; other handler types are reported.
+pub fn command_group(group: &Value, event: &str, parts: &mut Components) -> Option<Value> {
+    let handlers = group.get("hooks")?.as_array()?;
+    let mut kept = Vec::new();
+    for h in handlers {
+        if h.get("type").and_then(Value::as_str) == Some("command")
+            && h.get("command")
+                .and_then(Value::as_str)
+                .is_some_and(|c| !c.is_empty())
+        {
+            kept.push(h.clone());
+        } else {
+            let kind = h.get("type").map_or("untyped".into(), crate::js::to_string);
+            parts.warn(format!(
+                "a {kind} hook on {event} isn't a command hook; skipped"
+            ));
+        }
+    }
+    if kept.is_empty() {
+        return None;
+    }
+    let mut out = Map::new();
+    if let Some(matcher) = group.get("matcher").filter(|m| m.is_string()) {
+        out.insert("matcher".into(), matcher.clone());
+    }
+    out.insert("hooks".into(), Value::Array(kept));
+    Some(Value::Object(out))
+}
+
+/// The plugin files hook commands reach through `${CLAUDE_PLUGIN_ROOT}`, in order.
+pub fn plugin_paths(events: &Map<String, Value>) -> Vec<String> {
+    static PLUGIN_PATH: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"\$\{?CLAUDE_PLUGIN_ROOT\}?"?/([^\s"';|&)]+)"#).unwrap());
+    let mut seen: Vec<String> = Vec::new();
+    for groups in events.values() {
+        for handler in groups
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|g| g.get("hooks")?.as_array())
+            .flatten()
+        {
+            let mut texts: Vec<&str> = ["command", "powershell"]
+                .iter()
+                .filter_map(|k| handler.get(*k).and_then(Value::as_str))
+                .collect();
+            texts.extend(
+                handler
+                    .get("args")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str),
+            );
+            for text in texts {
+                for caps in PLUGIN_PATH.captures_iter(text) {
+                    let rel = path::normalize(&caps[1]);
+                    if !seen.contains(&rel) {
+                        seen.push(rel);
+                    }
+                }
+            }
+        }
+    }
+    seen
 }
 
 /// A scalar as text: a non-empty string as-is, a number or boolean stringified. Other
@@ -385,6 +806,7 @@ fn catalog_entry(p: &Value, name: String, source: PluginSource) -> CatalogEntry 
     }
     CatalogEntry {
         name,
+        native: p.clone(),
         source,
         fields,
     }
@@ -411,7 +833,11 @@ fn remote_source(source: &Value) -> Option<String> {
     let subdir = text("path")
         .map(|p| format!("//{}", p.strip_prefix("./").unwrap_or(p)))
         .unwrap_or_default();
-    let reference = text("ref").map(|r| format!("#{r}")).unwrap_or_default();
+    // A commit `sha` pins the source and wins over `ref` (marketplace-reference).
+    let reference = text("sha")
+        .or_else(|| text("ref"))
+        .map(|r| format!("#{r}"))
+        .unwrap_or_default();
     match text("source")? {
         "github" => Some(format!("github:{}{subdir}{reference}", text("repo")?)),
         "url" | "git-subdir" => Some(format!("{}{subdir}{reference}", text("url")?)),
@@ -570,6 +996,38 @@ fn local_server(base: Map<String, Value>, cfg: &Value) -> Value {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_harness_plugin_root_variable_becomes_claudes() {
+        assert_eq!(
+            from_plugin_root(
+                "python3 ${PLUGIN_ROOT}/hooks/a.py $PLUGIN_ROOT/x",
+                &["PLUGIN_ROOT"],
+                false
+            ),
+            "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/a.py ${CLAUDE_PLUGIN_ROOT}/x"
+        );
+    }
+
+    #[test]
+    fn a_command_run_from_the_plugin_directory_reaches_it_through_the_root() {
+        assert_eq!(
+            from_plugin_root("./hooks/run-hook.cmd start", &[], true),
+            "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" start"
+        );
+    }
+
+    #[test]
+    fn plugin_paths_reads_quoted_and_bare_plugin_root_paths() {
+        let events = json!({ "SessionStart": [{ "hooks": [
+            { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/a.sh\" x" },
+            { "type": "command", "command": "$CLAUDE_PLUGIN_ROOT/bin/b|tee", "powershell": "& ${CLAUDE_PLUGIN_ROOT}/hooks/c.ps1" }
+        ] }] });
+        assert_eq!(
+            plugin_paths(events.as_object().unwrap()),
+            vec!["scripts/a.sh", "bin/b", "hooks/c.ps1"]
+        );
+    }
+
     fn base() -> Map<String, Value> {
         server_base("com.example", "weather")
     }
@@ -674,6 +1132,17 @@ mod tests {
         assert_eq!(
             plugin_source(Some(&source)),
             Some(PluginSource::Remote("github:acme/tools#v1".into()))
+        );
+    }
+
+    #[test]
+    fn a_sha_pins_a_source_over_its_ref() {
+        let source = json!({ "source": "github", "repo": "acme/tools", "ref": "v1", "sha": "0123456789abcdef0123456789abcdef01234567" });
+        assert_eq!(
+            plugin_source(Some(&source)),
+            Some(PluginSource::Remote(
+                "github:acme/tools#0123456789abcdef0123456789abcdef01234567".into()
+            ))
         );
     }
 

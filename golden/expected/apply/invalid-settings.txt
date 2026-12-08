@@ -5,4 +5,4 @@ exit 1
 -- stderr
 |
 | validation failed:
-|   error components[0].settings.permissions.mode: Invalid input
+|   error components[0].settings.permissions.mode: Invalid option: expected one of "ask"|"accept-edits"|"auto"|"bypass"

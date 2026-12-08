@@ -210,7 +210,7 @@ exit 0
 |         "demo-mcp": "com.example/all-kinds:demo-mcp",
 |         "demo-agent": "com.example/all-kinds:demo-agent",
 |         "demo-command": "com.example/all-kinds:demo-command",
-|         "demo-hook": "com.example/all-kinds:demo-hook",
+|         "hooks/demo-hook.sh": "com.example/all-kinds:hooks/demo-hook.sh",
 |         "demo-pass": "com.example/all-kinds:demo-pass"
 |       }
 |     }
@@ -288,7 +288,7 @@ exit 0
 |     },
 |     {
 |       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-hook",
+|       "component": "com.example/all-kinds:hooks/demo-hook.sh",
 |       "target": "claude",
 |       "scope": "project",
 |       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-hook.sh",
@@ -349,7 +349,7 @@ exit 0
 |         "demo-mcp": "com.example/all-kinds:demo-mcp",
 |         "demo-agent": "com.example/all-kinds:demo-agent",
 |         "demo-command": "com.example/all-kinds:demo-command",
-|         "demo-hook": "com.example/all-kinds:demo-hook",
+|         "hooks/demo-hook.sh": "com.example/all-kinds:hooks/demo-hook.sh",
 |         "demo-pass": "com.example/all-kinds:demo-pass"
 |       }
 |     }
@@ -397,7 +397,7 @@ exit 0
 |     },
 |     {
 |       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-hook",
+|       "component": "com.example/all-kinds:hooks/demo-hook.sh",
 |       "target": "claude",
 |       "scope": "project",
 |       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-hook.sh",

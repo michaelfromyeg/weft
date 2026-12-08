@@ -398,6 +398,42 @@
               "default_enabled"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "claude",
+                    "codex",
+                    "cursor",
+                    "copilot",
+                    "opencode",
+                    "zed",
+                    "gemini",
+                    "amp",
+                    "aider",
+                    "pi",
+                    "omp",
+                    "antigravity",
+                    "claude-desktop"
+                  ]
+                }
+              },
+              "evals": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "file"
+            ],
+            "additionalProperties": false
           }
         ]
       }
@@ -452,6 +488,19 @@
         "scan"
       ],
       "additionalProperties": false
+    },
+    "native": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      }
     }
   },
   "required": [

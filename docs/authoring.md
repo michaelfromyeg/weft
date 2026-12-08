@@ -35,11 +35,23 @@ depends: []                     # optional -- other plugins (see below)
 trust:                          # optional
   sign: false
   scan: [schema]
+native:                         # optional -- a harness's own manifest fields
+  claude:
+    userConfig: { api_key: { type: string, title: API key, sensitive: true } }
 ```
+
+`native` passes a harness's own plugin-manifest fields through, for that harness only,
+when weft has no portable equivalent. `weft import` uses it for Claude Code's
+`userConfig` (values asked for when the plugin is enabled, read as
+`${user_config.KEY}`). The Claude Code adapter writes them into `plugin.json`, leaving
+out a field the declared or detected Claude Code version predates; other targets warn
+that they can't fill `${user_config.*}`.
 
 A component's fully-qualified id is `{owner.namespace}/{plugin.name}:{leaf}`, for example
 `com.acme/sample-plugin:code-review`. The `leaf` is the basename of the component
-path. When a leaf is unique it is also usable bare (e.g. `/code-review`).
+path, minus a known extension; a hook script keeps its whole path
+(`hooks/guard.sh`), since hook files often share names. When a leaf is unique it is
+also usable bare (e.g. `/code-review`).
 
 ### Component kinds
 
@@ -55,6 +67,7 @@ Each component is one object discriminated by which key is present:
 | `instructions` | an `AGENTS.md`-style Markdown file | yes             |
 | `settings`     | a YAML or JSON settings file       | yes             |
 | `passthrough`  | a verbatim executable, single target | yes (DISABLED) |
+| `file`         | a plugin file or directory other components use (a hook's config) | yes |
 
 Shared optional fields on every kind except `passthrough`:
 
@@ -104,11 +117,33 @@ translate event names for harnesses that spell them differently.
       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
     ],
     "PreToolUse": [
-      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "guard.sh" }] }
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\"" }] }
     ]
   }
 }
 ```
+
+A build merges every hooks file into one `hooks/hooks.json` in the target's own format:
+Claude Code's and Codex's as above, Cursor's (`version: 1`, camelCase events, Cursor's
+tool names, `${CURSOR_PLUGIN_ROOT}`), Copilot's (`version: 1`, a flat handler list per
+event). An event a harness doesn't have is left out with a warning; OpenCode has no
+command hooks at all.
+
+A hook that points at anything else (a script, or a directory of them) is a file the
+hooks run. It is placed at its own path in the plugin, so a command reaches it at
+`${CLAUDE_PLUGIN_ROOT}/<path>`. A JSON file the hooks read (a config, a
+`tsconfig.json`) is a `file` component, since a `.json` hook is a hooks file; a `file` is
+placed at its own path the same way.
+
+`weft import` reads each harness's own hooks into this format: Cursor's (event and
+tool names mapped back, `./` and `${CURSOR_PLUGIN_ROOT}` commands rewritten to
+`${CLAUDE_PLUGIN_ROOT}`), Codex's (`${PLUGIN_ROOT}` likewise), and Copilot's (camelCase
+or PascalCase events, `bash` or `command`). An event or field with no portable
+equivalent is reported and left out.
+
+A hooks file may also list `modules`: Claude Code mods, JavaScript modules relative to
+the hooks file that run inside Claude Code. Only the Claude Code adapter writes them,
+and only for Claude Code 2.1.287 or later.
 
 ### Instructions components
 
@@ -179,8 +214,29 @@ plugins:
     version: ^1.4.0
     category: review
     tags: [code, quality]
+  - plugin: https://github.com/acme/skills.git   # a native (Claude) plugin, imported when built
+    name: acme-skills
+    native:
+      claude: { strict: false, skills: ["./"] }  # its Claude catalog entry's component fields
+  - name: xcode                                   # listed only in Claude Code's catalog
+    native:
+      claude:
+        source: { source: command, command: "xcrun agent plugin path", mode: link }
 allow_dependencies_on: [com.acme, com.partner]   # permitted external namespaces
 ```
+
+An entry's `plugin` can be a weft plugin or a native one (no `weft.yaml`), which the
+build imports the way its harness would load it: named after the entry, with the
+components the entry's `native` fields declare. A remote plugin that can't be fetched
+or compiled is left out with a warning rather than failing the build.
+
+An entry with `native` and no `plugin` is a harness's own catalog entry, listed as is
+for that harness only, for sources weft can't fetch (Claude Code's `command` and
+`archive` sources). The Claude Code adapter leaves out a source the declared or
+detected Claude Code version predates.
+
+In a skills-only target (Zed, Gemini CLI, Amp, Aider), every plugin's skills share one
+directory, so of two plugins' skills with the same name only the first is placed.
 
 ## `cases.yaml` (evals)
 

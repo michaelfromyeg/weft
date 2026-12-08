@@ -1,8 +1,8 @@
 //! A small validator with zod 4's semantics, so manifests are checked, defaulted and
 //! reported exactly as weft's TypeScript did: the same issue paths and order, the same
 //! union resolution, defaults applied and unknown keys stripped (or rejected) in
-//! schema key order. Messages are a schema's own message, else "Invalid input", which
-//! is what the shipped (Bun-compiled, locale-free) zod printed.
+//! schema key order. Messages are a schema's own message, else zod's English one
+//! ("Invalid input: expected string, received number").
 
 use regex::Regex;
 use serde_json::{Map, Value};
@@ -111,6 +111,71 @@ fn issue(message: Option<&str>, continues: bool) -> Issue {
     }
 }
 
+/// zod's name for a value's type in "received ..." messages.
+fn received(input: Option<&Value>) -> &'static str {
+    match input {
+        None => "undefined",
+        Some(Value::Null) => "null",
+        Some(Value::Bool(_)) => "boolean",
+        Some(Value::Number(_)) => "number",
+        Some(Value::String(_)) => "string",
+        Some(Value::Array(_)) => "array",
+        Some(Value::Object(_)) => "object",
+    }
+}
+
+/// zod's `invalid_type` issue: "Invalid input: expected string, received number".
+fn invalid_type(expected: &str, input: Option<&Value>) -> Issue {
+    issue(
+        Some(&format!(
+            "Invalid input: expected {expected}, received {}",
+            received(input)
+        )),
+        false,
+    )
+}
+
+impl Schema {
+    /// The issue for a required field that is missing: what this schema says about
+    /// `undefined`.
+    fn missing(&self) -> Issue {
+        match self {
+            Schema::Literal(_) => issue(
+                Some(&format!("Invalid input: expected {}", self.expected())),
+                false,
+            ),
+            Schema::Enum(_) => issue(
+                Some(&format!(
+                    "Invalid option: expected one of {}",
+                    self.expected()
+                )),
+                false,
+            ),
+            Schema::Union(_) | Schema::Any => issue(None, false),
+            _ => invalid_type(&self.expected(), None),
+        }
+    }
+
+    /// What `invalid_type` says this schema expected.
+    fn expected(&self) -> String {
+        match self {
+            Schema::Str(_) => "string".into(),
+            Schema::Num(_) => "number".into(),
+            Schema::Bool => "boolean".into(),
+            Schema::Literal(v) => crate::json::to_js_string(v),
+            Schema::Enum(options) => options
+                .iter()
+                .map(|o| format!("\"{o}\""))
+                .collect::<Vec<_>>()
+                .join("|"),
+            Schema::Array(..) => "array".into(),
+            Schema::Record(..) => "record".into(),
+            Schema::Object(..) | Schema::Discriminated(..) => "object".into(),
+            Schema::Union(_) | Schema::Any => "a valid value".into(),
+        }
+    }
+}
+
 fn prefixed(mut issues: Vec<Issue>, seg: Seg) -> Vec<Issue> {
     for i in &mut issues {
         i.path.insert(0, seg.clone());
@@ -139,16 +204,26 @@ impl Schema {
             Schema::Any => (input.clone(), Vec::new()),
             Schema::Str(checks) => {
                 let Value::String(s) = input else {
-                    return (input.clone(), vec![issue(None, false)]);
+                    return (input.clone(), vec![invalid_type("string", Some(input))]);
                 };
                 let mut issues = Vec::new();
                 for check in checks {
                     let failed = match check {
-                        StrCheck::Regex(re, msg, _) => (!re.is_match(s)).then(|| issue(*msg, true)),
-                        StrCheck::MinLen(n) => {
-                            (s.encode_utf16().count() < *n).then(|| issue(None, true))
+                        StrCheck::Regex(re, msg, source) => (!re.is_match(s)).then(|| {
+                            let default = format!("Invalid string: must match pattern /{source}/");
+                            issue(Some(msg.unwrap_or(&default)), true)
+                        }),
+                        StrCheck::MinLen(n) => (s.encode_utf16().count() < *n).then(|| {
+                            issue(
+                                Some(&format!(
+                                    "Too small: expected string to have >={n} characters"
+                                )),
+                                true,
+                            )
+                        }),
+                        StrCheck::Email => {
+                            (!is_email(s)).then(|| issue(Some("Invalid email address"), true))
                         }
-                        StrCheck::Email => (!is_email(s)).then(|| issue(None, true)),
                     };
                     issues.extend(failed);
                 }
@@ -156,37 +231,48 @@ impl Schema {
             }
             Schema::Num(checks) => {
                 let Some(n) = input.as_f64().filter(|n| n.is_finite()) else {
-                    return (input.clone(), vec![issue(None, false)]);
+                    return (input.clone(), vec![invalid_type("number", Some(input))]);
                 };
                 let issues = checks
                     .iter()
-                    .filter(|c| match c {
-                        NumCheck::Min(m) => n < *m,
-                        NumCheck::Max(m) => n > *m,
-                        NumCheck::Positive => n <= 0.0,
+                    .filter_map(|c| match c {
+                        NumCheck::Min(m) if n < *m => {
+                            Some(format!("Too small: expected number to be >={m}"))
+                        }
+                        NumCheck::Max(m) if n > *m => {
+                            Some(format!("Too big: expected number to be <={m}"))
+                        }
+                        NumCheck::Positive if n <= 0.0 => {
+                            Some("Too small: expected number to be >0".into())
+                        }
+                        _ => None,
                     })
-                    .map(|_| issue(None, true))
+                    .map(|m| issue(Some(&m), true))
                     .collect();
                 (input.clone(), issues)
             }
             Schema::Bool => match input {
                 Value::Bool(_) => (input.clone(), Vec::new()),
-                _ => (input.clone(), vec![issue(None, false)]),
+                _ => (input.clone(), vec![invalid_type("boolean", Some(input))]),
             },
             Schema::Literal(expected) => {
                 if input == expected {
                     (input.clone(), Vec::new())
                 } else {
-                    (input.clone(), vec![issue(None, false)])
+                    let message = format!("Invalid input: expected {}", self.expected());
+                    (input.clone(), vec![issue(Some(&message), false)])
                 }
             }
             Schema::Enum(options) => match input {
                 Value::String(s) if options.contains(&s.as_str()) => (input.clone(), Vec::new()),
-                _ => (input.clone(), vec![issue(None, false)]),
+                _ => {
+                    let message = format!("Invalid option: expected one of {}", self.expected());
+                    (input.clone(), vec![issue(Some(&message), false)])
+                }
             },
             Schema::Array(item, min) => {
                 let Value::Array(items) = input else {
-                    return (input.clone(), vec![issue(None, false)]);
+                    return (input.clone(), vec![invalid_type("array", Some(input))]);
                 };
                 let mut out = Vec::with_capacity(items.len());
                 let mut issues = Vec::new();
@@ -199,13 +285,16 @@ impl Schema {
                 if let Some(min) = min
                     && items.len() < *min
                 {
-                    issues.push(issue(None, true));
+                    issues.push(issue(
+                        Some(&format!("Too small: expected array to have >={min} items")),
+                        true,
+                    ));
                 }
                 (Value::Array(out), issues)
             }
             Schema::Object(fields, unknown) => {
                 let Value::Object(map) = input else {
-                    return (input.clone(), vec![issue(None, false)]);
+                    return (input.clone(), vec![invalid_type("object", Some(input))]);
                 };
                 let mut out = Map::new();
                 let mut issues = Vec::new();
@@ -218,7 +307,7 @@ impl Schema {
                         (None, Presence::Required) => {
                             issues.push(Issue {
                                 path: vec![Seg::Key(field.name.to_string())],
-                                ..issue(None, false)
+                                ..field.schema.missing()
                             });
                         }
                         (Some(v), _) => {
@@ -239,8 +328,11 @@ impl Schema {
                         }
                     }
                     Unknown::Strict => {
-                        if extra.count() > 0 {
-                            issues.push(issue(None, false));
+                        let keys: Vec<String> = extra.map(|(k, _)| format!("\"{k}\"")).collect();
+                        if !keys.is_empty() {
+                            let noun = if keys.len() == 1 { "key" } else { "keys" };
+                            let message = format!("Unrecognized {noun}: {}", keys.join(", "));
+                            issues.push(issue(Some(&message), false));
                         }
                     }
                 }
@@ -248,7 +340,7 @@ impl Schema {
             }
             Schema::Record(key, value) => {
                 let Value::Object(map) = input else {
-                    return (input.clone(), vec![issue(None, false)]);
+                    return (input.clone(), vec![invalid_type("record", Some(input))]);
                 };
                 let mut out = Map::new();
                 let mut issues = Vec::new();
@@ -257,7 +349,7 @@ impl Schema {
                     if !key_issues.is_empty() {
                         issues.push(Issue {
                             path: vec![Seg::Key(k.clone())],
-                            ..issue(None, false)
+                            ..issue(Some("Invalid key in record"), false)
                         });
                         continue;
                     }
@@ -280,7 +372,7 @@ impl Schema {
             }
             Schema::Discriminated(key, options) => {
                 let Value::Object(map) = input else {
-                    return (input.clone(), vec![issue(None, false)]);
+                    return (input.clone(), vec![invalid_type("object", Some(input))]);
                 };
                 let tag = map.get(*key);
                 let option = options.iter().find(|o| match o {
@@ -295,7 +387,7 @@ impl Schema {
                         input.clone(),
                         vec![Issue {
                             path: vec![Seg::Key(key.to_string())],
-                            ..issue(None, false)
+                            ..issue(Some("Invalid input: no matching discriminator"), false)
                         }],
                     ),
                 }
@@ -307,7 +399,7 @@ impl Schema {
 /// zod 4's default email pattern (as its JSON Schema output shows it).
 pub const EMAIL_PATTERN: &str = r"^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$";
 
-fn is_email(s: &str) -> bool {
+pub fn is_email(s: &str) -> bool {
     static EMAIL: std::sync::LazyLock<fancy_regex::Regex> =
         std::sync::LazyLock::new(|| fancy_regex::Regex::new(EMAIL_PATTERN).unwrap());
     EMAIL.is_match(s).unwrap_or(false)
@@ -457,9 +549,15 @@ mod tests {
         assert_eq!(
             paths_and_messages(&schema, json!({ "b": 1, "n": "x" })),
             [
-                ("a".into(), "Invalid input".into()),
-                ("n".into(), "Invalid input".into()),
-                ("".into(), "Invalid input".into())
+                (
+                    "a".into(),
+                    "Invalid input: expected string, received undefined".into()
+                ),
+                (
+                    "n".into(),
+                    "Invalid input: expected number, received string".into()
+                ),
+                ("".into(), "Unrecognized key: \"b\"".into())
             ]
         );
     }
@@ -494,8 +592,11 @@ mod tests {
         assert_eq!(
             paths_and_messages(&schema, json!({ "ab": "x", "AB": 1 })),
             [
-                ("ab".into(), "Invalid input".into()),
-                ("AB".into(), "Invalid input".into())
+                ("ab".into(), "Invalid key in record".into()),
+                (
+                    "AB".into(),
+                    "Invalid input: expected string, received number".into()
+                )
             ]
         );
     }
@@ -511,7 +612,10 @@ mod tests {
         );
         assert_eq!(
             paths_and_messages(&schema, json!({ "kind": "c" })),
-            [("kind".into(), "Invalid input".into())]
+            [(
+                "kind".into(),
+                "Invalid input: no matching discriminator".into()
+            )]
         );
     }
 
@@ -536,7 +640,10 @@ mod tests {
         assert_eq!(
             paths_and_messages(&schema, json!("ab")),
             [
-                ("".into(), "Invalid input".into()),
+                (
+                    "".into(),
+                    "Too small: expected string to have >=5 characters".into()
+                ),
                 ("".into(), "starts with x".into())
             ]
         );

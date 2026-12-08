@@ -134,6 +134,7 @@ pub fn compile<'r>(
     registry: &'r crate::adapters::Registry,
     targets: Option<&[String]>,
     only: Option<&[String]>,
+    versions: &std::collections::HashMap<String, String>,
 ) -> Result<CompileResult<'r>> {
     let pass = static_pass(&fb)?;
     let StaticPass {
@@ -204,6 +205,9 @@ pub fn compile<'r>(
             plugin: &plugin,
             fb: &fb,
             reverse_aliases: reverse_aliases.clone(),
+            target: adapter.target(),
+            harness_version: versions.get(target).cloned(),
+            warnings: Default::default(),
         };
         let mut artifacts = Vec::new();
         for rc in &selected {
@@ -228,6 +232,9 @@ pub fn compile<'r>(
                 artifact,
             });
         }
+        for warning in ctx.warnings.take() {
+            diagnostics.warn(target, warning);
+        }
         outputs.push(TargetOutput {
             target: adapter.target(),
             adapter,
@@ -250,6 +257,7 @@ pub fn compile<'r>(
 pub fn synth_marketplace(plugin: &crate::schema::Plugin) -> crate::kit::ResolvedMarketplace {
     let description = plugin.description.clone().filter(|d| !d.is_empty());
     crate::kit::ResolvedMarketplace {
+        native: Vec::new(),
         name: plugin.name.clone(),
         owner: plugin.owner.clone(),
         description: description.clone(),

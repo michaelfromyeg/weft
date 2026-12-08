@@ -40,7 +40,7 @@ exit 0
 | claude -p (hook eval runs via setup+verify, not the model) --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
 | claude -p (passthrough eval runs via setup+verify, not the model) --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
 
-$ weft eval b --component demo-hook --json
+$ weft eval b --component hooks/demo-hook.sh --json
 exit 0
 -- stdout
 | {"component":"com.example/all-kinds:demo-hook","harnesses":[{"harness":"claude","status":"tested","cases":[{"name":"hook-verify-path","assertions":[],"verifyPassed":true,"score":1,"pass":true}],"score":1,"pass":true}]}
@@ -54,6 +54,6 @@ exit 0
 | claude -p (hook eval runs via setup+verify, not the model) --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
 
 $ weft eval b --component nope
-exit 0
--- stdout
-| No evals found (a component adds them with an `evals:` file).
+exit 1
+-- stderr
+| no component "nope" with evals; components with evals: demo-skill, demo-mcp, demo-agent, demo-command, hooks/demo-hook.sh, demo-pass

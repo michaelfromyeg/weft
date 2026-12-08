@@ -32,6 +32,7 @@ pub const COMPONENT_KINDS: &[&str] = &[
     "instructions",
     "settings",
     "passthrough",
+    "file",
 ];
 
 fn target() -> Schema {
@@ -132,6 +133,9 @@ pub static PLUGIN: LazyLock<Schema> = LazyLock::new(|| {
         req("components", array(component())),
         opt("depends", array(dependency())),
         opt("trust", trust()),
+        // A harness's own plugin manifest fields, passed through for that harness only
+        // (e.g. Claude Code's `userConfig`).
+        opt("native", record(string(), record(string(), Schema::Any))),
     ])
 });
 
@@ -146,7 +150,11 @@ pub static MARKETPLACE: LazyLock<Schema> = LazyLock::new(|| {
         req(
             "plugins",
             array(object(vec![
-                req("plugin", string()),
+                // Exactly one of `plugin` (a source weft compiles) or `native` (a
+                // harness's own catalog entry, listed verbatim for that harness only).
+                opt("plugin", string()),
+                opt("name", string()),
+                opt("native", record(string(), Schema::Any)),
                 opt("version", string()),
                 opt("category", string()),
                 opt("tags", array(string())),
@@ -281,7 +289,10 @@ pub static HOOKS_FILE: LazyLock<Schema> = LazyLock::new(|| {
     strict(vec![
         opt("$schema", string()),
         opt("description", string()),
-        req("hooks", record(string(), array_min(group, 1))),
+        opt("hooks", record(string(), array_min(group, 1))),
+        // Claude Code mods: JavaScript modules, relative to the hooks file, that run
+        // inside Claude Code (code.claude.com/docs/en/plugins/components, "Hooks").
+        opt("modules", array(string_min(1))),
     ])
 });
 

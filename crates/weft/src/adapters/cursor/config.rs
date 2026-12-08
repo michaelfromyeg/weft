@@ -28,14 +28,18 @@ use crate::kit::config::{
 };
 use crate::schema::{Component, TARGETS};
 
-/// Cursor's hooks.json event for a canonical (Claude Code) event: the same mapping
-/// Cursor applies when it runs Claude Code's own hooks. Notification and
-/// PermissionRequest have no Cursor event.
-/// Source: docs.grok.com/build/agents-window/reference/third-party-hooks (Dec 2026).
-fn cursor_event(event: &str) -> Option<&'static str> {
+/// Cursor's hooks.json event for a canonical (Claude Code) event: the mapping Cursor
+/// applies when it runs Claude Code's own hooks, plus the two native events with the
+/// same meaning that mapping predates (postToolUseFailure, subagentStart). Notification,
+/// PermissionRequest and Claude's other events have no Cursor event.
+/// Sources: docs.grok.com/build/agents-window/reference/third-party-hooks and
+/// docs.grok.com/build/agents-window/hooks, "Hook categories" (Dec 2026).
+pub fn cursor_event(event: &str) -> Option<&'static str> {
     Some(match event {
         "PreToolUse" => "preToolUse",
         "PostToolUse" => "postToolUse",
+        "PostToolUseFailure" => "postToolUseFailure",
+        "SubagentStart" => "subagentStart",
         "UserPromptSubmit" => "beforeSubmitPrompt",
         "Stop" => "stop",
         "SubagentStop" => "subagentStop",
@@ -44,6 +48,51 @@ fn cursor_event(event: &str) -> Option<&'static str> {
         "PreCompact" => "preCompact",
         _ => return None,
     })
+}
+
+/// The canonical (Claude Code) event for a Cursor hook event, the inverse of
+/// `cursor_event`; `None` for Cursor's own events (beforeShellExecution, ...).
+pub fn canonical_event(cursor: &str) -> Option<&'static str> {
+    const CANONICAL: [&str; 10] = [
+        "PreToolUse",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "SubagentStart",
+        "UserPromptSubmit",
+        "Stop",
+        "SubagentStop",
+        "SessionStart",
+        "SessionEnd",
+        "PreCompact",
+    ];
+    CANONICAL
+        .into_iter()
+        .find(|e| cursor_event(e) == Some(cursor))
+}
+
+/// A Cursor tool matcher in Claude's tool names, the inverse of `cursor_matcher`:
+/// `Shell` is `Bash`, and `Write` (which covers Claude's Edit and Write) is
+/// `Edit|Write`.
+pub fn claude_matcher(matcher: &str) -> String {
+    static PLAIN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[A-Za-z_]+(\|[A-Za-z_]+)*$").unwrap());
+    if !PLAIN.is_match(matcher) {
+        return matcher.to_string();
+    }
+    let mut tools: Vec<&str> = Vec::new();
+    for tool in matcher.split('|') {
+        let names: &[&str] = match tool {
+            "Shell" => &["Bash"],
+            "Write" => &["Edit", "Write"],
+            t => &[t][..],
+        };
+        for name in names {
+            if !tools.contains(name) {
+                tools.push(name);
+            }
+        }
+    }
+    tools.join("|")
 }
 
 /// A Claude tool matcher in Cursor's tool names (`Bash` is `Shell`, `Edit` is

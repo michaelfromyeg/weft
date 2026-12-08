@@ -31,28 +31,30 @@ pub struct PlannedWrite {
 }
 
 /// One plugin's artifacts under `<base>/plugins/<plugin>/` (or `<base>/` for a flat
-/// adapter).
+/// adapter). Their contents move into the plan, so a build holds each file once.
 pub fn plan_plugin_artifacts(
-    target: &TargetOutput,
+    target: &mut TargetOutput,
     base: &str,
     plugin_name: &str,
 ) -> Vec<PlannedWrite> {
+    let flat = target.adapter.flat();
+    let name = target.target;
     target
         .artifacts
-        .iter()
+        .iter_mut()
         .map(|t| {
-            let rel = if target.adapter.flat() {
+            let rel = if flat {
                 t.artifact.rel_path.clone()
             } else {
                 path::join(&["plugins", plugin_name, &t.artifact.rel_path])
             };
             PlannedWrite {
-                target: target.target.to_string(),
+                target: name.to_string(),
                 abs: path::join2(base, &rel),
                 rel_path: rel,
                 hash: sha256(&t.artifact.contents),
                 kind: t.artifact.kind,
-                contents: t.artifact.contents.clone(),
+                contents: std::mem::take(&mut t.artifact.contents),
                 executable: t.artifact.executable,
             }
         })
@@ -82,11 +84,11 @@ pub fn plan_catalog(
 
 /// `weft build` for one plugin: each target's plugin tree under `<out>/<target>/`
 /// with a one-entry catalog; `bare` writes straight to `<out>`.
-pub fn plan_build(result: &CompileResult, out_dir: &str, bare: bool) -> Vec<PlannedWrite> {
+pub fn plan_build(result: &mut CompileResult, out_dir: &str, bare: bool) -> Vec<PlannedWrite> {
     let plugin = &result.fb.plugin;
     let marketplace = synth_marketplace(plugin);
     let mut planned = Vec::new();
-    for t in &result.targets {
+    for t in &mut result.targets {
         let base = if bare {
             out_dir.to_string()
         } else {
@@ -100,21 +102,20 @@ pub fn plan_build(result: &CompileResult, out_dir: &str, bare: bool) -> Vec<Plan
 
 /// Relative paths two targets would write with different content in one `--out`.
 pub fn find_conflicts(planned: &[PlannedWrite]) -> Vec<String> {
-    let mut seen: Vec<(&str, &str)> = Vec::new();
-    let mut conflicts: Vec<String> = Vec::new();
+    let mut seen: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+    let mut conflicts: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for p in planned {
-        match seen.iter().find(|(abs, _)| *abs == p.abs) {
-            None => seen.push((&p.abs, &p.hash)),
-            Some((_, hash)) if *hash != p.hash => {
-                if !conflicts.contains(&p.rel_path) {
-                    conflicts.push(p.rel_path.clone());
-                }
+        match seen.get(p.abs.as_str()) {
+            None => {
+                seen.insert(&p.abs, &p.hash);
+            }
+            Some(hash) if *hash != p.hash => {
+                conflicts.insert(p.rel_path.clone());
             }
             Some(_) => {}
         }
     }
-    conflicts.sort();
-    conflicts
+    conflicts.into_iter().collect()
 }
 
 /// Drop later writes to a path already planned (first wins). Only after

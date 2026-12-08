@@ -72,6 +72,20 @@ impl Error {
     pub fn msg(message: impl Into<String>) -> Self {
         Error::Message(message.into())
     }
+
+    /// The message with each diagnostic's message after it, on one line.
+    pub fn detailed(&self) -> String {
+        match self {
+            Error::Compile {
+                message,
+                diagnostics,
+            } if !diagnostics.is_empty() => {
+                let details: Vec<&str> = diagnostics.iter().map(|d| d.message.as_str()).collect();
+                format!("{message}: {}", details.join("; ").replace('\n', " "))
+            }
+            other => other.to_string(),
+        }
+    }
 }
 
 impl std::fmt::Display for Error {

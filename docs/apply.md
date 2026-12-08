@@ -62,6 +62,12 @@ names in matchers (`Bash` -> `Shell`, `Edit` -> `Write`); `Notification` has no 
 event. Cursor's `.cursor/rules/*.mdc` files are left to you: weft has no equivalent of
 their glob and description modes.
 
+A plugin's hooks reach its own files through `${CLAUDE_PLUGIN_ROOT}`, which a harness
+sets only for a plugin it installed. `weft apply` points those commands at the plugin's
+directory instead: by absolute path for the user and for `--scope local`, and relative
+to the project (`./agents/hooks/guard.sh`) in a project's committed config. The files
+run from where the plugin lives, so keep it there.
+
 Antigravity and Claude Desktop are user scope only. Codex, pi and omp only read a
 project's config once you trust the project.
 

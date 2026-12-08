@@ -45,11 +45,20 @@ exit 0
 | description: Breaks a large change into small, reviewable steps.
 | ---
 | Write a numbered plan.
-+ work/.weft-out/claude/plugins/repo/hooks/format.json
++ work/.weft-out/claude/plugins/repo/hooks/hooks.json
 | {
 |   "hooks": {
 |     "PostToolUse": [
-|       { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "make fmt", "timeout": 30 }] }
+|       {
+|         "matcher": "Edit|Write",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "make fmt",
+|             "timeout": 30
+|           }
+|         ]
+|       }
 |     ]
 |   }
 | }

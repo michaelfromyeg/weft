@@ -154,3 +154,120 @@
   steps:
     - weft: import native --out imported --namespace com.me
     - weft: build imported --target claude --no-harness-check
+
+# The shapes real Claude marketplaces use (anthropics/skills, claude-plugins-official,
+# obra/superpowers): plugins that select skills from one shared root, hook scripts
+# outside hooks/, another harness's hooks file, a mod, userConfig, a `command` source
+# and a skill without a name.
+- name: claude-marketplace-shapes
+  files:
+    work/native/.claude-plugin/marketplace.json: |
+      {
+        "name": "shapes",
+        "owner": { "name": "Acme" },
+        "plugins": [
+          { "name": "docs", "source": "./", "strict": false, "skills": ["./skills/pdf", "./skills/xlsx"] },
+          { "name": "examples", "source": "./", "strict": false, "skills": ["./skills/hello"] },
+          { "name": "greetings", "source": "./", "strict": false, "skills": ["./skills/hello"] },
+          { "name": "guarded", "source": "./plugins/guarded" },
+          { "name": "xcode", "source": { "source": "command", "command": "xcrun agent plugin path", "mode": "link" } }
+        ]
+      }
+    work/native/skills/pdf/SKILL.md: |
+      ---
+      name: pdf
+      description: Read PDFs.
+      ---
+    work/native/skills/xlsx/SKILL.md: |
+      ---
+      description: Read spreadsheets.
+      ---
+    work/native/skills/hello/SKILL.md: |
+      ---
+      name: hello
+      description: "Say hello: politely."
+      ---
+    work/native/plugins/guarded/.claude-plugin/plugin.json: |
+      {
+        "name": "guarded",
+        "version": "1.0.0",
+        "userConfig": { "api_key": { "type": "string", "title": "API key", "sensitive": true } },
+        "mcpServers": { "api": { "type": "http", "url": "https://api.example/mcp", "headers": { "Authorization": "Bearer ${user_config.api_key}" } } }
+      }
+    work/native/plugins/guarded/hooks/hooks.json: |
+      {
+        "modules": ["./live/register.js"],
+        "hooks": {
+          "SessionStart": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/start.sh\"" }] }],
+          "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd failed" }] }],
+          "Notification": [{ "hooks": [{ "type": "command", "command": "notify" }] }],
+          "Stop": [{ "hooks": [{ "type": "command", "command": "node ${CLAUDE_PLUGIN_ROOT}/.claude-plugin/launcher.cjs stop" }] }]
+        }
+      }
+    work/native/plugins/guarded/.claude-plugin/launcher.cjs: |
+      console.log(process.argv[2]);
+    work/native/plugins/guarded/hooks/hooks-cursor.json: |
+      { "version": 1, "hooks": { "sessionStart": [{ "command": "./hooks/run-hook.cmd start" }] } }
+    work/native/plugins/guarded/hooks/run-hook.cmd: |
+      #!/bin/sh
+      echo "$1"
+    work/native/plugins/guarded/hooks/live/register.js: |
+      export default function register() {}
+    work/native/plugins/guarded/scripts/start.sh: |
+      #!/bin/sh
+      . "$(dirname "$0")/lib.sh"
+    work/native/plugins/guarded/scripts/lib.sh: |
+      greet() { echo hi; }
+  steps:
+    - weft: import native --out imported
+    - weft: validate imported
+    - weft: build imported --target claude,cursor,gemini --out old --harness claude@2.1.200
+    - weft: build imported --target claude --out new --harness claude@2.1.300
+
+# Each harness's own hooks format, as its plugins write them (cursor/plugins,
+# openai/plugins, github/awesome-copilot), imported into the canonical one.
+- name: native-hooks
+  files:
+    work/cursor/.cursor-plugin/plugin.json: |
+      { "name": "loop", "version": "1.0.0" }
+    work/cursor/hooks/hooks.json: |
+      {
+        "version": 1,
+        "hooks": {
+          "preToolUse": [{ "command": "./hooks/guard.sh", "matcher": "Shell|Write", "timeout": 5 }],
+          "stop": [{ "command": "${CURSOR_PLUGIN_ROOT}/hooks/stop.sh", "loop_limit": null }],
+          "afterAgentResponse": [{ "command": "./hooks/capture.sh" }]
+        }
+      }
+    work/cursor/hooks/guard.sh: |
+      #!/bin/sh
+    work/cursor/hooks/stop.sh: |
+      #!/bin/sh
+    work/cursor/hooks/capture.sh: |
+      #!/bin/sh
+    work/cursor/hooks/tsconfig.json: |
+      { "compilerOptions": { "strict": true } }
+    work/codex/.codex-plugin/plugin.json: |
+      { "name": "lint", "version": "1.0.0", "extensions": { "com.openai.hooks": "./config/hooks.json" } }
+    work/codex/config/hooks.json: |
+      { "hooks": { "SessionStart": [{ "hooks": [{ "type": "command", "command": "python3 ${PLUGIN_ROOT}/scripts/start.py", "statusMessage": "Loading" }] }] } }
+    work/codex/scripts/start.py: |
+      print("hi")
+    work/copilot/plugin.json: |
+      { "name": "guardian", "version": "1.0.0", "hooks": "hooks.json" }
+    work/copilot/hooks.json: |
+      {
+        "version": 1,
+        "hooks": {
+          "preToolUse": [{ "type": "command", "bash": "./guard.sh", "powershell": "./guard.ps1", "matcher": "bash|edit", "timeoutSec": 10 }],
+          "errorOccurred": [{ "bash": "./report.sh" }],
+          "sessionStart": [{ "powershell": "./start.ps1" }]
+        }
+      }
+    work/copilot/guard.sh: |
+      #!/bin/sh
+  steps:
+    - weft: import cursor --from cursor --out from-cursor
+    - weft: import codex --from codex --out from-codex
+    - weft: import copilot --from copilot --out from-copilot
+    - weft: build from-cursor --target claude,cursor --no-harness-check

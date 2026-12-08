@@ -8,7 +8,7 @@ exit 0
 |   codex: 9 files (catalog at .weft-out/codex)
 |   cursor: 7 files (catalog at .weft-out/cursor)
 |   copilot: 7 files (catalog at .weft-out/copilot)
-|   opencode: 7 files (catalog at .weft-out/opencode)
+|   opencode: 6 files (catalog at .weft-out/opencode)
 |   zed: 1 files (catalog at .weft-out/zed)
 |   gemini: 1 files (catalog at .weft-out/gemini)
 |   amp: 1 files (catalog at .weft-out/amp)
@@ -204,7 +204,7 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
-+ work/.weft-out/copilot/plugins/all-kinds/hooks/demo-hook.md
++ work/.weft-out/copilot/plugins/all-kinds/hooks/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"
@@ -347,10 +347,6 @@ exit 0
 |     }
 |   }
 | }
-+ work/.weft-out/opencode/plugins/all-kinds/plugins/demo-hook.sh (executable)
-| #!/bin/sh
-| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
-| echo "hook-ran" > "${1:-hook.marker}"
 + work/.weft-out/opencode/plugins/all-kinds/skills/demo-skill/SKILL.md
 | ---
 | name: demo-skill

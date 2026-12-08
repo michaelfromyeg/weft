@@ -1,0 +1,726 @@
+# import/claude-marketplace-shapes
+
+$ weft import native --out imported
+exit 0
+-- stdout
+| Imported marketplace "shapes" -> imported/marketplace.yaml
+|   plugin "docs" -> imported/plugins/docs (2 component file(s))
+|   plugin "examples" -> imported/plugins/examples (1 component file(s))
+|   plugin "greetings" -> imported/plugins/greetings (1 component file(s))
+|   plugin "guarded" -> imported/plugins/guarded (7 component file(s))
+|   next: weft build imported
+-- stderr
+| ! docs: skills/xlsx/SKILL.md has no name; named it "xlsx" after its directory, as Claude Code does
+| ! guarded: hooks/hooks-cursor.json is a hooks file Claude Code doesn't load (another harness's, say); skipped, since weft writes each harness's hooks from hooks/hooks.json
+| ! plugin "xcode" has a source only claude can use; kept as claude's own catalog entry
++ work/imported/marketplace.yaml
+| name: shapes
+| owner:
+|   name: Acme
+|   namespace: com.imported
+| plugins:
+|   - plugin: ./plugins/docs
+|   - plugin: ./plugins/examples
+|   - plugin: ./plugins/greetings
+|   - plugin: ./plugins/guarded
+|   - name: xcode
+|     native:
+|       claude:
+|         source:
+|           source: command
+|           command: xcrun agent plugin path
+|           mode: link
++ work/imported/plugins/docs/skills/pdf/SKILL.md
+| ---
+| name: pdf
+| description: Read PDFs.
+| ---
++ work/imported/plugins/docs/skills/xlsx/SKILL.md
+| ---
+| name: xlsx
+| description: Read spreadsheets.
+| ---
++ work/imported/plugins/docs/weft.yaml
+| name: docs
+| version: 0.1.0
+| owner:
+|   name: docs
+|   namespace: com.imported
+| components:
+|   - skill: skills/pdf
+|   - skill: skills/xlsx
++ work/imported/plugins/examples/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: "Say hello: politely."
+| ---
++ work/imported/plugins/examples/weft.yaml
+| name: examples
+| version: 0.1.0
+| owner:
+|   name: examples
+|   namespace: com.imported
+| components:
+|   - skill: skills/hello
++ work/imported/plugins/greetings/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: "Say hello: politely."
+| ---
++ work/imported/plugins/greetings/weft.yaml
+| name: greetings
+| version: 0.1.0
+| owner:
+|   name: greetings
+|   namespace: com.imported
+| components:
+|   - skill: skills/hello
++ work/imported/plugins/guarded/.claude-plugin/launcher.cjs
+| console.log(process.argv[2]);
++ work/imported/plugins/guarded/hooks/hooks.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/start.sh\""
+|           }
+|         ]
+|       }
+|     ],
+|     "PostToolUseFailure": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd failed"
+|           }
+|         ]
+|       }
+|     ],
+|     "Notification": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "notify"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "node ${CLAUDE_PLUGIN_ROOT}/.claude-plugin/launcher.cjs stop"
+|           }
+|         ]
+|       }
+|     ]
+|   },
+|   "modules": [
+|     "./live/register.js"
+|   ]
+| }
++ work/imported/plugins/guarded/hooks/live/register.js
+| export default function register() {}
++ work/imported/plugins/guarded/hooks/run-hook.cmd
+| #!/bin/sh
+| echo "$1"
++ work/imported/plugins/guarded/mcp/api/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.imported/api",
+|   "description": "Imported api MCP server.",
+|   "version": "0.0.0",
+|   "remotes": [
+|     {
+|       "type": "streamable-http",
+|       "url": "https://api.example/mcp",
+|       "headers": [
+|         {
+|           "name": "Authorization",
+|           "value": "Bearer ${user_config.api_key}"
+|         }
+|       ]
+|     }
+|   ]
+| }
++ work/imported/plugins/guarded/scripts/lib.sh (executable)
+| greet() { echo hi; }
++ work/imported/plugins/guarded/scripts/start.sh (executable)
+| #!/bin/sh
+| . "$(dirname "$0")/lib.sh"
++ work/imported/plugins/guarded/weft.yaml
+| name: guarded
+| version: 1.0.0
+| owner:
+|   name: guarded
+|   namespace: com.imported
+| components:
+|   - hook: hooks/hooks.json
+|   - hook: hooks/live
+|   - hook: hooks/run-hook.cmd
+|   - hook: scripts
+|   - hook: .claude-plugin/launcher.cjs
+|   - mcp: mcp/api
+| native:
+|   claude:
+|     userConfig:
+|       api_key:
+|         type: string
+|         title: API key
+|         sensitive: true
+
+$ weft validate imported
+exit 0
+-- stdout
+| shapes: valid (4 plugins, 1 native entry)
+-- stderr
+| com.imported/docs:
+|   warn  components[0].skill: description is very short; harnesses route on it -- make it specific
+
+$ weft build imported --target claude,cursor,gemini --out old --harness claude@2.1.200
+exit 0
+-- stdout
+| Built marketplace shapes (4 plugins) -> old/
+|   claude: 16 files
+|   cursor: 16 files
+|   gemini: 3 files
+-- stderr
+| com.imported/docs:
+|   warn  components[0].skill: description is very short; harnesses route on it -- make it specific
+| com.imported/guarded:
+|   warn  claude: mods (hooks modules) needs Claude Code 2.1.287 or later (have 2.1.200); left out
+|   warn  cursor: MCP server api reads Claude Code's ${user_config.*} values, which Cursor doesn't fill in
+|   warn  cursor: Cursor can't run Claude Code mods (hooks modules); left out
+|   warn  cursor: Cursor has no Notification hook event; left out
+| gemini: skills/hello from "greetings" left out; "examples" already has it, and gemini has one directory for every plugin's
+| claude: "xcode": a command source needs Claude Code 2.1.229 or later (have 2.1.200); left out
+| cursor: "xcode" is listed only for claude
+| gemini: "xcode" is listed only for claude
++ work/old/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "shapes",
+|   "owner": {
+|     "name": "Acme"
+|   },
+|   "plugins": [
+|     {
+|       "name": "docs",
+|       "source": "./plugins/docs",
+|       "version": "0.1.0"
+|     },
+|     {
+|       "name": "examples",
+|       "source": "./plugins/examples",
+|       "version": "0.1.0"
+|     },
+|     {
+|       "name": "greetings",
+|       "source": "./plugins/greetings",
+|       "version": "0.1.0"
+|     },
+|     {
+|       "name": "guarded",
+|       "source": "./plugins/guarded",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/old/claude/plugins/docs/.claude-plugin/plugin.json
+| {
+|   "name": "docs",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "docs"
+|   }
+| }
++ work/old/claude/plugins/docs/skills/pdf/SKILL.md
+| ---
+| name: pdf
+| description: Read PDFs.
+| ---
++ work/old/claude/plugins/docs/skills/xlsx/SKILL.md
+| ---
+| name: xlsx
+| description: Read spreadsheets.
+| ---
++ work/old/claude/plugins/examples/.claude-plugin/plugin.json
+| {
+|   "name": "examples",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "examples"
+|   }
+| }
++ work/old/claude/plugins/examples/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: "Say hello: politely."
+| ---
++ work/old/claude/plugins/greetings/.claude-plugin/plugin.json
+| {
+|   "name": "greetings",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "greetings"
+|   }
+| }
++ work/old/claude/plugins/greetings/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: "Say hello: politely."
+| ---
++ work/old/claude/plugins/guarded/.claude-plugin/launcher.cjs
+| console.log(process.argv[2]);
++ work/old/claude/plugins/guarded/.claude-plugin/plugin.json
+| {
+|   "name": "guarded",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "guarded"
+|   },
+|   "mcpServers": {
+|     "api": {
+|       "type": "http",
+|       "url": "https://api.example/mcp",
+|       "headers": {
+|         "Authorization": "Bearer ${user_config.api_key}"
+|       }
+|     }
+|   },
+|   "userConfig": {
+|     "api_key": {
+|       "type": "string",
+|       "title": "API key",
+|       "sensitive": true
+|     }
+|   }
+| }
++ work/old/claude/plugins/guarded/hooks/hooks.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/start.sh\""
+|           }
+|         ]
+|       }
+|     ],
+|     "PostToolUseFailure": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd failed"
+|           }
+|         ]
+|       }
+|     ],
+|     "Notification": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "notify"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "node ${CLAUDE_PLUGIN_ROOT}/.claude-plugin/launcher.cjs stop"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/old/claude/plugins/guarded/hooks/live/register.js
+| export default function register() {}
++ work/old/claude/plugins/guarded/hooks/run-hook.cmd
+| #!/bin/sh
+| echo "$1"
++ work/old/claude/plugins/guarded/mcp/api/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.imported/api",
+|   "description": "Imported api MCP server.",
+|   "version": "0.0.0",
+|   "remotes": [
+|     {
+|       "type": "streamable-http",
+|       "url": "https://api.example/mcp",
+|       "headers": [
+|         {
+|           "name": "Authorization",
+|           "value": "Bearer ${user_config.api_key}"
+|         }
+|       ]
+|     }
+|   ]
+| }
++ work/old/claude/plugins/guarded/scripts/lib.sh (executable)
+| greet() { echo hi; }
++ work/old/claude/plugins/guarded/scripts/start.sh (executable)
+| #!/bin/sh
+| . "$(dirname "$0")/lib.sh"
++ work/old/cursor/.cursor-plugin/marketplace.json
+| {
+|   "name": "shapes",
+|   "owner": {
+|     "name": "Acme"
+|   },
+|   "plugins": [
+|     {
+|       "name": "docs",
+|       "source": "plugins/docs",
+|       "version": "0.1.0"
+|     },
+|     {
+|       "name": "examples",
+|       "source": "plugins/examples",
+|       "version": "0.1.0"
+|     },
+|     {
+|       "name": "greetings",
+|       "source": "plugins/greetings",
+|       "version": "0.1.0"
+|     },
+|     {
+|       "name": "guarded",
+|       "source": "plugins/guarded",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/old/cursor/plugins/docs/.cursor-plugin/plugin.json
+| {
+|   "name": "docs",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "docs"
+|   }
+| }
++ work/old/cursor/plugins/docs/skills/pdf/SKILL.md
+| ---
+| name: pdf
+| description: Read PDFs.
+| ---
++ work/old/cursor/plugins/docs/skills/xlsx/SKILL.md
+| ---
+| name: xlsx
+| description: Read spreadsheets.
+| ---
++ work/old/cursor/plugins/examples/.cursor-plugin/plugin.json
+| {
+|   "name": "examples",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "examples"
+|   }
+| }
++ work/old/cursor/plugins/examples/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: "Say hello: politely."
+| ---
++ work/old/cursor/plugins/greetings/.cursor-plugin/plugin.json
+| {
+|   "name": "greetings",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "greetings"
+|   }
+| }
++ work/old/cursor/plugins/greetings/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: "Say hello: politely."
+| ---
++ work/old/cursor/plugins/guarded/.claude-plugin/launcher.cjs
+| console.log(process.argv[2]);
++ work/old/cursor/plugins/guarded/.cursor-plugin/plugin.json
+| {
+|   "name": "guarded",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "guarded"
+|   },
+|   "mcpServers": {
+|     "api": {
+|       "url": "https://api.example/mcp",
+|       "headers": {
+|         "Authorization": "Bearer ${user_config.api_key}"
+|       }
+|     }
+|   }
+| }
++ work/old/cursor/plugins/guarded/hooks/hooks.json
+| {
+|   "version": 1,
+|   "hooks": {
+|     "sessionStart": [
+|       {
+|         "command": "sh \"${CURSOR_PLUGIN_ROOT}/scripts/start.sh\""
+|       }
+|     ],
+|     "postToolUseFailure": [
+|       {
+|         "command": "${CURSOR_PLUGIN_ROOT}/hooks/run-hook.cmd failed"
+|       }
+|     ],
+|     "stop": [
+|       {
+|         "command": "node ${CURSOR_PLUGIN_ROOT}/.claude-plugin/launcher.cjs stop"
+|       }
+|     ]
+|   }
+| }
++ work/old/cursor/plugins/guarded/hooks/live/register.js
+| export default function register() {}
++ work/old/cursor/plugins/guarded/hooks/run-hook.cmd
+| #!/bin/sh
+| echo "$1"
++ work/old/cursor/plugins/guarded/mcp/api/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.imported/api",
+|   "description": "Imported api MCP server.",
+|   "version": "0.0.0",
+|   "remotes": [
+|     {
+|       "type": "streamable-http",
+|       "url": "https://api.example/mcp",
+|       "headers": [
+|         {
+|           "name": "Authorization",
+|           "value": "Bearer ${user_config.api_key}"
+|         }
+|       ]
+|     }
+|   ]
+| }
++ work/old/cursor/plugins/guarded/scripts/lib.sh (executable)
+| greet() { echo hi; }
++ work/old/cursor/plugins/guarded/scripts/start.sh (executable)
+| #!/bin/sh
+| . "$(dirname "$0")/lib.sh"
++ work/old/gemini/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: "Say hello: politely."
+| ---
++ work/old/gemini/skills/pdf/SKILL.md
+| ---
+| name: pdf
+| description: Read PDFs.
+| ---
++ work/old/gemini/skills/xlsx/SKILL.md
+| ---
+| name: xlsx
+| description: Read spreadsheets.
+| ---
+
+$ weft build imported --target claude --out new --harness claude@2.1.300
+exit 0
+-- stdout
+| Built marketplace shapes (4 plugins) -> new/
+|   claude: 16 files
+-- stderr
+| com.imported/docs:
+|   warn  components[0].skill: description is very short; harnesses route on it -- make it specific
++ work/new/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "shapes",
+|   "owner": {
+|     "name": "Acme"
+|   },
+|   "plugins": [
+|     {
+|       "name": "docs",
+|       "source": "./plugins/docs",
+|       "version": "0.1.0"
+|     },
+|     {
+|       "name": "examples",
+|       "source": "./plugins/examples",
+|       "version": "0.1.0"
+|     },
+|     {
+|       "name": "greetings",
+|       "source": "./plugins/greetings",
+|       "version": "0.1.0"
+|     },
+|     {
+|       "name": "guarded",
+|       "source": "./plugins/guarded",
+|       "version": "1.0.0"
+|     },
+|     {
+|       "name": "xcode",
+|       "source": {
+|         "source": "command",
+|         "command": "xcrun agent plugin path",
+|         "mode": "link"
+|       }
+|     }
+|   ]
+| }
++ work/new/claude/plugins/docs/.claude-plugin/plugin.json
+| {
+|   "name": "docs",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "docs"
+|   }
+| }
++ work/new/claude/plugins/docs/skills/pdf/SKILL.md
+| ---
+| name: pdf
+| description: Read PDFs.
+| ---
++ work/new/claude/plugins/docs/skills/xlsx/SKILL.md
+| ---
+| name: xlsx
+| description: Read spreadsheets.
+| ---
++ work/new/claude/plugins/examples/.claude-plugin/plugin.json
+| {
+|   "name": "examples",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "examples"
+|   }
+| }
++ work/new/claude/plugins/examples/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: "Say hello: politely."
+| ---
++ work/new/claude/plugins/greetings/.claude-plugin/plugin.json
+| {
+|   "name": "greetings",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "greetings"
+|   }
+| }
++ work/new/claude/plugins/greetings/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: "Say hello: politely."
+| ---
++ work/new/claude/plugins/guarded/.claude-plugin/launcher.cjs
+| console.log(process.argv[2]);
++ work/new/claude/plugins/guarded/.claude-plugin/plugin.json
+| {
+|   "name": "guarded",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "guarded"
+|   },
+|   "mcpServers": {
+|     "api": {
+|       "type": "http",
+|       "url": "https://api.example/mcp",
+|       "headers": {
+|         "Authorization": "Bearer ${user_config.api_key}"
+|       }
+|     }
+|   },
+|   "userConfig": {
+|     "api_key": {
+|       "type": "string",
+|       "title": "API key",
+|       "sensitive": true
+|     }
+|   }
+| }
++ work/new/claude/plugins/guarded/hooks/hooks.json
+| {
+|   "modules": [
+|     "./live/register.js"
+|   ],
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/start.sh\""
+|           }
+|         ]
+|       }
+|     ],
+|     "PostToolUseFailure": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd failed"
+|           }
+|         ]
+|       }
+|     ],
+|     "Notification": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "notify"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "node ${CLAUDE_PLUGIN_ROOT}/.claude-plugin/launcher.cjs stop"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/new/claude/plugins/guarded/hooks/live/register.js
+| export default function register() {}
++ work/new/claude/plugins/guarded/hooks/run-hook.cmd
+| #!/bin/sh
+| echo "$1"
++ work/new/claude/plugins/guarded/mcp/api/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.imported/api",
+|   "description": "Imported api MCP server.",
+|   "version": "0.0.0",
+|   "remotes": [
+|     {
+|       "type": "streamable-http",
+|       "url": "https://api.example/mcp",
+|       "headers": [
+|         {
+|           "name": "Authorization",
+|           "value": "Bearer ${user_config.api_key}"
+|         }
+|       ]
+|     }
+|   ]
+| }
++ work/new/claude/plugins/guarded/scripts/lib.sh (executable)
+| greet() { echo hi; }
++ work/new/claude/plugins/guarded/scripts/start.sh (executable)
+| #!/bin/sh
+| . "$(dirname "$0")/lib.sh"

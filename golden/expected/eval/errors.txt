@@ -10,7 +10,7 @@ $ weft eval bad
 exit 1
 -- stderr
 |
-| invalid evals "evals/code-review.cases.yaml": Invalid input; Invalid input; Invalid input
+| invalid evals "evals/code-review.cases.yaml": Invalid option: expected one of "claude"|"codex"|"cursor"|"copilot"|"opencode"|"zed"|"gemini"|"amp"|"aider"|"pi"|"omp"|"antigravity"|"claude-desktop"; Invalid input: expected string, received undefined; Too big: expected number to be <=1
 
 $ weft eval missing
 exit 1

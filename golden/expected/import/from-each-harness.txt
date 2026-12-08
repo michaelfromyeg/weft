@@ -7,7 +7,9 @@ exit 0
 |   codex: 11 files (catalog at .weft-out/codex)
 |   cursor: 9 files (catalog at .weft-out/cursor)
 |   copilot: 9 files (catalog at .weft-out/copilot)
-|   opencode: 9 files (catalog at .weft-out/opencode)
+|   opencode: 8 files (catalog at .weft-out/opencode)
+-- stderr
+|   warn  opencode: OpenCode has no command hooks (its plugins are JavaScript modules); hooks left out
 + work/.weft-out/codex/.agents/plugins/marketplace.json
 | {
 |   "name": "dots",
@@ -69,16 +71,41 @@ exit 0
 | argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
-+ work/.weft-out/codex/plugins/dots/hooks/agent-env.json
++ work/.weft-out/codex/plugins/dots/hooks/hooks.json
 | {
 |   "hooks": {
 |     "SessionStart": [
-|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           }
+|         ]
+|       }
 |     ],
 |     "PreToolUse": [
-|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
 |     ],
-|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
+|           }
+|         ]
+|       }
+|     ]
 |   }
 | }
 + work/.weft-out/codex/plugins/dots/mcp/tldraw/server.json
@@ -152,16 +179,30 @@ exit 0
 | argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
-+ work/.weft-out/copilot/plugins/dots/hooks/agent-env.md
++ work/.weft-out/copilot/plugins/dots/hooks/hooks.json
 | {
+|   "version": 1,
 |   "hooks": {
 |     "SessionStart": [
-|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/agent-env",
+|         "timeout": 10
+|       }
 |     ],
 |     "PreToolUse": [
-|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/guard",
+|         "matcher": "Bash"
+|       }
 |     ],
-|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
+|     "Stop": [
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/notify"
+|       }
+|     ]
 |   }
 | }
 + work/.weft-out/copilot/plugins/dots/mcp/tldraw/server.json
@@ -213,7 +254,8 @@ exit 0
 |         "*"
 |       ]
 |     }
-|   }
+|   },
+|   "hooks": "./hooks/hooks.json"
 | }
 + work/.weft-out/copilot/plugins/dots/skills/greet/SKILL.md
 | ---
@@ -277,16 +319,27 @@ exit 0
 | argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
-+ work/.weft-out/cursor/plugins/dots/hooks/agent-env.json
++ work/.weft-out/cursor/plugins/dots/hooks/hooks.json
 | {
+|   "version": 1,
 |   "hooks": {
-|     "SessionStart": [
-|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
+|     "sessionStart": [
+|       {
+|         "command": "$HOME/bin/agent-env",
+|         "timeout": 10
+|       }
 |     ],
-|     "PreToolUse": [
-|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
+|     "preToolUse": [
+|       {
+|         "command": "$HOME/bin/guard",
+|         "matcher": "Shell"
+|       }
 |     ],
-|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
+|     "stop": [
+|       {
+|         "command": "$HOME/bin/notify"
+|       }
+|     ]
 |   }
 | }
 + work/.weft-out/cursor/plugins/dots/mcp/tldraw/server.json
@@ -375,18 +428,6 @@ exit 0
 |     }
 |   }
 | }
-+ work/.weft-out/opencode/plugins/dots/plugins/agent-env.json
-| {
-|   "hooks": {
-|     "SessionStart": [
-|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
-|     ],
-|     "PreToolUse": [
-|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
-|     ],
-|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
-|   }
-| }
 + work/.weft-out/opencode/plugins/dots/skills/greet/SKILL.md
 | ---
 | name: greet
@@ -418,7 +459,7 @@ $ weft import .weft-out/codex --from codex --out from-codex
 exit 0
 -- stdout
 | Imported marketplace "dots" -> from-codex/marketplace.yaml
-|   plugin "dots" -> from-codex/plugins/dots (6 component file(s))
+|   plugin "dots" -> from-codex/plugins/dots (7 component file(s))
 |   next: weft build from-codex
 + work/from-codex/marketplace.yaml
 | name: dots
@@ -434,6 +475,43 @@ exit 0
 | description: Reviews a diff for correctness bugs before it is committed.
 | ---
 | You review diffs. Report only high-confidence bugs, each with a file and line.
++ work/from-codex/plugins/dots/hooks/hooks.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           }
+|         ]
+|       }
+|     ],
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
 + work/from-codex/plugins/dots/mcp/tldraw/server.json
 | {
 |   "name": "com.tldraw/tldraw",
@@ -482,6 +560,7 @@ exit 0
 | description: My agent config, applied to every harness.
 | components:
 |   - skill: skills/greet
+|   - hook: hooks/hooks.json
 |   - agent: agents/reviewer.md
 |   - mcp: mcp/tldraw
 |   - mcp: mcp/weather
@@ -490,7 +569,7 @@ $ weft import .weft-out/cursor --from cursor --out from-cursor
 exit 0
 -- stdout
 | Imported marketplace "dots" -> from-cursor/marketplace.yaml
-|   plugin "dots" -> from-cursor/plugins/dots (6 component file(s))
+|   plugin "dots" -> from-cursor/plugins/dots (7 component file(s))
 |   next: weft build from-cursor
 + work/from-cursor/marketplace.yaml
 | name: dots
@@ -515,6 +594,43 @@ exit 0
 | argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/from-cursor/plugins/dots/hooks/hooks.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           }
+|         ]
+|       }
+|     ],
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
 + work/from-cursor/plugins/dots/mcp/tldraw/server.json
 | {
 |   "name": "com.tldraw/tldraw",
@@ -557,6 +673,7 @@ exit 0
 |   - skill: skills/greet
 |   - agent: agents/reviewer.md
 |   - command: commands/ship.md
+|   - hook: hooks/hooks.json
 |   - mcp: mcp/tldraw
 |   - mcp: mcp/weather
 
@@ -564,7 +681,7 @@ $ weft import .weft-out/copilot --from copilot --out from-copilot
 exit 0
 -- stdout
 | Imported marketplace "dots" -> from-copilot/marketplace.yaml
-|   plugin "dots" -> from-copilot/plugins/dots (6 component file(s))
+|   plugin "dots" -> from-copilot/plugins/dots (7 component file(s))
 |   next: weft build from-copilot
 + work/from-copilot/marketplace.yaml
 | name: dots
@@ -589,6 +706,43 @@ exit 0
 | argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/from-copilot/plugins/dots/hooks/hooks.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           }
+|         ]
+|       }
+|     ],
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
 + work/from-copilot/plugins/dots/mcp/tldraw/server.json
 | {
 |   "name": "com.tldraw/tldraw",
@@ -631,6 +785,7 @@ exit 0
 |   - skill: skills/greet
 |   - agent: agents/reviewer.agent.md
 |   - command: commands/ship.md
+|   - hook: hooks/hooks.json
 |   - mcp: mcp/tldraw
 |   - mcp: mcp/weather
 
@@ -711,7 +866,7 @@ $ weft build from-codex --target codex --out again-codex --no-harness-check
 exit 0
 -- stdout
 | Built marketplace dots (1 plugins) -> again-codex/
-|   codex: 9 files
+|   codex: 10 files
 + work/again-codex/codex/.agents/plugins/marketplace.json
 | {
 |   "name": "dots",
@@ -767,6 +922,43 @@ exit 0
 | developer_instructions = """
 | You review diffs. Report only high-confidence bugs, each with a file and line.
 | """
++ work/again-codex/codex/plugins/dots/hooks/hooks.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           }
+|         ]
+|       }
+|     ],
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
 + work/again-codex/codex/plugins/dots/mcp/tldraw/server.json
 | {
 |   "name": "com.tldraw/tldraw",
@@ -811,7 +1003,7 @@ $ weft build from-cursor --target cursor --out again-cursor --no-harness-check
 exit 0
 -- stdout
 | Built marketplace dots (1 plugins) -> again-cursor/
-|   cursor: 8 files
+|   cursor: 9 files
 + work/again-cursor/cursor/.cursor-plugin/marketplace.json
 | {
 |   "name": "dots",
@@ -865,6 +1057,29 @@ exit 0
 | argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/again-cursor/cursor/plugins/dots/hooks/hooks.json
+| {
+|   "version": 1,
+|   "hooks": {
+|     "sessionStart": [
+|       {
+|         "command": "$HOME/bin/agent-env",
+|         "timeout": 10
+|       }
+|     ],
+|     "preToolUse": [
+|       {
+|         "command": "$HOME/bin/guard",
+|         "matcher": "Shell"
+|       }
+|     ],
+|     "stop": [
+|       {
+|         "command": "$HOME/bin/notify"
+|       }
+|     ]
+|   }
+| }
 + work/again-cursor/cursor/plugins/dots/mcp/tldraw/server.json
 | {
 |   "name": "com.tldraw/tldraw",
@@ -901,7 +1116,7 @@ $ weft build from-copilot --target copilot --out again-copilot --no-harness-chec
 exit 0
 -- stdout
 | Built marketplace dots (1 plugins) -> again-copilot/
-|   copilot: 8 files
+|   copilot: 9 files
 + work/again-copilot/copilot/.github/plugin/marketplace.json
 | {
 |   "name": "dots",
@@ -934,6 +1149,32 @@ exit 0
 | argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ work/again-copilot/copilot/plugins/dots/hooks/hooks.json
+| {
+|   "version": 1,
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/agent-env",
+|         "timeout": 10
+|       }
+|     ],
+|     "PreToolUse": [
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/guard",
+|         "matcher": "Bash"
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/notify"
+|       }
+|     ]
+|   }
+| }
 + work/again-copilot/copilot/plugins/dots/mcp/tldraw/server.json
 | {
 |   "name": "com.tldraw/tldraw",
@@ -983,7 +1224,8 @@ exit 0
 |         "*"
 |       ]
 |     }
-|   }
+|   },
+|   "hooks": "./hooks/hooks.json"
 | }
 + work/again-copilot/copilot/plugins/dots/skills/greet/SKILL.md
 | ---

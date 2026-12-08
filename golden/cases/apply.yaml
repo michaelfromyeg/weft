@@ -282,3 +282,26 @@
       {"zeta": 1, "10": {"b": 1, "2": 2}, "projects": {}, "2": true}
   steps:
     - weft: apply dots --target claude --only tldraw
+
+# A plugin's hooks reach its files through ${CLAUDE_PLUGIN_ROOT}, which harnesses set
+# only for plugins they installed: an applied hook runs them where the plugin lives.
+- name: hooks-reach-the-plugin
+  harnesses: [claude, codex]
+  files:
+    work/repo/agents/weft.yaml: |
+      name: guard
+      version: 1.0.0
+      owner: { name: Acme, namespace: com.acme }
+      components:
+        - hook: hooks/hooks.json
+        - hook: hooks/guard.sh
+    work/repo/agents/hooks/hooks.json: |
+      { "hooks": { "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\"" }] }] } }
+    work/repo/agents/hooks/guard.sh: |
+      #!/bin/sh
+      exit 0
+  steps:
+    - weft: apply agents --target claude,codex
+      cwd: work/repo
+    - weft: apply agents --scope project --target claude,codex
+      cwd: work/repo

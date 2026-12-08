@@ -1,0 +1,242 @@
+# import/native-hooks
+
+$ weft import cursor --from cursor --out from-cursor
+exit 0
+-- stdout
+| Imported plugin "loop" -> from-cursor/weft.yaml
+|   5 component file(s)
+|   next: weft build from-cursor
+-- stderr
+| ! Cursor's hook field loop_limit has no portable equivalent; dropped
+| ! Cursor's afterAgentResponse hook has no portable event; skipped
++ work/from-cursor/hooks/capture.sh (executable)
+| #!/bin/sh
++ work/from-cursor/hooks/guard.sh (executable)
+| #!/bin/sh
++ work/from-cursor/hooks/hooks.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash|Edit|Write",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\"",
+|             "timeout": 5
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "${CLAUDE_PLUGIN_ROOT}/hooks/stop.sh"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/from-cursor/hooks/stop.sh (executable)
+| #!/bin/sh
++ work/from-cursor/hooks/tsconfig.json
+| { "compilerOptions": { "strict": true } }
++ work/from-cursor/weft.yaml
+| name: loop
+| version: 1.0.0
+| owner:
+|   name: loop
+|   namespace: com.imported
+| components:
+|   - hook: hooks/hooks.json
+|   - hook: hooks/capture.sh
+|   - hook: hooks/guard.sh
+|   - hook: hooks/stop.sh
+|   - file: hooks/tsconfig.json
+
+$ weft import codex --from codex --out from-codex
+exit 0
+-- stdout
+| Imported plugin "lint" -> from-codex/weft.yaml
+|   2 component file(s)
+|   next: weft build from-codex
++ work/from-codex/hooks/hooks.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/start.py",
+|             "statusMessage": "Loading"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/from-codex/scripts/start.py
+| print("hi")
++ work/from-codex/weft.yaml
+| name: lint
+| version: 1.0.0
+| owner:
+|   name: lint
+|   namespace: com.imported
+| components:
+|   - hook: hooks/hooks.json
+|   - hook: scripts
+
+$ weft import copilot --from copilot --out from-copilot
+exit 0
+-- stdout
+| Imported plugin "guardian" -> from-copilot/weft.yaml
+|   2 component file(s)
+|   next: weft build from-copilot
+-- stderr
+| ! Copilot's errorOccurred hook has no portable event; skipped
+| ! a command hook on sessionStart has only a powershell command, which weft's hooks can't carry; skipped
++ work/from-copilot/guard.sh (executable)
+| #!/bin/sh
++ work/from-copilot/hooks/hooks.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash|Edit",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "\"${CLAUDE_PLUGIN_ROOT}/guard.sh\"",
+|             "timeout": 10
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/from-copilot/weft.yaml
+| name: guardian
+| version: 1.0.0
+| owner:
+|   name: guardian
+|   namespace: com.imported
+| components:
+|   - hook: hooks/hooks.json
+|   - hook: guard.sh
+
+$ weft build from-cursor --target claude,cursor --no-harness-check
+exit 0
+-- stdout
+| Built com.imported/loop -> .weft-out/
+|   claude: 7 files (catalog at .weft-out/claude)
+|   cursor: 7 files (catalog at .weft-out/cursor)
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "loop",
+|   "owner": {
+|     "name": "loop"
+|   },
+|   "plugins": [
+|     {
+|       "name": "loop",
+|       "source": "./plugins/loop",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/claude/plugins/loop/.claude-plugin/plugin.json
+| {
+|   "name": "loop",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "loop"
+|   }
+| }
++ work/.weft-out/claude/plugins/loop/hooks/capture.sh (executable)
+| #!/bin/sh
++ work/.weft-out/claude/plugins/loop/hooks/guard.sh (executable)
+| #!/bin/sh
++ work/.weft-out/claude/plugins/loop/hooks/hooks.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash|Edit|Write",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\"",
+|             "timeout": 5
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "${CLAUDE_PLUGIN_ROOT}/hooks/stop.sh"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/.weft-out/claude/plugins/loop/hooks/stop.sh (executable)
+| #!/bin/sh
++ work/.weft-out/claude/plugins/loop/hooks/tsconfig.json
+| { "compilerOptions": { "strict": true } }
++ work/.weft-out/cursor/.cursor-plugin/marketplace.json
+| {
+|   "name": "loop",
+|   "owner": {
+|     "name": "loop"
+|   },
+|   "plugins": [
+|     {
+|       "name": "loop",
+|       "source": "plugins/loop",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/cursor/plugins/loop/.cursor-plugin/plugin.json
+| {
+|   "name": "loop",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "loop"
+|   }
+| }
++ work/.weft-out/cursor/plugins/loop/hooks/capture.sh (executable)
+| #!/bin/sh
++ work/.weft-out/cursor/plugins/loop/hooks/guard.sh (executable)
+| #!/bin/sh
++ work/.weft-out/cursor/plugins/loop/hooks/hooks.json
+| {
+|   "version": 1,
+|   "hooks": {
+|     "preToolUse": [
+|       {
+|         "command": "\"${CURSOR_PLUGIN_ROOT}/hooks/guard.sh\"",
+|         "timeout": 5,
+|         "matcher": "Shell|Write"
+|       }
+|     ],
+|     "stop": [
+|       {
+|         "command": "${CURSOR_PLUGIN_ROOT}/hooks/stop.sh"
+|       }
+|     ]
+|   }
+| }
++ work/.weft-out/cursor/plugins/loop/hooks/stop.sh (executable)
+| #!/bin/sh
++ work/.weft-out/cursor/plugins/loop/hooks/tsconfig.json
+| { "compilerOptions": { "strict": true } }

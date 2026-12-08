@@ -1,14 +1,15 @@
 //! `weft import --from copilot`: a GitHub Copilot plugin or marketplace back into
 //! weft's model.
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::core::diagnostics::Result;
 use crate::core::fsx;
 use crate::js;
 use crate::kit::import::{
-    Components, ImportOptions, ImportResult, description, dir_name, marketplace, mcp_servers,
-    owner, plugin_source, read_file, read_json, run_config_server, scalar_string, subdirs_with,
+    Components, ImportOptions, ImportResult, add_canonical_hooks, description, dir_name,
+    from_plugin_root, hook_sources, marketplace, mcp_servers, owner, plugin_source, read_file,
+    read_json, run_config_server, scalar_string, subdirs_with,
 };
 use crate::kit::{Artifact, ArtifactKind};
 use crate::path;
@@ -29,12 +30,119 @@ fn person(raw: Option<&Value>) -> Option<Value> {
     }
 }
 
+/// A Copilot tool matcher (on a camelCase event) in Claude's tool names, as Copilot
+/// itself maps them for PascalCase events (hooks-configuration, Dec 2026). Only plain
+/// alternations are translated.
+fn claude_matcher(matcher: &str) -> String {
+    if !matcher
+        .split('|')
+        .all(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+    {
+        return matcher.to_string();
+    }
+    let mut tools: Vec<&str> = Vec::new();
+    for tool in matcher.split('|') {
+        let tool = match tool {
+            "bash" | "powershell" => "Bash",
+            "view" => "Read",
+            "create" => "Write",
+            "edit" => "Edit",
+            "grep" => "Grep",
+            "glob" => "Glob",
+            "web_fetch" => "WebFetch",
+            "task" => "Agent",
+            t => t,
+        };
+        if !tools.contains(&tool) {
+            tools.push(tool);
+        }
+    }
+    tools.join("|")
+}
+
+/// A Copilot plugin's hooks (hooks.json or hooks/hooks.json, or what plugin.json's
+/// `hooks` names) in the canonical format: Claude Code's event names, one group per
+/// handler, `bash` (or `command`) as the command.
+fn add_hooks(dir: &str, manifest: &Value, parts: &mut Components) -> Result<()> {
+    let sources = hook_sources(
+        dir,
+        &["hooks.json", "hooks/hooks.json"],
+        js::prop(Some(manifest), "hooks"),
+        parts,
+    );
+    let mut events: Map<String, Value> = Map::new();
+    for source in &sources {
+        let map = if source.wrapped {
+            source.value.get("hooks")
+        } else {
+            Some(&source.value)
+        };
+        for (event, handlers) in map.and_then(Value::as_object).into_iter().flatten() {
+            let found = super::EVENTS
+                .iter()
+                .find(|(camel, pascal, _)| *camel == event || *pascal == Some(event.as_str()));
+            let Some((camel, _, Some(canonical))) = found else {
+                parts.warn(format!(
+                    "Copilot's {event} hook has no portable event; skipped"
+                ));
+                continue;
+            };
+            for handler in handlers.as_array().into_iter().flatten() {
+                let kind = handler
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("command");
+                let command = ["bash", "command"]
+                    .iter()
+                    .find_map(|k| handler.get(*k).and_then(Value::as_str))
+                    .filter(|_| kind == "command");
+                let Some(command) = command else {
+                    let only = if handler.get("powershell").is_some() {
+                        "only a powershell command"
+                    } else {
+                        "no command"
+                    };
+                    parts.warn(format!("a {kind} hook on {event} has {only}, which weft's hooks can't carry; skipped"));
+                    continue;
+                };
+                // Copilot doesn't document where plugin hooks run; a `./` command that
+                // names one of the plugin's files means that file.
+                let first = command.strip_prefix("./").and_then(|r| r.split(' ').next());
+                let in_plugin =
+                    first.is_some_and(|f| crate::core::fsx::exists(&path::join2(dir, f)));
+                let command = from_plugin_root(command, &[], in_plugin);
+                let mut out = Map::new();
+                out.insert("type".into(), "command".into());
+                out.insert("command".into(), command.into());
+                if let Some(t) = handler.get("timeoutSec").or_else(|| handler.get("timeout")) {
+                    out.insert("timeout".into(), t.clone());
+                }
+                let mut group = Map::new();
+                if let Some(m) = handler.get("matcher").and_then(Value::as_str) {
+                    let m = if event == camel {
+                        claude_matcher(m)
+                    } else {
+                        m.to_string()
+                    };
+                    group.insert("matcher".into(), m.into());
+                }
+                group.insert("hooks".into(), json!([out]));
+                if let Value::Array(list) = events.entry(*canonical).or_insert_with(|| json!([])) {
+                    list.push(Value::Object(group));
+                }
+            }
+        }
+    }
+    add_canonical_hooks(dir, &events, &[], &sources, "Copilot", parts)
+}
+
 fn import_plugin(dir: &str, manifest: &Value, namespace: &str) -> Result<ImportResult> {
     let mut parts = Components::default();
     parts.add_skills(dir)?;
     // Copilot agents are agents/<name>.agent.md.
     parts.add_files(dir, "agents", ".agent.md", "agent", ArtifactKind::Agent)?;
     parts.add_files(dir, "commands", ".md", "command", ArtifactKind::Command)?;
+    add_hooks(dir, manifest, &mut parts)?;
 
     // Prefer a verbatim mcp/<leaf>/server.json (a weft-built plugin carries one); only
     // without an mcp/ dir is it reconstructed from the native run config.

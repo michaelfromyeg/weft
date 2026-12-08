@@ -19,7 +19,49 @@ impl std::fmt::Display for YamlError {
 impl std::error::Error for YamlError {}
 
 /// Parse one YAML document. An empty document is `null`.
+///
+/// Like the `yaml` package, a flow collection may close at its key's indentation:
+///
+/// ```yaml
+/// args: [
+///   'x'
+/// ]
+/// ```
+///
+/// saphyr requires the `]` indented past the key, so a line of only closing brackets
+/// that it rejects for its indentation is indented until it parses.
 pub fn parse(src: &str) -> Result<Value, YamlError> {
+    let first = match parse_once(src) {
+        Ok(value) => return Ok(value),
+        Err(error) => error,
+    };
+    let closes_only = |l: &str| {
+        let t = l.trim();
+        !t.is_empty() && t.chars().all(|c| matches!(c, ']' | '}' | ',' | ' '))
+    };
+    let mut lines: Vec<String> = src.split('\n').map(String::from).collect();
+    let mut error = first.clone();
+    for _ in 0..64 {
+        match indentation_error_line(&error) {
+            Some(i) if lines.get(i).is_some_and(|l| closes_only(l)) => lines[i].insert(0, ' '),
+            _ => return Err(first),
+        }
+        match parse_once(&lines.join("\n")) {
+            Ok(value) => return Ok(value),
+            Err(next) => error = next,
+        }
+    }
+    Err(first)
+}
+
+/// The (0-based) line of an "Invalid indentation at line N" error.
+fn indentation_error_line(error: &YamlError) -> Option<usize> {
+    let rest = error.0.strip_prefix("Invalid indentation at line ")?;
+    let line: usize = rest.split(',').next()?.parse().ok()?;
+    line.checked_sub(1)
+}
+
+fn parse_once(src: &str) -> Result<Value, YamlError> {
     let mut builder = Builder {
         src,
         anchors: Vec::new(),
@@ -329,6 +371,31 @@ pub fn prettify(src: &str, offset: usize, message: &str) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_flow_sequence_may_close_at_its_keys_indentation() {
+        // As the `yaml` package reads it (GitHub's own Copilot agents write this).
+        assert_eq!(
+            parse("a:\n  b:\n    args: [\n      'x',\n      'y'\n    ]\n    cwd: '~'\n").unwrap(),
+            json!({ "a": { "b": { "args": ["x", "y"], "cwd": "~" } } })
+        );
+    }
+
+    #[test]
+    fn a_top_level_flow_sequence_may_close_at_column_zero() {
+        assert_eq!(
+            parse("args: [\n  'x'\n]\n").unwrap(),
+            json!({ "args": ["x"] })
+        );
+    }
+
+    #[test]
+    fn an_underindented_flow_item_is_still_an_error() {
+        assert_eq!(
+            parse("a: [\n  'x',\n'y']\n").unwrap_err().0.lines().next(),
+            Some("Invalid indentation at line 3, column 1:")
+        );
+    }
 
     #[test]
     fn norway_stays_a_string() {

@@ -109,6 +109,11 @@ fn find_manifest(dir: &str, names: &[&str]) -> Option<String> {
         .find(|p| std::path::Path::new(p).exists())
 }
 
+/// Whether `dir` holds a weft plugin manifest.
+pub fn has_plugin_manifest(dir: &str) -> bool {
+    find_manifest(dir, MANIFEST_NAMES).is_some()
+}
+
 /// Load and validate the plugin manifest in `dir`, expanding glob component paths.
 pub fn load_plugin_dir(dir: &str) -> Result<FetchedPlugin, Vec<ParseIssue>> {
     let Some(manifest_path) = find_manifest(dir, MANIFEST_NAMES) else {

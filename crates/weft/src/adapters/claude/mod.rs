@@ -9,8 +9,8 @@ use serde_json::{Map, Value};
 use crate::core::diagnostics::Result;
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, MarketplaceSupport,
-    PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir, copy_file_or_dir,
-    dot_relative, insert_opt, json_file, strings,
+    PluginCtx, ResolvedMarketplace, Scope, author, canonical_events, catalog_plugin, copy_dir,
+    copy_file_or_dir, dot_relative, hooks_file, insert_opt, json_file, place_hook, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -98,9 +98,8 @@ impl HarnessAdapter for Claude {
                 &format!("commands/{leaf}"),
                 ArtifactKind::Command,
             ),
-            "hook" => {
-                copy_file_or_dir(ctx, reference, &format!("hooks/{leaf}"), ArtifactKind::Hook)
-            }
+            "hook" => place_hook(ctx, reference),
+            "file" => crate::kit::place_file(ctx, reference, ArtifactKind::Hook),
             // A verbatim provenance copy; the runnable config goes inline in plugin.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
             "passthrough" => Ok(vec![Artifact {
@@ -127,15 +126,37 @@ impl HarnessAdapter for Claude {
         if let Some(d) = plugin.description.as_ref().filter(|d| !d.is_empty()) {
             manifest.insert("description".into(), d.clone().into());
         }
-        let servers = mcp_servers(plugin, ctx);
+        let servers = mcp_servers(ctx);
         if !servers.is_empty() {
             manifest.insert("mcpServers".into(), Value::Object(servers));
         }
-        Ok(vec![Artifact::new(
+        for (key, value) in plugin.native_fields("claude") {
+            // userConfig arrived in Claude Code 2.1.83 (its CHANGELOG: "Plugin options").
+            if key == "userConfig"
+                && !ctx.harness_has("user configuration (userConfig)", "Claude Code", "2.1.83")
+            {
+                continue;
+            }
+            manifest.entry(key).or_insert(value);
+        }
+        let mut artifacts = vec![Artifact::new(
             ".claude-plugin/plugin.json",
             json_file(&Value::Object(manifest)),
             ArtifactKind::Manifest,
-        )])
+        )];
+        // Mods arrived in Claude Code 2.1.287 (its CHANGELOG: "Added Claude Mods").
+        let modules = ctx.hook_modules()?;
+        let mut top = Vec::new();
+        if !modules.is_empty() && ctx.harness_has("mods (hooks modules)", "Claude Code", "2.1.287")
+        {
+            let from_hooks: Vec<Value> = modules
+                .iter()
+                .map(|m| format!("./{}", path::relative("hooks", m)).into())
+                .collect();
+            top.push(("modules", Value::Array(from_hooks)));
+        }
+        artifacts.extend(hooks_file(ctx, canonical_events, &top)?);
+        Ok(artifacts)
     }
 
     fn emit_catalog(&self, marketplace: &ResolvedMarketplace) -> Vec<Artifact> {
@@ -143,6 +164,7 @@ impl HarnessAdapter for Claude {
             .entries
             .iter()
             .map(|entry| catalog_plugin(entry, dot_relative(&entry.source)))
+            .chain(marketplace.native.iter().cloned())
             .collect();
         let mut catalog = Map::new();
         catalog.insert("name".into(), marketplace.name.clone().into());
@@ -166,9 +188,46 @@ impl HarnessAdapter for Claude {
     fn importer(&self) -> Option<crate::kit::import::Importer> {
         Some(import::import_claude)
     }
+
+    fn native_entry(
+        &self,
+        entry: &Value,
+        version: Option<&str>,
+        warn: &mut dyn FnMut(String),
+    ) -> Option<Value> {
+        let kind = entry
+            .get("source")
+            .and_then(|s| s.get("source"))
+            .and_then(Value::as_str);
+        // When Claude Code added each source type (its CHANGELOG).
+        let since = match kind {
+            Some("command") => Some("2.1.229"),
+            Some("archive") => Some("2.1.224"),
+            Some("git-subdir") => Some("2.1.69"),
+            _ => None,
+        };
+        let (Some(kind), Some(since)) = (kind, since) else {
+            return Some(entry.clone());
+        };
+        match version {
+            Some(v) if !crate::core::harness::satisfies(v, &format!(">={since}")) => {
+                warn(format!(
+                    "a {kind} source needs Claude Code {since} or later (have {v}); left out"
+                ));
+                None
+            }
+            Some(_) => Some(entry.clone()),
+            None => {
+                warn(format!(
+                    "a {kind} source needs Claude Code {since} or later; declare the version with --harness to check"
+                ));
+                Some(entry.clone())
+            }
+        }
+    }
 }
 
 /// Every MCP component's runnable config, keyed by server name.
-pub fn mcp_servers(plugin: &Plugin, ctx: &PluginCtx) -> Map<String, Value> {
-    crate::kit::mcp::servers(plugin, ctx, |server| Some(mcp::run_config(server)))
+pub fn mcp_servers(ctx: &PluginCtx) -> Map<String, Value> {
+    crate::kit::mcp::servers(ctx, |server| Some(mcp::run_config(server)))
 }

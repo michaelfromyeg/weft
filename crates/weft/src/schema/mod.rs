@@ -72,9 +72,22 @@ pub struct Plugin {
     pub depends: Option<Vec<Dependency>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trust: Option<Trust>,
+    /// A harness's own manifest fields, by target, passed through for that harness.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 impl Plugin {
+    /// The manifest fields passed through for `target`.
+    pub fn native_fields(&self, target: &str) -> serde_json::Map<String, serde_json::Value> {
+        self.native
+            .as_ref()
+            .and_then(|n| n.get(target))
+            .and_then(serde_json::Value::as_object)
+            .cloned()
+            .unwrap_or_default()
+    }
+
     /// `{namespace}/{name}`.
     pub fn id(&self) -> String {
         format!("{}/{}", self.owner.namespace, self.name)
@@ -145,11 +158,16 @@ impl Component {
 
     /// The leaf name in `{namespace}/{plugin}:{leaf}`: the basename of the path, minus
     /// a known extension. Nested instructions keep their directory, since many share a
-    /// file name.
+    /// file name; so do plugin files and the files hooks run (`hooks/guard.sh`), which
+    /// are placed at their own path and often share a name with the hooks file or each
+    /// other.
     pub fn leaf_name(&self) -> String {
         let reference = self.reference();
         if !self.instructions_dir().is_empty() {
             return strip_suffix_ci(reference, ".md").to_string();
+        }
+        if self.kind() == "file" || (self.kind() == "hook" && !reference.ends_with(".json")) {
+            return crate::path::normalize(reference.trim_end_matches('/'));
         }
         let base = reference
             .split('/')
@@ -298,7 +316,10 @@ pub fn parse_plugin(raw: &Value) -> Result<Plugin, Vec<ParseIssue>> {
                     if let Err(errs) = defs::component_kind(kind).parse(c) {
                         for e in errs {
                             issues.push(ParseIssue {
-                                path: format!("components[{i}].{}", e.bracket_path()),
+                                path: match e.bracket_path() {
+                                    p if p.is_empty() => format!("components[{i}]"),
+                                    p => format!("components[{i}].{p}"),
+                                },
                                 message: e.message,
                             });
                         }
@@ -351,10 +372,10 @@ mod tests {
             ),
             [
                 "components[0]: component has conflicting kind keys: skill, mcp",
-                "components[1]: component has no kind key (one of: skill, mcp, agent, hook, command, instructions, settings, passthrough)",
-                "components[2].: Invalid input",
+                "components[1]: component has no kind key (one of: skill, mcp, agent, hook, command, instructions, settings, passthrough, file)",
+                "components[2]: Unrecognized key: \"unknown\"",
                 "name: plugin name must be kebab-case",
-                "version: Invalid input",
+                "version: Invalid input: expected string, received number",
                 "owner.namespace: namespace must be reverse-DNS, e.g. com.acme",
             ]
         );
@@ -387,6 +408,17 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plugin.id(), "com.me/p");
+    }
+
+    #[test]
+    fn a_hook_script_keeps_its_path_as_its_leaf() {
+        let c = Component(
+            json!({ "hook": "hooks/hooks.sh" })
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        assert_eq!(c.leaf_name(), "hooks/hooks.sh");
     }
 
     #[test]

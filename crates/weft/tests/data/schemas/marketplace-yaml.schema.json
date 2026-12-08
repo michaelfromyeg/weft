@@ -39,6 +39,16 @@
           "plugin": {
             "type": "string"
           },
+          "name": {
+            "type": "string"
+          },
+          "native": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
           "version": {
             "type": "string"
           },
@@ -52,9 +62,6 @@
             }
           }
         },
-        "required": [
-          "plugin"
-        ],
         "additionalProperties": false
       }
     },

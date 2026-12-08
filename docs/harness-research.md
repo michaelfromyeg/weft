@@ -63,6 +63,32 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   a relative path inside the marketplace (`"pluginRoot": "./plugins"` with `"source":
   "formatter"` is `./plugins/formatter`).
 
+- Real marketplaces (Dec 2026, Claude Code 2.1.332; code.claude.com/docs/en/plugins/
+  marketplace-reference and plugins-reference, and its CHANGELOG):
+  - Entry vs plugin.json: without a plugin.json the entry is the manifest; with one,
+    plugin.json is, and a `strict` (default) entry's `commands, agents, skills, hooks,
+    outputStyles, themes` are appended (its `hooks` replace plugin.json's per event). A
+    `strict: false` entry declaring components beside a plugin.json fails to load. A
+    marketplace-root entry (`source: "./"`) that lists `skills` loads only those.
+  - Component path fields: `commands`, `agents` replace the default directory; `skills`
+    adds to `skills/`; `hooks`, `mcpServers`, `lspServers` merge into the default file.
+  - A marketplace knows a plugin by its entry `name`; entries pointing into one monorepo
+    often share a plugin.json name.
+  - Source types and the version that added them: `git-subdir` 2.1.69, `archive` (https
+    zip, optional `sha256`) 2.1.224, `command` (a shell command printing the plugin
+    directory; `mode: copy|link`) 2.1.229.
+  - `userConfig` (values asked for at enable time, read as `${user_config.KEY}`) 2.1.83.
+  - Mods: `hooks/hooks.json` may list `modules` (JavaScript run inside Claude Code,
+    relative to the hooks file), plugin.json `types` declares their state; 2.1.287.
+  - Frontmatter values with `": "` (e.g. `description: Use when: X`) load since 2.1.69,
+    though strict YAML rejects them. A SKILL.md without `name` loads under its directory's
+    name (`claude plugin validate` doesn't flag it).
+  - Verified locally: a `url` source whose repository root has no plugin.json and no
+    component directories (crowdsec-skill, whose root holds a marketplace) installs with
+    no components; Claude Code doesn't follow the repository's own marketplace.
+  - Other plugin features weft has no component for: `lspServers`/`.lsp.json`,
+    `outputStyles`, `workflows`, `experimental.themes`/`monitors`, `channels`, `bin/`.
+
 ## OpenAI Codex (`codex`) — confidence: high
 
 - Trace: `codex exec --json <prompt>` -> JSONL. Events: `thread.started`, `turn.*`,
@@ -101,6 +127,16 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   `/plugin marketplace add owner/repo`). CONFIRMED against AnswerDotAI/codex-plugins + the official
   `developers.openai.com/codex/plugins/build` docs.
 
+- Marketplace sources in practice: openai/plugins (Dec 2026) uses `{source:"local", path}`,
+  `{source:"git-subdir", url, path}` and `{source:"url", url}` (a whole repository).
+- Plugin hooks (learn.chatgpt.com/docs/plugins/build, Dec 2026): `hooks/hooks.json` by
+  default, or the manifest's `extensions."com.openai.hooks"` (a path, an array of paths,
+  an inline hooks object, or an array of them; legacy: top-level `hooks`), in the
+  canonical (Claude Code) format with PascalCase events. "Plugin hook
+  commands receive ... `PLUGIN_ROOT` and `PLUGIN_DATA`" and "Codex also sets
+  `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` for compatibility". Hooks must be trusted
+  before they run.
+
 ## Cursor (`cursor-agent`) — confidence: high
 
 - Trace: `cursor-agent -p <prompt> --force --output-format stream-json` (NDJSON). Events:
@@ -123,6 +159,16 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
 - MCP: `~/.cursor/mcp.json` (user) / `.cursor/mcp.json` (project), key `mcpServers`.
   stdio `{command,args,env}`; remote `{url,headers,auth?}`.
 
+- Plugin hooks (docs.grok.com/build/agents-window/hooks and reference/plugins, Dec 2026):
+  `hooks/hooks.json` by default (or plugin.json `hooks`), `{"version": 1, "hooks":
+  {<camelCase event>: [{command, timeout?, matcher?, failClosed?, loop_limit?}]}}`,
+  command hooks only. Plugin hooks run from the plugin's install directory, with
+  `CURSOR_PLUGIN_ROOT` set to it (`stop`/`subagentStop` run from the workspace root).
+  Agent events: sessionStart/End, preToolUse, postToolUse, postToolUseFailure,
+  subagentStart/Stop, before/afterShellExecution, before/afterMCPExecution,
+  beforeReadFile, afterFileEdit, beforeSubmitPrompt, preCompact, stop,
+  afterAgentResponse/Thought. No Notification or PermissionRequest.
+
 ## GitHub Copilot CLI (`@github/copilot`) — confidence: high
 
 - Trace: NONE from headless `copilot -p`. Only `--share <path>` (markdown transcript) /
@@ -144,6 +190,22 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
 - MCP: `~/.copilot/mcp-config.json`, key `mcpServers`. Per-server `type`
   (`local|stdio|http|sse`), `command`+`args`+`env` (local/stdio), `url`+`headers` (http/sse),
   `tools` (`"*"` or list). Per-session: `--additional-mcp-config <file>`.
+
+- Plugin hooks (docs.github.com/en/copilot/reference/hooks-configuration and
+  cli-plugin-reference, Dec 2026): legacy plugins read `hooks.json` or
+  `hooks/hooks.json` (or plugin.json `hooks`): `{"version": 1, "hooks": {<event>:
+  [{type, command|bash|powershell, timeout|timeoutSec, matcher?, cwd?, env?}]}}`. Events
+  are camelCase; PascalCase names (`SessionStart`) are accepted and get VS
+  Code-compatible (Claude-shaped) payloads. How a plugin hook reaches its plugin's files
+  isn't documented (`PLUGIN_ROOT` is documented for MCP servers only).
+  Events (camelCase / PascalCase alias): agentStop / Stop, errorOccurred / ErrorOccurred,
+  notification, permissionRequest / PermissionRequest, postToolUse / PostToolUse,
+  postToolUseFailure / PostToolUseFailure, preCompact / PreCompact, preToolUse /
+  PreToolUse, sessionEnd / SessionEnd, sessionStart / SessionStart, subagentStart,
+  subagentStop / SubagentStop, userPromptSubmitted / UserPromptSubmit,
+  userPromptTransformed. `matcher` sits on each handler (a regex anchored
+  `^(?:...)$`); for PascalCase events tool names are Claude's (`bash`/`powershell` ->
+  Bash, view -> Read, create -> Write, edit -> Edit, web_fetch -> WebFetch, task -> Agent).
 
 ## OpenCode (`opencode`, `@opencode-ai/sdk`) — confidence: high
 

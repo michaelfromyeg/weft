@@ -13,3 +13,4 @@ exit 0
 |   namespace: com.imported
 | plugins:
 |   - plugin: github:acme/far
+|     name: far

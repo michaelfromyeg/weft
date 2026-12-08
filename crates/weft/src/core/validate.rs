@@ -45,6 +45,15 @@ pub fn validate_plugin(fb: &FetchedPlugin, diags: &mut Diagnostics) -> Result<()
     Ok(())
 }
 
+/// Where a file's issue is: `<component>.<kind>.<path in the file>`, or just
+/// `<component>.<kind>` for an issue at the file's top level.
+fn issue_location(location: &str, kind: &str, issue: &crate::schema::zod::Issue) -> String {
+    match issue.dotted_path() {
+        p if p.is_empty() => format!("{location}.{kind}"),
+        p => format!("{location}.{kind}.{p}"),
+    }
+}
+
 fn read(fb: &FetchedPlugin, rel: &str) -> Result<String> {
     fb.read_string(rel)
         .map_err(|e| Error::msg(format!("{}: {e}", path::join2(&fb.root, rel))))
@@ -72,8 +81,17 @@ fn validate_skill(
         return Ok(());
     }
     let skill_md = path::join2(reference, "SKILL.md");
-    let fm = frontmatter::parse(&read(fb, &skill_md)?).map_err(|e| Error::msg(e.0))?;
     let at = format!("{location}.skill");
+    let fm = match frontmatter::parse(&read(fb, &skill_md)?) {
+        Ok(fm) => fm,
+        Err(e) => {
+            diags.error(
+                &at,
+                format!("{skill_md}: frontmatter isn't valid YAML: {}", e.0),
+            );
+            return Ok(());
+        }
+    };
     if !js::truthy(fm.get("name")) {
         diags.error(&at, "SKILL.md frontmatter is missing `name`");
     }
@@ -160,11 +178,13 @@ fn validate_hooks_file(
     };
     if let Err(issues) = defs::HOOKS_FILE.parse(&raw) {
         for issue in issues {
-            diags.error(
-                &format!("{location}.hook.{}", issue.dotted_path()),
-                issue.message,
-            );
+            diags.error(&issue_location(location, "hook", &issue), issue.message);
         }
+    } else if raw.get("hooks").is_none() && raw.get("modules").is_none() {
+        diags.error(
+            &format!("{location}.hook"),
+            "a hooks file declares `hooks`, `modules` (Claude Code mods), or both",
+        );
     }
 }
 
@@ -188,10 +208,7 @@ fn validate_settings_file(
     };
     if let Err(issues) = defs::SETTINGS.parse(&raw) {
         for issue in issues {
-            diags.error(
-                &format!("{location}.settings.{}", issue.dotted_path()),
-                issue.message,
-            );
+            diags.error(&issue_location(location, "settings", &issue), issue.message);
         }
     }
 }
@@ -207,8 +224,14 @@ fn validate_markdown(
         // An agent as a directory: detailed checks are deferred.
         return Ok(());
     }
-    let fm = frontmatter::parse(&read(fb, reference)?).map_err(|e| Error::msg(e.0))?;
     let at = format!("{location}.agent");
+    let fm = match frontmatter::parse(&read(fb, reference)?) {
+        Ok(fm) => fm,
+        Err(e) => {
+            diags.error(&at, format!("frontmatter isn't valid YAML: {}", e.0));
+            return Ok(());
+        }
+    };
     if !js::truthy(fm.get("name")) {
         diags.warn(&at, "agent frontmatter is missing `name`");
     }
