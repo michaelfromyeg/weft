@@ -112,6 +112,7 @@
       components:
         - skill: skills/nofront
         - skill: skills/short
+        - skill: skills/badyaml
         - mcp: mcp/badjson
         - hook: hooks/bad.json
         - settings: settings.yaml
@@ -121,6 +122,11 @@
       ---
       name: short
       description: Short.
+      ---
+      Body.
+    work/plugin/skills/badyaml/SKILL.md: |
+      ---
+      name: [unclosed
       ---
       Body.
     work/plugin/mcp/badjson/server.json: |

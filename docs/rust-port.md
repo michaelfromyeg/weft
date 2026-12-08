@@ -24,9 +24,10 @@ writes:
   package's message), and a line-for-line port of the `yaml` package's stringify.
 - `schema::zod`: a validator with zod 4's semantics: the same issue paths, order and
   union resolution, defaults applied and unknown keys handled in schema key order.
-  Messages are the schema's own, else "Invalid input", which is what the shipped 1.x
-  binary printed (Bun's bundle dropped zod's locale). `schema::jsonschema` emits the
-  published JSON Schemas from the same definitions, byte-identical to zod's.
+  Messages are the schema's own, else zod's English ones (the shipped 1.x binary
+  printed "Invalid input" for everything, since Bun's bundle dropped zod's locale).
+  `schema::jsonschema` emits the published JSON Schemas from the same definitions,
+  byte-identical to zod's.
 - `path`: Node's `path.join`, `resolve` and `relative`.
 - `js`: JavaScript truthiness, `String()`, `trim`, deep equality.
 - TOML is edited line by line with a port of smol-toml's stringify, so a user's comments

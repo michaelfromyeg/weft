@@ -1,6 +1,7 @@
-//! Manifests (valid ones and random mutations of them) validated by weft's zod schemas
-//! in TypeScript, with the shipped binary's locale-free messages: the parsed value, or
-//! every issue with its path, must match.
+//! Manifests (valid ones and random mutations of them) validated by weft 1.x's zod
+//! schemas in TypeScript (zod 4.4.3, English messages): the parsed value, or every
+//! issue with its path and message, must match. 1.x printed a component's top-level
+//! issue as `components[0].: ...`; the recording is normalized to `components[0]: ...`.
 
 use weft::schema::{self, defs};
 

@@ -7,8 +7,8 @@ exit 1
 | failed to load plugin in plugin:
 |   error components[0]: component has conflicting kind keys: skill, mcp
 |   error components[1]: component has no kind key (one of: skill, mcp, agent, hook, command, instructions, settings, passthrough)
-|   error components[2].: Invalid input
-|   error components[3].target: Invalid input
+|   error components[2]: Unrecognized key: "unknown"
+|   error components[3].target: Invalid option: expected one of "claude"|"codex"|"cursor"|"copilot"|"opencode"|"zed"|"gemini"|"amp"|"aider"|"pi"|"omp"|"antigravity"|"claude-desktop"
 |   error name: plugin name must be kebab-case
-|   error version: Invalid input
+|   error version: Invalid input: expected string, received number
 |   error owner.namespace: namespace must be reverse-DNS, e.g. com.acme

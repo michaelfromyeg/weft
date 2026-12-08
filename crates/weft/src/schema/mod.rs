@@ -298,7 +298,10 @@ pub fn parse_plugin(raw: &Value) -> Result<Plugin, Vec<ParseIssue>> {
                     if let Err(errs) = defs::component_kind(kind).parse(c) {
                         for e in errs {
                             issues.push(ParseIssue {
-                                path: format!("components[{i}].{}", e.bracket_path()),
+                                path: match e.bracket_path() {
+                                    p if p.is_empty() => format!("components[{i}]"),
+                                    p => format!("components[{i}].{p}"),
+                                },
                                 message: e.message,
                             });
                         }
@@ -352,9 +355,9 @@ mod tests {
             [
                 "components[0]: component has conflicting kind keys: skill, mcp",
                 "components[1]: component has no kind key (one of: skill, mcp, agent, hook, command, instructions, settings, passthrough)",
-                "components[2].: Invalid input",
+                "components[2]: Unrecognized key: \"unknown\"",
                 "name: plugin name must be kebab-case",
-                "version: Invalid input",
+                "version: Invalid input: expected string, received number",
                 "owner.namespace: namespace must be reverse-DNS, e.g. com.acme",
             ]
         );
