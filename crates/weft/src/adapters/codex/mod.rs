@@ -1,6 +1,7 @@
 //! Codex CLI: plugins (`.codex-plugin/`) and marketplaces (`.agents/plugins/`).
 
 pub mod agent;
+pub mod config;
 pub mod mcp;
 
 use std::sync::LazyLock;

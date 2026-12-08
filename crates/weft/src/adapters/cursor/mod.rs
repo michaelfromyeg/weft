@@ -1,5 +1,6 @@
 //! Cursor: plugins and marketplaces (`.cursor-plugin/`).
 
+pub mod config;
 pub mod mcp;
 
 use serde_json::{Map, Value, json};

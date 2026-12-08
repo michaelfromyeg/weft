@@ -1,12 +1,14 @@
 //! One adapter per harness. The registry below is the full set; core only sees the
 //! `HarnessAdapter` trait.
 
+pub mod antigravity;
 pub mod claude;
 pub mod codex;
 pub mod copilot;
 pub mod cursor;
 pub mod generic;
 pub mod opencode;
+pub mod pi;
 
 use crate::kit::HarnessAdapter;
 
@@ -58,5 +60,10 @@ pub fn config_adapters() -> Vec<Box<dyn crate::kit::config::ConfigAdapter>> {
     vec![
         Box::new(claude::config::ClaudeConfig::default()),
         Box::new(claude::config::ClaudeDesktopConfig),
+        Box::new(codex::config::CodexConfig::default()),
+        Box::new(cursor::config::CursorConfig),
+        Box::new(pi::config::PiConfig::default()),
+        Box::new(pi::config::OmpConfig::default()),
+        Box::new(antigravity::config::AntigravityConfig),
     ]
 }
