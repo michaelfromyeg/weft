@@ -68,7 +68,12 @@ fn write_plugin(out_dir: &str, plugin: &Value, files: &[Artifact]) -> Result<Str
     crate::core::fsx::write(&manifest_path, crate::yaml::stringify(plugin).as_bytes())
         .map_err(io)?;
     for f in files {
-        crate::core::fsx::write(&path::join2(out_dir, &f.rel_path), &f.contents).map_err(io)?;
+        crate::core::fsx::write_mode(
+            &path::join2(out_dir, &f.rel_path),
+            &f.contents,
+            f.executable,
+        )
+        .map_err(io)?;
     }
     Ok(manifest_path)
 }

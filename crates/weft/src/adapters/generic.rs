@@ -57,11 +57,14 @@ impl HarnessAdapter for GenericSkills {
                 let within = file
                     .strip_prefix(&format!("{reference}/"))
                     .map_or_else(|| file.clone(), String::from);
-                Ok(Artifact::new(
-                    format!("skills/{leaf}/{within}"),
-                    ctx.read(&file)?,
-                    ArtifactKind::Skill,
-                ))
+                Ok(Artifact {
+                    executable: ctx.is_executable(&file),
+                    ..Artifact::new(
+                        format!("skills/{leaf}/{within}"),
+                        ctx.read(&file)?,
+                        ArtifactKind::Skill,
+                    )
+                })
             })
             .collect()
     }

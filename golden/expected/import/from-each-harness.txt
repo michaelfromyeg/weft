@@ -117,7 +117,7 @@ exit 0
 |   allow_implicit_invocation: true
 | dependencies:
 |   tools: []
-+ work/.weft-out/codex/plugins/dots/skills/greet/scripts/wave.sh
++ work/.weft-out/codex/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 + work/.weft-out/copilot/.github/plugin/marketplace.json
@@ -221,7 +221,7 @@ exit 0
 | description: Greets the user warmly by name when they say hello.
 | ---
 | Say hi, then run `scripts/wave.sh`.
-+ work/.weft-out/copilot/plugins/dots/skills/greet/scripts/wave.sh
++ work/.weft-out/copilot/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 + work/.weft-out/cursor/.cursor-plugin/marketplace.json
@@ -317,7 +317,7 @@ exit 0
 | description: Greets the user warmly by name when they say hello.
 | ---
 | Say hi, then run `scripts/wave.sh`.
-+ work/.weft-out/cursor/plugins/dots/skills/greet/scripts/wave.sh
++ work/.weft-out/cursor/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 + work/.weft-out/opencode/plugins/dots/agents/reviewer.md
@@ -393,7 +393,7 @@ exit 0
 | description: Greets the user warmly by name when they say hello.
 | ---
 | Say hi, then run `scripts/wave.sh`.
-+ work/.weft-out/opencode/plugins/dots/skills/greet/scripts/wave.sh
++ work/.weft-out/opencode/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 + work/.weft-out/opencode/weft-marketplace.json
@@ -470,7 +470,7 @@ exit 0
 |   allow_implicit_invocation: true
 | dependencies:
 |   tools: []
-+ work/from-codex/plugins/dots/skills/greet/scripts/wave.sh
++ work/from-codex/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 + work/from-codex/plugins/dots/weft.yaml
@@ -543,7 +543,7 @@ exit 0
 | description: Greets the user warmly by name when they say hello.
 | ---
 | Say hi, then run `scripts/wave.sh`.
-+ work/from-cursor/plugins/dots/skills/greet/scripts/wave.sh
++ work/from-cursor/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 + work/from-cursor/plugins/dots/weft.yaml
@@ -617,7 +617,7 @@ exit 0
 | description: Greets the user warmly by name when they say hello.
 | ---
 | Say hi, then run `scripts/wave.sh`.
-+ work/from-copilot/plugins/dots/skills/greet/scripts/wave.sh
++ work/from-copilot/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 + work/from-copilot/plugins/dots/weft.yaml
@@ -691,7 +691,7 @@ exit 0
 | description: Greets the user warmly by name when they say hello.
 | ---
 | Say hi, then run `scripts/wave.sh`.
-+ work/from-opencode/plugins/dots/skills/greet/scripts/wave.sh
++ work/from-opencode/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 + work/from-opencode/plugins/dots/weft.yaml
@@ -803,7 +803,7 @@ exit 0
 |   allow_implicit_invocation: true
 | dependencies:
 |   tools: []
-+ work/again-codex/codex/plugins/dots/skills/greet/scripts/wave.sh
++ work/again-codex/codex/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 
@@ -893,7 +893,7 @@ exit 0
 | description: Greets the user warmly by name when they say hello.
 | ---
 | Say hi, then run `scripts/wave.sh`.
-+ work/again-cursor/cursor/plugins/dots/skills/greet/scripts/wave.sh
++ work/again-cursor/cursor/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 
@@ -991,7 +991,7 @@ exit 0
 | description: Greets the user warmly by name when they say hello.
 | ---
 | Say hi, then run `scripts/wave.sh`.
-+ work/again-copilot/copilot/plugins/dots/skills/greet/scripts/wave.sh
++ work/again-copilot/copilot/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 
@@ -1061,7 +1061,7 @@ exit 0
 | description: Greets the user warmly by name when they say hello.
 | ---
 | Say hi, then run `scripts/wave.sh`.
-+ work/again-opencode/opencode/plugins/dots/skills/greet/scripts/wave.sh
++ work/again-opencode/opencode/plugins/dots/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
 + work/again-opencode/opencode/weft-marketplace.json

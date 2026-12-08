@@ -71,11 +71,11 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
-+ work/.weft-out/claude/plugins/all-kinds/hooks/demo-hook.sh
++ work/.weft-out/claude/plugins/all-kinds/hooks/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"
-+ work/.weft-out/claude/plugins/all-kinds/hooks/demo-pass.sh
++ work/.weft-out/claude/plugins/all-kinds/hooks/demo-pass.sh (executable)
 | #!/bin/sh
 | echo "passthrough-ran" > "${1:-pass.marker}"
 + work/.weft-out/claude/plugins/all-kinds/mcp/demo-mcp/server.json
@@ -149,7 +149,7 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
-+ work/.weft-out/codex/plugins/all-kinds/hooks/demo-hook.sh
++ work/.weft-out/codex/plugins/all-kinds/hooks/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"
@@ -291,7 +291,7 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
-+ work/.weft-out/cursor/plugins/all-kinds/hooks/demo-hook.sh
++ work/.weft-out/cursor/plugins/all-kinds/hooks/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"
@@ -347,7 +347,7 @@ exit 0
 |     }
 |   }
 | }
-+ work/.weft-out/opencode/plugins/all-kinds/plugins/demo-hook.sh
++ work/.weft-out/opencode/plugins/all-kinds/plugins/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"

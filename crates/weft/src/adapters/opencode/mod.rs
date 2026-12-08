@@ -93,7 +93,8 @@ impl HarnessAdapter for Opencode {
             // OpenCode has no hooks dir: hooks and passthrough scripts are executable
             // plugins in plugins/, placed disabled (spec §11).
             "hook" | "passthrough" => Ok(vec![Artifact {
-                executable: true,
+                passthrough: true,
+                executable: ctx.is_executable(reference),
                 ..Artifact::new(
                     format!("plugins/{}", path::basename(reference)),
                     ctx.read(reference)?,

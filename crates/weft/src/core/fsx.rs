@@ -111,6 +111,22 @@ pub fn write(path: &str, contents: &[u8]) -> io::Result<()> {
     fs::write(path, contents)
 }
 
+/// Write a file with its executable bit set or cleared (0755 or 0644).
+pub fn write_mode(path: &str, contents: &[u8], executable: bool) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    write(path, contents)?;
+    fs::set_permissions(
+        path,
+        fs::Permissions::from_mode(if executable { 0o755 } else { 0o644 }),
+    )
+}
+
+/// Whether a file has any executable bit set.
+pub fn is_executable(path: &str) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
+}
+
 pub fn exists(path: &str) -> bool {
     Path::new(path).exists()
 }

@@ -165,11 +165,10 @@ pub fn copy_tree(src_dir: &str, dest_prefix: &str, kind: ArtifactKind) -> Result
                 walk(&abs, src_dir, dest_prefix, kind, out)?;
             } else {
                 let rel = path::relative(src_dir, &abs);
-                out.push(Artifact::new(
-                    format!("{dest_prefix}/{rel}"),
-                    read_file(&abs)?,
-                    kind,
-                ));
+                out.push(Artifact {
+                    executable: crate::core::fsx::is_executable(&abs),
+                    ..Artifact::new(format!("{dest_prefix}/{rel}"), read_file(&abs)?, kind)
+                });
             }
         }
         Ok(())

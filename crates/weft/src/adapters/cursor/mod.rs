@@ -96,7 +96,8 @@ impl HarnessAdapter for Cursor {
             // A verbatim provenance copy; the runnable config goes inline in plugin.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
             "passthrough" => Ok(vec![Artifact {
-                executable: true,
+                passthrough: true,
+                executable: ctx.is_executable(reference),
                 ..Artifact::new(
                     format!("hooks/{}", path::basename(reference)),
                     ctx.read(reference)?,

@@ -31,7 +31,9 @@ pub struct Artifact {
     pub rel_path: String,
     pub contents: Vec<u8>,
     pub kind: ArtifactKind,
-    /// Passthrough executables, placed disabled (spec §11).
+    /// A passthrough artifact, recorded disabled until the user opts in (spec §11).
+    pub passthrough: bool,
+    /// The file's executable bit, carried from its source.
     pub executable: bool,
 }
 
@@ -45,6 +47,7 @@ impl Artifact {
             rel_path: rel_path.into(),
             contents: contents.into(),
             kind,
+            passthrough: false,
             executable: false,
         }
     }
@@ -181,6 +184,11 @@ impl PluginCtx<'_> {
             .map_err(|e| Error::msg(format!("{}: {e}", crate::path::join2(&self.fb.root, rel))))
     }
 
+    /// Whether a plugin file has its executable bit set.
+    pub fn is_executable(&self, rel: &str) -> bool {
+        crate::core::fsx::is_executable(&crate::path::join2(&self.fb.root, rel))
+    }
+
     pub fn read_string(&self, rel: &str) -> Result<String> {
         Ok(String::from_utf8_lossy(&self.read(rel)?).into_owned())
     }
@@ -241,11 +249,10 @@ pub fn copy_dir(
                 Some(rest) => rest.to_string(),
                 None => crate::path::basename(&file),
             };
-            Ok(Artifact::new(
-                format!("{dest_prefix}/{within}"),
-                ctx.read(&file)?,
-                kind,
-            ))
+            Ok(Artifact {
+                executable: ctx.is_executable(&file),
+                ..Artifact::new(format!("{dest_prefix}/{within}"), ctx.read(&file)?, kind)
+            })
         })
         .collect()
 }
@@ -264,11 +271,10 @@ pub fn copy_file_or_dir(
         } else {
             ext
         };
-        return Ok(vec![Artifact::new(
-            format!("{dest_prefix}{ext}"),
-            ctx.read(reference)?,
-            kind,
-        )]);
+        return Ok(vec![Artifact {
+            executable: ctx.is_executable(reference),
+            ..Artifact::new(format!("{dest_prefix}{ext}"), ctx.read(reference)?, kind)
+        }]);
     }
     copy_dir(ctx, reference, dest_prefix, kind)
 }
