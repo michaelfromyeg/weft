@@ -1,0 +1,36 @@
+# cargo deny check: known vulnerabilities, licenses, and where crates come from.
+
+[advisories]
+# RustSec advisories, yanked crates, and unmaintained crates weft depends on directly.
+yanked = "deny"
+unmaintained = "workspace"
+
+[licenses]
+# Permissive licenses only; weft ships as MIT.
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-1-Clause",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[bans]
+# Duplicate versions are reported but don't fail: they come from upstream crates.
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

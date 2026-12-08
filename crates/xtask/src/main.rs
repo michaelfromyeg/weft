@@ -87,6 +87,20 @@ fn check() -> anyhow::Result<bool> {
     if !shell(false)? {
         return Ok(false);
     }
+    // Dependency checks (deny.toml), where the tools are installed; CI always runs them.
+    let dependency_checks: [(&str, &[&str]); 2] = [
+        ("cargo-deny", &["deny", "check"]),
+        ("cargo-shear", &["shear"]),
+    ];
+    for (tool, args) in dependency_checks {
+        if Command::new(tool).arg("--version").output().is_err() {
+            eprintln!("note: {tool} isn't installed; skipped");
+            continue;
+        }
+        if !step("cargo", args)? {
+            return Ok(false);
+        }
+    }
     eprintln!("$ cargo xtask golden");
     if !golden::run(&[])? {
         return Ok(false);
