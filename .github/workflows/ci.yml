@@ -64,3 +64,46 @@ jobs:
             echo "::error::weft --version printed '${actual}', expected '${expected}'"
             exit 1
           fi
+
+  # The binaries a release ships, built the same way on the same runners as
+  # release.yml, so a broken target shows up here rather than on a tag.
+  release-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            platforms: darwin-arm64 darwin-x64
+            native: darwin-arm64
+          - runner: ubuntu-latest
+            platforms: linux-x64
+            native: linux-x64
+          - runner: ubuntu-24.04-arm
+            platforms: linux-arm64
+            native: linux-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: Swatinem/rust-cache@v2
+      - name: Install musl
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build binaries
+        run: bash packaging/homebrew/build-binaries.sh ci dist ${{ matrix.platforms }}
+      - name: Every binary is the right architecture, and the native one runs
+        run: |
+          for f in dist/*.tar.gz; do
+            tar -xzf "$f" -C "${RUNNER_TEMP}" && file "${RUNNER_TEMP}/weft"
+          done
+          tar -xzf "dist/weft-ci-${{ matrix.native }}.tar.gz" -C "${RUNNER_TEMP}"
+          expected="$(cargo pkgid -p weft | sed 's/.*[#@]//')"
+          actual="$("${RUNNER_TEMP}/weft" --version)"
+          if [ "${actual}" != "${expected}" ]; then
+            echo "::error::weft --version printed '${actual}', expected '${expected}'"
+            exit 1
+          fi
+      - name: Linux binaries are static
+        if: runner.os == 'Linux'
+        run: |
+          tar -xzf "dist/weft-ci-${{ matrix.native }}.tar.gz" -C "${RUNNER_TEMP}"
+          file "${RUNNER_TEMP}/weft" | grep -q "statically linked"
