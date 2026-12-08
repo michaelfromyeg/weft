@@ -63,6 +63,10 @@ Shared optional fields on every kind except `passthrough`:
   `weft apply` (user or project config).
 - `evals: path/to/cases.yaml`.
 
+A top-level `targets:` in `weft.yaml` is the default for every component that doesn't
+name its own, so a project that uses three harnesses doesn't need `--target` on each
+`weft apply`.
+
 A component path may be a glob, expanded into one component per match when the plugin
 loads, so adding a skill or a nested `AGENTS.md` doesn't mean editing `weft.yaml`.
 `skill` and `mcp` patterns match directories; the others match files. In a git checkout,

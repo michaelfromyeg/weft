@@ -39,6 +39,16 @@ function walkFiles(root: string, dir: string): string[] {
   return out;
 }
 
+/** Give components without their own `targets` the plugin's. A passthrough names its one target. */
+function withDefaultTargets(plugin: Plugin): Plugin {
+  const { targets } = plugin;
+  if (!targets) return plugin;
+  const components = plugin.components.map((c) =>
+    "passthrough" in c || c.targets ? c : { ...c, targets },
+  );
+  return { ...plugin, components };
+}
+
 const MANIFEST_NAMES = ["weft.yaml", "weft.yml", "weft.json5", "weft.json"];
 
 /** Build `read`/`list` accessors rooted at a directory (used for merged plugins too). */
@@ -64,7 +74,7 @@ export function loadPluginDir(dir: string): ParseResult<FetchedPlugin> {
   const text = readFileSync(manifestPath, "utf8");
   const parsed = loadPlugin(text, { filename: manifestPath });
   if (!parsed.ok) return parsed;
-  const { plugin, issues } = expandGlobs(parsed.value, dir);
+  const { plugin, issues } = expandGlobs(withDefaultTargets(parsed.value), dir);
   if (issues.length > 0) return { ok: false, issues };
 
   return { ok: true, value: { plugin, root: dir, manifestPath, ...fileAccessors(dir) } };

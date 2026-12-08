@@ -141,6 +141,8 @@ export const Plugin = z.object({
   description: z.string().optional(),
   license: z.string().optional(),
   weft_min_version: z.string().optional(),
+  /** Default `targets` for components that don't name their own. */
+  targets: z.array(Target).optional(),
   components: z.array(Component),
   depends: z.array(Dependency).optional(),
   trust: Trust.optional(),

@@ -86,3 +86,24 @@ describe("loading a plugin with glob paths", () => {
     ]);
   });
 });
+
+describe("loading a plugin with default targets", () => {
+  it("gives components without their own targets the plugin's", () => {
+    const dir = pluginDir([], {
+      ".agents/skills/review/SKILL.md": SKILL("review"),
+      "deslop.md": "Remove slop.\n",
+    });
+    writeFileSync(
+      join(dir, "weft.yaml"),
+      `name: dots\nversion: "1.0.0"\nowner: { name: Me, namespace: com.me }\ntargets: [claude, codex]\ncomponents:\n  - skill: ".agents/skills/*"\n  - command: deslop.md\n    targets: [claude]\n`,
+    );
+
+    const loaded = loadPluginDir(dir);
+
+    expect(
+      loaded.ok
+        ? loaded.value.plugin.components.map((c) => ("targets" in c ? c.targets : null))
+        : loaded,
+    ).toEqual([["claude", "codex"], ["claude"]]);
+  });
+});
