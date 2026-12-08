@@ -1,0 +1,30 @@
+# Fast checks on what's staged. Install with `pre-commit install` (and
+# `pre-commit install --hook-type pre-push` for the full check before pushing).
+# Everything here also runs in CI, through `cargo xtask check`.
+repos:
+  - repo: local
+    hooks:
+      - id: rustfmt
+        name: cargo fmt
+        entry: cargo fmt --all --check
+        language: system
+        types: [rust]
+        pass_filenames: false
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+      - id: shfmt
+        name: shfmt
+        entry: shfmt -d
+        language: system
+        types: [shell]
+        exclude: ^(golden/)?fixtures/
+      - id: check
+        name: cargo xtask check
+        entry: cargo xtask check
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

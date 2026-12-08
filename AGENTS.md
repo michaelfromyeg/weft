@@ -24,7 +24,8 @@ cargo test -p weft --lib <name>       # unit tests whose name contains <name>
 cargo test -p weft --test zod         # one differential test file (crates/weft/tests)
 cargo xtask golden <filter>           # golden cases whose group/name contains <filter>
 cargo xtask golden --update <filter>  # re-record them; review the diff
-git config core.hooksPath .githooks   # once: fmt on commit; lint, tests, corpus on push
+pre-commit install                    # once: fmt and shell checks on commit
+pre-commit install --hook-type pre-push   # once: cargo xtask check before pushing
 ```
 
 CI runs `cargo xtask check` on Linux and macOS, and builds every release binary.
