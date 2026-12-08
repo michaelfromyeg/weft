@@ -84,6 +84,10 @@ on an Apple M6 (Dec 2026), against weft 1.6.0 (the last TypeScript release, buil
 Building a large marketplace for all 9 targets: EveryInc/every-marketplace (514 files)
 takes 0.36 s and 75 MiB, anthropics/skills (469 files, 5 plugins) 0.36 s and 132 MiB.
 1.6.0 can't build the first: two targets write different files to one path.
+anthropics/claude-plugins-community, about 1,200 plugins nearly all fetched from their
+own repositories, builds in about 2 minutes with an already-filled fetch cache, peaking
+at 1.5 GB; remote plugins are fetched and compiled 8 at a time, and each plugin's files
+are written as soon as it is compiled.
 
 ## Documentation
 

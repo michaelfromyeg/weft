@@ -123,7 +123,10 @@ fn cache_dir_for(key: &str) -> String {
 /// Run a command, returning its trimmed stdout, or its error output as the error.
 fn run(program: &str, args: &[&str], cwd: Option<&str>) -> Result<String> {
     let mut cmd = Command::new(program);
-    cmd.args(args).stdin(Stdio::null());
+    // A repository that is gone or private makes git ask for a password; fail instead.
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .env("GIT_TERMINAL_PROMPT", "0");
     if let Some(cwd) = cwd {
         cmd.current_dir(cwd);
     }
@@ -132,6 +135,22 @@ fn run(program: &str, args: &[&str], cwd: Option<&str>) -> Result<String> {
         .map_err(|e| Error::msg(format!("{program}: {e}")))?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
+        if program == "git" && stderr.contains("not our ref") {
+            let sha = args.last().copied().unwrap_or_default();
+            return Err(Error::msg(format!(
+                "the pinned commit {sha} is no longer in the repository"
+            )));
+        }
+        if program == "git" && stderr.contains("terminal prompts disabled") {
+            let url = args
+                .iter()
+                .find(|a| a.contains("://"))
+                .copied()
+                .unwrap_or("the repository");
+            return Err(Error::msg(format!(
+                "{url} doesn't exist or isn't public (git asked for credentials)"
+            )));
+        }
         return Err(Error::msg(format!(
             "Command failed with exit code {}: {program} {}\n\n{}",
             output.status.code().unwrap_or(1),
@@ -143,6 +162,19 @@ fn run(program: &str, args: &[&str], cwd: Option<&str>) -> Result<String> {
 }
 
 /// Clone (or refresh) a repository into the cache and check out `reference`.
+/// The lock for one cache directory, so only one git runs in it at a time.
+fn cache_lock(dir: &str) -> std::sync::Arc<std::sync::Mutex<()>> {
+    static LOCKS: LazyLock<
+        std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<std::sync::Mutex<()>>>>,
+    > = LazyLock::new(Default::default);
+    LOCKS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(dir.to_string())
+        .or_default()
+        .clone()
+}
+
 fn git_fetch(url: &str, reference: Option<&str>) -> Result<(String, String)> {
     git_fetch_into(&cache_dir(), url, reference)
 }
@@ -157,7 +189,23 @@ fn git_fetch_into(cache: &str, url: &str, reference: Option<&str>) -> Result<(St
         &crate::core::place::sha256(format!("{url}@{}", reference.unwrap_or("default")).as_bytes())
             [..16],
     );
-    if fsx::exists(&path::join2(&dir, ".git")) {
+    // Marketplace entries are fetched in parallel, and several can share a repository.
+    let lock = cache_lock(&dir);
+    let _held = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let pinned = reference.filter(|r| SHA.is_match(r));
+    let have_pinned = pinned.is_some_and(|sha| {
+        fsx::exists(&path::join2(&dir, ".git"))
+            && run(
+                "git",
+                &["cat-file", "-e", &format!("{sha}^{{commit}}")],
+                Some(&dir),
+            )
+            .is_ok()
+    });
+    if let (true, Some(sha)) = (have_pinned, pinned) {
+        // A commit never changes, so one already fetched needs no network.
+        run("git", &["checkout", "--detach", "-q", sha], Some(&dir))?;
+    } else if fsx::exists(&path::join2(&dir, ".git")) {
         // What was fetched, not the local branch of that name, which stays where the
         // first clone left it.
         let mut args = vec!["fetch", "--depth", "1", "origin"];
@@ -199,6 +247,8 @@ fn npm_fetch(package: &str, version: Option<&str>) -> Result<(String, String)> {
         None => package.to_string(),
     };
     let dir = cache_dir_for(&format!("npm:{spec}"));
+    let lock = cache_lock(&dir);
+    let _held = lock.lock().unwrap_or_else(|e| e.into_inner());
     let package_dir = path::join2(&dir, "package");
     // A pinned version is immutable; an unpinned spec re-fetches to pick up a publish.
     if let Some(v) = version
@@ -450,6 +500,52 @@ mod tests {
 
         std::fs::remove_dir_all(&root).unwrap();
         assert_eq!(sha, first);
+    }
+
+    #[test]
+    fn a_pinned_commit_already_fetched_needs_no_upstream() {
+        let root = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-git-test-")).unwrap();
+        let (url, first, _) = repo_with_tag(&root);
+        run(
+            "git",
+            &["config", "uploadpack.allowAnySHA1InWant", "true"],
+            Some(&path::join2(&root, "upstream")),
+        )
+        .unwrap();
+        let cache = path::join2(&root, "cache");
+        git_fetch_into(&cache, &url, Some(&first)).unwrap();
+        std::fs::remove_dir_all(path::join2(&root, "upstream")).unwrap();
+
+        let (_, sha) = git_fetch_into(&cache, &url, Some(&first)).unwrap();
+
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(sha, first);
+    }
+
+    #[test]
+    fn one_commit_fetched_from_many_threads_at_once_succeeds_everywhere() {
+        let root = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-git-test-")).unwrap();
+        let (url, first, _) = repo_with_tag(&root);
+        run(
+            "git",
+            &["config", "uploadpack.allowAnySHA1InWant", "true"],
+            Some(&path::join2(&root, "upstream")),
+        )
+        .unwrap();
+        let cache = path::join2(&root, "cache");
+
+        let shas: Vec<String> = std::thread::scope(|s| {
+            let handles: Vec<_> = (0..8)
+                .map(|_| s.spawn(|| git_fetch_into(&cache, &url, Some(&first)).map(|(_, sha)| sha)))
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap().unwrap())
+                .collect()
+        });
+
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(shas, vec![first; 8]);
     }
 
     #[test]

@@ -198,9 +198,9 @@ exit 0
 |   warn  cursor: MCP server api reads Claude Code's ${user_config.*} values, which Cursor doesn't fill in
 |   warn  cursor: Cursor can't run Claude Code mods (hooks modules); left out
 |   warn  cursor: Cursor has no Notification hook event; left out
+| gemini: skills/hello from "greetings" left out; "examples" already has it, and gemini has one directory for every plugin's
 | claude: "xcode": a command source needs Claude Code 2.1.229 or later (have 2.1.200); left out
 | cursor: "xcode" is listed only for claude
-| gemini: skills/hello from "greetings" left out; "examples" already has it, and gemini has one directory for every plugin's
 | gemini: "xcode" is listed only for claude
 + work/old/claude/.claude-plugin/marketplace.json
 | {
