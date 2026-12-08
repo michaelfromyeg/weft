@@ -10,10 +10,12 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: Swatinem/rust-cache@v2
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
     - run: cargo build --release -p weft --locked
       shell: bash
     # Exits non-zero when the deterministic tier fails -> the step (and job) fails,
     # blocking the publish. Harnesses absent on the runner are reported UNTESTED.
-    - run: ./target/release/weft publish "${{ inputs.plugin-dir }}"
+    - run: ./target/release/weft publish "${PLUGIN_DIR}"
       shell: bash
+      env:
+        PLUGIN_DIR: ${{ inputs.plugin-dir }}
