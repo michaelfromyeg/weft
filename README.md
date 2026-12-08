@@ -32,17 +32,15 @@ brew install michaelfromyeg/tap/weft    # macOS and Linux; one small static bina
 ```
 
 Or download a binary from the [releases](https://github.com/michaelfromyeg/weft/releases),
-or build from source with `cargo install --path crates/weft`. Weft 1.x was a TypeScript
-CLI on npm (`@michaelfromyeg/weft-cli`); 2.0 is the same CLI in Rust, and everything it
-writes is byte-identical, so upgrading changes nothing on disk.
+or build from source with `cargo install --path crates/weft`.
 
 ## Quickstart
 
 ```sh
 weft init my-plugin              # scaffold weft.yaml + a sample skill
 weft validate my-plugin          # static validation (the "valid" badge)
-weft build my-plugin --out out   # compile to harness manifests
-weft install my-plugin --scope project   # place files + write weft.lock
+weft build my-plugin --out out   # compile to every harness's plugin format
+weft apply my-plugin             # or write it straight into each harness's config
 ```
 
 To work on weft itself, see [AGENTS.md](AGENTS.md):
@@ -51,43 +49,77 @@ To work on weft itself, see [AGENTS.md](AGENTS.md):
 cargo run -p weft -- validate fixtures/sample-plugin
 ```
 
-## Status
-
-All four phases are implemented and tested. A plugin
-compiles to every harness's native manifests with zero hand-written JSON, passes
-`claude plugin validate --strict`, installs with a content-addressed `weft.lock`, and is
-proven end-to-end against a real headless Claude (see the [demo](docs/demo.md)).
-
-- Phase 0: the compile loop (Claude Code).
-- Phase 1: all five adapters plus evals (real headless drivers, honest UNTESTED,
-  Copilot trace->output degradation), plus remote resolver, dependencies, secrets, `weft update`.
-- Phase 2: the index (build + MCP-Registry federation), `valid`/`tested` badges,
-  the `weft publish` deterministic gate plus a CI action.
-- Phase 3: judge + differential evals + baselines, security scan, ed25519 signing
-  (`signed` badge), and managed-mode install gating.
-
-See [docs/roadmap.md](docs/roadmap.md) for the per-criterion acceptance status.
-
 ## Performance
 
-weft is one static binary, so a command costs a few milliseconds rather than a
-JavaScript runtime's startup. Measured with [hyperfine](https://github.com/sharkdp/hyperfine)
-on an Apple M6 (Dec 2026), against weft 1.6.0 (the last TypeScript release, built with Bun):
+weft is one static binary: a command takes a few milliseconds. Measured with
+[hyperfine](https://github.com/sharkdp/hyperfine) on an Apple M6 (Dec 2026):
 
-| Command | 1.6.0 | 2.x | Peak memory, 1.6.0 -> 2.x |
+| Command | Time | Peak memory |
+|---|---|---|
+| `weft --version` | 2 ms | 3 MiB |
+| `weft validate` (the sample plugin) | 2 ms | 6 MiB |
+| `weft build` (the sample plugin, 9 targets) | 5 ms | 7 MiB |
+| `weft import` (EveryInc/every-marketplace) | 43 ms | 14 MiB |
+
+Building whole marketplaces for all 9 targets:
+
+| Marketplace | Plugins | Files written | Time | Peak memory |
+|---|---|---|---|---|
+| anthropics/skills | 5 | 4,200 | 0.31 s | 130 MiB |
+| EveryInc/every-marketplace | 1 | 4,600 | 0.35 s | 73 MiB |
+| anthropics/claude-plugins-community | 2,280 | 493,000 | 70 s | 1.3 GiB |
+
+Nearly all of the community catalog's plugins live in their own repositories. weft fetches
+and compiles them 8 at a time and writes each plugin's files as soon as it is compiled,
+so memory stays bounded; the time above is with those repositories already cached, and
+is mostly refetching the ones that aren't pinned to a commit.
+
+## Tested on real marketplaces
+
+Each of these was imported with `weft import`, checked with `weft validate`, built for
+all 9 targets, and the result checked by the harnesses themselves: `claude plugin
+validate` (Claude Code 2.1.332) on the Claude output, and `codex plugin marketplace add`
+(Codex 0.174) on the Codex output (Dec 2026).
+
+| Repository | Format | Plugins | Result |
 |---|---|---|---|
-| `weft --version` | 77 ms | 2 ms | 91 -> 3 MiB |
-| `weft validate` (sample plugin) | 78 ms | 2 ms | 87 -> 6 MiB |
-| `weft build` (sample plugin, 9 targets) | 84 ms | 5 ms | 88 -> 7 MiB |
-| `weft import` (EveryInc/every-marketplace) | 78 ms | 45 ms | 86 -> 14 MiB |
+| [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) | Claude | 316 | passes |
+| [anthropics/claude-plugins-community](https://github.com/anthropics/claude-plugins-community) | Claude | 2,280 | builds; 182 plugins left out (1) |
+| [anthropics/skills](https://github.com/anthropics/skills) | Claude | 5 | passes |
+| [anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins) | Claude | 123 | passes |
+| [anthropics/financial-services-plugins](https://github.com/anthropics/financial-services-plugins) | Claude | 19 | passes |
+| [openai/plugins](https://github.com/openai/plugins) | Codex | 65 | builds (2) |
+| [openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc) | Claude | 1 | passes |
+| [cursor/plugins](https://github.com/cursor/plugins) | Cursor, Claude | 269 | passes |
+| [github/awesome-copilot](https://github.com/github/awesome-copilot) | Copilot | 259 | passes |
+| [obra/superpowers](https://github.com/obra/superpowers) | Claude | 1 | passes |
+| [obra/superpowers-marketplace](https://github.com/obra/superpowers-marketplace) | Claude | 10 | builds (3) |
+| [wshobson/agents](https://github.com/wshobson/agents) | Claude | 93 | passes |
+| [EveryInc/every-marketplace](https://github.com/EveryInc/every-marketplace) | Claude | 1 | passes |
+| [davepoon/claude-code-subagents-collection](https://github.com/davepoon/claude-code-subagents-collection) | Claude | 295 | builds (3) |
+| [jeremylongshore/claude-code-plugins-plus-skills](https://github.com/jeremylongshore/claude-code-plugins-plus-skills) | Claude | 428 | builds (3) |
+| [TheBushidoCollective/han](https://github.com/TheBushidoCollective/han) | Claude | 340 | passes |
+| [alirezarezvani/claude-skills](https://github.com/alirezarezvani/claude-skills) | Claude | 121 | passes |
+| [ruvnet/ruflo](https://github.com/ruvnet/ruflo) | Claude | 49 | passes (4) |
+| [trailofbits/skills](https://github.com/trailofbits/skills) | Claude | 47 | passes |
+| [Piebald-AI/claude-code-lsps](https://github.com/Piebald-AI/claude-code-lsps) | Claude | 38 | passes (5) |
+| [karanb192/claude-code-hooks](https://github.com/karanb192/claude-code-hooks) | Claude | 22 | passes |
+| [data-goblin/power-bi-agentic-development](https://github.com/data-goblin/power-bi-agentic-development) | Claude | 14 | passes |
+| [gmickel/flow-next](https://github.com/gmickel/flow-next) | Claude | 2 | passes |
+| [zai-org/zai-coding-plugins](https://github.com/zai-org/zai-coding-plugins) | Claude | 2 | passes |
+| [mksglu/context-mode](https://github.com/mksglu/context-mode) | Claude | 1 | passes |
+| [OthmanAdi/planning-with-files](https://github.com/OthmanAdi/planning-with-files) | Claude | 1 | passes |
+| [ComposioHQ/awesome-claude-skills](https://github.com/ComposioHQ/awesome-claude-skills) | none | - | not a plugin or marketplace (6) |
 
-Building a large marketplace for all 9 targets: EveryInc/every-marketplace (514 files)
-takes 0.36 s and 75 MiB, anthropics/skills (469 files, 5 plugins) 0.36 s and 132 MiB.
-1.6.0 can't build the first: two targets write different files to one path.
-anthropics/claude-plugins-community, about 1,200 plugins nearly all fetched from their
-own repositories, builds in about 2 minutes with an already-filled fetch cache, peaking
-at 1.5 GB; remote plugins are fetched and compiled 8 at a time, and each plugin's files
-are written as soon as it is compiled.
+1. 95 point at repositories that are gone or private, 7 at commits no longer in their
+   repository, and the rest have skills without a description or with invalid YAML
+   frontmatter. Each is reported with its reason and the rest of the catalog builds.
+2. Codex refuses the catalog's own name, `openai-curated`, as reserved for OpenAI.
+3. Claude Code rejects some of the catalog's plugin names (`claude-*` is reserved for
+   Anthropic) in the original too; everything else validates.
+4. Claude Code rejects the original catalog; it accepts weft's build of it.
+5. Its LSP servers have no equivalent in other harnesses; weft reports them.
+6. A folder of skills with no manifest, which Claude Code doesn't load as a plugin either.
 
 ## Documentation
 
@@ -100,14 +132,13 @@ are written as soon as it is compiled.
 - [Authoring plugins](docs/authoring.md): the `weft.yaml` / `marketplace.yaml` / `cases.yaml` reference.
 - [Writing an adapter](docs/writing-adapters.md): adding a harness.
 - [Harness research](docs/harness-research.md): verified facts per harness (mid-2026).
-- [Roadmap](docs/roadmap.md): phased build plan and acceptance status.
 
 ## Repository layout
 
 ```
 crates/
   weft/            the `weft` CLI and library
-    src/schema/      the manifests: zod-compatible validation, JSON Schema export
+    src/schema/      the manifests: validation, JSON Schema export
     src/core/        compile pipeline, resolver, deps, secrets, lockfile, signing,
                      managed mode, namespacing, apply
     src/adapters/    one module per harness (claude, codex, cursor, copilot, opencode,
@@ -128,8 +159,7 @@ examples/
 ## Toolchain
 
 Rust (one crate, `crates/weft`), with clap, serde_json and saphyr. The golden corpus in
-`golden/` checks every command end to end; see [docs/rust-port.md](docs/rust-port.md)
-for how the TypeScript became Rust without changing a byte of output.
+`golden/` checks every command end to end.
 
 ## License
 
