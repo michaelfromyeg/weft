@@ -76,7 +76,7 @@ $ weft import native --from claude --out imported --namespace com.example
 exit 0
 -- stdout
 | Imported marketplace "all-kinds" -> imported/marketplace.yaml
-|   plugin "all-kinds" -> imported/plugins/all-kinds (4 component file(s))
+|   plugin "all-kinds" -> imported/plugins/all-kinds (6 component file(s))
 |   next: weft build imported
 + work/imported/marketplace.yaml
 | name: all-kinds
@@ -99,6 +99,13 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
++ work/imported/plugins/all-kinds/hooks/demo-hook.sh
+| #!/bin/sh
+| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
+| echo "hook-ran" > "${1:-hook.marker}"
++ work/imported/plugins/all-kinds/hooks/demo-pass.sh
+| #!/bin/sh
+| echo "passthrough-ran" > "${1:-pass.marker}"
 + work/imported/plugins/all-kinds/mcp/demo-mcp/server.json
 | {
 |   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
@@ -133,13 +140,15 @@ exit 0
 |   - skill: skills/demo-skill
 |   - agent: agents/demo-agent.md
 |   - command: commands/demo-command.md
+|   - hook: hooks/demo-hook.sh
+|   - hook: hooks/demo-pass.sh
 |   - mcp: mcp/demo-mcp
 
 $ weft build imported --target claude --out again --no-harness-check
 exit 0
 -- stdout
 | Built marketplace all-kinds (1 plugins) -> again/
-|   claude: 6 files
+|   claude: 8 files
 + work/again/claude/.claude-plugin/marketplace.json
 | {
 |   "name": "all-kinds",
@@ -186,6 +195,13 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
++ work/again/claude/plugins/all-kinds/hooks/demo-hook.sh
+| #!/bin/sh
+| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
+| echo "hook-ran" > "${1:-hook.marker}"
++ work/again/claude/plugins/all-kinds/hooks/demo-pass.sh
+| #!/bin/sh
+| echo "passthrough-ran" > "${1:-pass.marker}"
 + work/again/claude/plugins/all-kinds/mcp/demo-mcp/server.json
 | {
 |   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",

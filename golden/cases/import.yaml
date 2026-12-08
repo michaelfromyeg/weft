@@ -89,3 +89,68 @@
   steps:
     - weft: import native --out imported
     - weft: build imported --target claude --out again --no-harness-check
+
+- name: claude-hooks
+  files:
+    work/native/.claude-plugin/plugin.json: |
+      {
+        "name": "guarded",
+        "version": "1.0.0",
+        "description": "A Claude plugin with hooks in every form the plugin format allows.",
+        "hooks": [
+          "./extra-hooks.json",
+          { "Stop": [{ "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/notify.sh" }] }] }
+        ]
+      }
+    work/native/hooks/hooks.json: |
+      {
+        "hooks": {
+          "PreToolUse": [
+            { "matcher": "Bash", "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/guard.sh", "timeout": 10 }] }
+          ],
+          "UserPromptSubmit": [
+            { "hooks": [{ "type": "prompt", "prompt": "Is this request safe?" }] }
+          ]
+        }
+      }
+    work/native/hooks/guard.sh: |
+      #!/bin/sh
+      exit 0
+    work/native/extra-hooks.json: |
+      { "hooks": { "PreToolUse": [{ "matcher": "Edit", "hooks": [{ "type": "command", "command": "echo edit" }] }] } }
+    work/native/scripts/notify.sh: |
+      #!/bin/sh
+      echo done
+  steps:
+    - weft: import native --out imported --namespace com.me
+    - weft: build imported --target claude --no-harness-check
+
+- name: claude-plugin-root
+  files:
+    work/native/.claude-plugin/marketplace.json: |
+      {
+        "name": "rooted",
+        "owner": { "name": "Me" },
+        "metadata": { "pluginRoot": "./plugins" },
+        "plugins": [
+          { "name": "formatter", "source": "formatter" },
+          { "name": "linter", "source": "./tools/linter" }
+        ]
+      }
+    work/native/plugins/formatter/.claude-plugin/plugin.json: |
+      { "name": "formatter", "version": "1.0.0", "description": "Formats the code it is given." }
+    work/native/plugins/formatter/commands/format.md: |
+      ---
+      description: Format the current file.
+      ---
+      Format it.
+    work/native/tools/linter/.claude-plugin/plugin.json: |
+      { "name": "linter", "version": "1.0.0", "description": "Lints the code it is given." }
+    work/native/tools/linter/commands/lint.md: |
+      ---
+      description: Lint the current file.
+      ---
+      Lint it.
+  steps:
+    - weft: import native --out imported --namespace com.me
+    - weft: build imported --target claude --no-harness-check
