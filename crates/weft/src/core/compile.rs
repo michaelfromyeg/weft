@@ -100,3 +100,166 @@ pub fn lint(plugin_dir: &str) -> Result<(FetchedPlugin, StaticPass)> {
     let pass = static_pass(&fb)?;
     Ok((fb, pass))
 }
+
+/// An emitted artifact tagged with the canonical component it came from.
+#[derive(Debug, Clone)]
+pub struct TaggedArtifact {
+    pub component_id: String,
+    pub artifact: crate::kit::Artifact,
+}
+
+/// Everything one adapter produced for one plugin.
+pub struct TargetOutput<'r> {
+    pub target: &'static str,
+    pub adapter: &'r dyn crate::kit::HarnessAdapter,
+    /// Plugin-root-relative artifacts: components, then the plugin manifest.
+    pub artifacts: Vec<TaggedArtifact>,
+}
+
+pub struct CompileResult<'r> {
+    pub fb: FetchedPlugin,
+    /// `{namespace}/{name}`.
+    pub id: String,
+    /// The components compiled: the piecemeal selection, or all of them.
+    pub components: Vec<ResolvedComponent>,
+    pub aliases: Vec<(String, String)>,
+    pub diagnostics: Diagnostics,
+    pub targets: Vec<TargetOutput<'r>>,
+}
+
+/// Run each adapter over the plugin (spec §9.1 steps 1-5). Plugin problems are
+/// accumulated in `diagnostics`; callers fail closed when there are errors.
+pub fn compile<'r>(
+    fb: FetchedPlugin,
+    registry: &'r crate::adapters::Registry,
+    targets: Option<&[String]>,
+    only: Option<&[String]>,
+) -> Result<CompileResult<'r>> {
+    let pass = static_pass(&fb)?;
+    let StaticPass {
+        id,
+        mut diagnostics,
+        aliases,
+        resolved,
+    } = pass;
+
+    let only = only.filter(|o| !o.is_empty());
+    if let Some(only) = only {
+        let mut seen = Vec::new();
+        for leaf in only {
+            if seen.contains(leaf) {
+                continue;
+            }
+            seen.push(leaf.clone());
+            if !resolved.iter().any(|r| &r.leaf == leaf) {
+                let available: Vec<&str> = resolved.iter().map(|r| r.leaf.as_str()).collect();
+                diagnostics.error(
+                    "only",
+                    format!(
+                        "component \"{leaf}\" not found; available: {}",
+                        available.join(", ")
+                    ),
+                );
+            }
+        }
+    }
+    let selected: Vec<ResolvedComponent> = match only {
+        Some(only) => resolved
+            .iter()
+            .filter(|r| only.contains(&r.leaf))
+            .cloned()
+            .collect(),
+        None => resolved.clone(),
+    };
+    let mut plugin = fb.plugin.clone();
+    if only.is_some() {
+        plugin.components = selected.iter().map(|r| r.component.clone()).collect();
+    }
+    let aliases: Vec<(String, String)> = match only {
+        Some(_) => aliases
+            .into_iter()
+            .filter(|(_, cid)| selected.iter().any(|r| &r.id == cid))
+            .collect(),
+        None => aliases,
+    };
+    let reverse_aliases: Vec<(String, String)> = aliases
+        .iter()
+        .map(|(leaf, cid)| (cid.clone(), leaf.clone()))
+        .collect();
+
+    let all_targets: Vec<String> = registry.targets().iter().map(|t| t.to_string()).collect();
+    let requested: Vec<String> = targets.map_or(all_targets, |t| t.to_vec());
+    let mut outputs = Vec::new();
+    for target in &requested {
+        let Some(adapter) = registry.get(target) else {
+            if targets.is_some() {
+                diagnostics.warn(
+                    target,
+                    format!("no adapter registered for target \"{target}\""),
+                );
+            }
+            continue;
+        };
+        let ctx = crate::kit::PluginCtx {
+            plugin: &plugin,
+            fb: &fb,
+            reverse_aliases: reverse_aliases.clone(),
+        };
+        let mut artifacts = Vec::new();
+        for rc in &selected {
+            if !rc
+                .component
+                .targets_of(crate::schema::TARGETS)
+                .iter()
+                .any(|t| t == target)
+            {
+                continue;
+            }
+            for artifact in adapter.transform(&rc.component, &ctx)? {
+                artifacts.push(TaggedArtifact {
+                    component_id: rc.id.clone(),
+                    artifact,
+                });
+            }
+        }
+        for artifact in adapter.emit_manifest(&plugin, &ctx)? {
+            artifacts.push(TaggedArtifact {
+                component_id: id.clone(),
+                artifact,
+            });
+        }
+        outputs.push(TargetOutput {
+            target: adapter.target(),
+            adapter,
+            artifacts,
+        });
+    }
+
+    // `fb` keeps every component; only the adapters saw the piecemeal selection.
+    Ok(CompileResult {
+        fb,
+        id,
+        components: selected,
+        aliases,
+        diagnostics,
+        targets: outputs,
+    })
+}
+
+/// A one-entry marketplace wrapping a single plugin, for a plugin's own build.
+pub fn synth_marketplace(plugin: &crate::schema::Plugin) -> crate::kit::ResolvedMarketplace {
+    let description = plugin.description.clone().filter(|d| !d.is_empty());
+    crate::kit::ResolvedMarketplace {
+        name: plugin.name.clone(),
+        owner: plugin.owner.clone(),
+        description: description.clone(),
+        entries: vec![crate::kit::CatalogEntry {
+            name: plugin.name.clone(),
+            source: format!("./plugins/{}", plugin.name),
+            description,
+            version: Some(plugin.version.clone()),
+            category: None,
+            tags: None,
+        }],
+    }
+}

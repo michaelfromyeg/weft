@@ -19,6 +19,7 @@ json5 = "1.3"
 regex = "1.13"
 saphyr-parser = "0.4"
 serde = { version = "1", features = ["derive"] }
+sha2 = "0.11"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 
 [lints]
