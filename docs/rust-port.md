@@ -13,7 +13,9 @@ existing keys and signatures. So every file weft writes, and every hash it recor
 byte-identical to 1.x, and CLI messages are the same too. The exceptions are `--help`
 and argument-parsing errors, which now come from clap, and a few third-party parser
 error messages (serde_json's wording instead of JavaScriptCore's for a malformed
-`server.json`, for example).
+`server.json`, for example). `weft import` was fixed after the port and no longer
+matches 1.x: a marketplace imports its plugins, and native values are type-checked
+rather than copied with JavaScript's semantics.
 
 The modules that make this possible, and that new code should use for anything weft
 writes:
