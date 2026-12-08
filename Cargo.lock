@@ -1525,7 +1525,7 @@ dependencies = [
  "clap",
  "ed25519-dalek",
  "fancy-regex 0.21.0",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "globset",
  "json5",
  "jsonschema",
