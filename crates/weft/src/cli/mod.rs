@@ -157,6 +157,42 @@ enum Command {
         #[arg(long)]
         into: Option<String>,
     },
+    /// Run a component's evals against the real harnesses (reports UNTESTED honestly)
+    Eval {
+        /// Plugin directory
+        #[arg(default_value = ".")]
+        dir: String,
+        /// Only eval this component leaf name
+        #[arg(long)]
+        component: Option<String>,
+        /// Restrict to these harnesses (comma-separated)
+        #[arg(long)]
+        harness: Option<String>,
+        /// Vibes A/B: run each case against this git ref (or dir) and the working tree, side by side
+        #[arg(long)]
+        compare: Option<String>,
+    },
+    /// Run the deterministic publish gate (static valid + trace/output evals)
+    Publish {
+        /// Plugin directory
+        #[arg(default_value = ".")]
+        dir: String,
+        /// Snapshot eval scores into evals/.baselines/ for the next release
+        #[arg(long)]
+        snapshot: bool,
+    },
+    /// Build a metadata index from plugin dirs (optionally federating the MCP Registry)
+    Index {
+        /// Plugin directories
+        #[arg(default_value = ".")]
+        dirs: Vec<String>,
+        /// Output index file
+        #[arg(long, default_value = "index.json")]
+        out: String,
+        /// Ingest the MCP Registry (GET /v0.1/servers)
+        #[arg(long)]
+        federate: bool,
+    },
     /// Re-resolve refs, recompile, and re-place only artifacts whose hash changed
     Update {
         /// Plugin directory
@@ -326,6 +362,23 @@ fn run(command: Command) -> Result<()> {
             target,
             cwd,
         } => update(&dir, &scope, target.as_deref(), cwd),
+        Command::Eval {
+            dir,
+            component,
+            harness,
+            compare,
+        } => eval(
+            &dir,
+            component.as_deref(),
+            harness.as_deref(),
+            compare.as_deref(),
+        ),
+        Command::Publish { dir, snapshot } => publish(&dir, snapshot),
+        Command::Index {
+            dirs,
+            out,
+            federate,
+        } => index(&dirs, &out, federate),
     }
 }
 
@@ -556,45 +609,9 @@ fn install_scope(scope: &str) -> Scope {
     }
 }
 
-/// The harness CLI each target's headless driver runs, for detecting it.
-fn driver_binary(target: &str) -> Option<&'static str> {
-    match target {
-        "claude" => Some("claude"),
-        "codex" => Some("codex"),
-        "cursor" => Some("cursor-agent"),
-        "copilot" => Some("copilot"),
-        "opencode" => Some("opencode"),
-        _ => None,
-    }
-}
-
-/// Whether `<bin> --version` exits 0 within ten seconds.
+/// Whether the target's headless driver can run here (its CLI answers `--version`).
 fn harness_available(target: &str) -> bool {
-    let Some(bin) = driver_binary(target) else {
-        return false;
-    };
-    let Ok(mut child) = std::process::Command::new(bin)
-        .arg("--version")
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-    else {
-        return false;
-    };
-    let start = std::time::Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return status.success(),
-            Ok(None) if start.elapsed() < std::time::Duration::from_secs(10) => {
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            _ => {
-                let _ = child.kill();
-                return false;
-            }
-        }
-    }
+    crate::eval::driver_for(target).is_some_and(|d| d.available())
 }
 
 /// What runs and on whose authority, shown before a first install (spec §11).
@@ -1196,5 +1213,207 @@ fn unapply(id: Option<&str>, dry_run: bool, scope: &str, into: Option<&str>) -> 
     );
     print_apply_actions(&actions, &base, scope);
     log::info(&format!("{id}: {} change(s)", actions.len()));
+    Ok(())
+}
+
+/// The "before" side of a vibes comparison: an existing path is used as the older
+/// plugin dir; anything else is a git ref, checked out into a throwaway worktree.
+struct CompareDir {
+    dir: String,
+    /// (repo root, worktree) to remove afterwards.
+    worktree: Option<(String, String)>,
+}
+
+/// `git <args>` with stderr discarded, failing the way `execFileSync` reported it.
+fn git_output(args: &[&str]) -> Result<String> {
+    let output = std::process::Command::new("git")
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output();
+    match output {
+        Ok(o) if o.status.success() => Ok(String::from_utf8_lossy(&o.stdout).into_owned()),
+        _ => Err(Error::msg(format!(
+            "Command failed: git {}",
+            args.join(" ")
+        ))),
+    }
+}
+
+fn resolve_compare_dir(reference: &str, current_dir: &str) -> Result<CompareDir> {
+    if crate::core::fsx::exists(reference) {
+        return Ok(CompareDir {
+            dir: reference.to_string(),
+            worktree: None,
+        });
+    }
+    let repo_root = crate::js::trim(&git_output(&[
+        "-C",
+        current_dir,
+        "rev-parse",
+        "--show-toplevel",
+    ])?)
+    .to_string();
+    let rel = path::relative(&repo_root, &path::resolve1(current_dir));
+    let wt = crate::core::fsx::mkdtemp(&path::join2(
+        &crate::core::fsx::tmpdir(),
+        "weft-compare-wt-",
+    ))
+    .map_err(|e| Error::msg(e.to_string()))?;
+    git_output(&[
+        "-C", &repo_root, "worktree", "add", "--detach", &wt, reference,
+    ])?;
+    Ok(CompareDir {
+        dir: path::join2(&wt, &rel),
+        worktree: Some((repo_root, wt)),
+    })
+}
+
+impl CompareDir {
+    fn cleanup(&self) {
+        if let Some((repo_root, wt)) = &self.worktree {
+            let _ = git_output(&["-C", repo_root, "worktree", "remove", "--force", wt]);
+            let _ = std::fs::remove_dir_all(wt);
+        }
+    }
+}
+
+fn eval(
+    dir: &str,
+    component: Option<&str>,
+    harness: Option<&str>,
+    compare: Option<&str>,
+) -> Result<()> {
+    use crate::eval::{EvalFile, RunEvalOptions, compare_versions, discover_evals, run_eval};
+    let registry = adapters::registry();
+    let component = component.filter(|c| !c.is_empty());
+    let discovered: Vec<_> = discover_evals(dir)?
+        .into_iter()
+        .filter(|d| component.is_none_or(|c| d.component_leaf == c))
+        .collect();
+    if discovered.is_empty() {
+        log::info("No evals found (a component adds them with an `evals:` file).");
+        return Ok(());
+    }
+    let only_harness = parse_list(harness);
+    let filter_harnesses = |ef: &EvalFile| match &only_harness {
+        Some(only) => EvalFile {
+            harnesses: ef
+                .harnesses
+                .iter()
+                .filter(|h| only.contains(h))
+                .cloned()
+                .collect(),
+            ..ef.clone()
+        },
+        None => ef.clone(),
+    };
+
+    // Vibes A/B: each case's before (a git ref or dir) vs after (the working tree).
+    if let Some(reference) = compare.filter(|c| !c.is_empty()) {
+        let before = resolve_compare_dir(reference, dir)?;
+        let outcome = discovered.iter().try_for_each(|d| {
+            let reports = compare_versions(
+                &filter_harnesses(&d.eval_file),
+                &d.component_leaf,
+                &before.dir,
+                dir,
+                &registry,
+            )?;
+            report::print_comparison(&d.component_leaf, reference, &reports);
+            Ok(())
+        });
+        before.cleanup();
+        return outcome;
+    }
+
+    let mut any_fail = false;
+    for d in &discovered {
+        let report = run_eval(&RunEvalOptions {
+            eval_file: &filter_harnesses(&d.eval_file),
+            plugin_dir: dir,
+            component_leaf: &d.component_leaf,
+            registry: &registry,
+            snapshot_baselines: false,
+        })?;
+        report::print_eval_report(&report);
+        any_fail |= report.any_tested_failure();
+    }
+    if any_fail {
+        std::process::exit(1);
+    }
+    Ok(())
+}
+
+fn publish(dir: &str, snapshot: bool) -> Result<()> {
+    let res = crate::index::publish_check(dir, &adapters::registry(), snapshot)?;
+    log::data(&json!({
+        "id": res.id,
+        "version": res.version,
+        "ok": res.ok,
+        "valid": res.valid,
+        "scanClean": res.scan.clean,
+        "badges": res.badges,
+        "harnessCoverage": res.harness_coverage,
+    }));
+    log::info(&format!("Publish check: {}@{}", res.id, res.version));
+    if !res.diagnostics.is_empty() {
+        report::print_diagnostics(&res.diagnostics);
+    }
+    log::info(&format!(
+        "  valid: {}",
+        if res.valid { "yes" } else { "NO" }
+    ));
+    log::info(&format!(
+        "  scan: {}",
+        if res.scan.clean {
+            "clean".to_string()
+        } else {
+            format!("{} finding(s)", res.scan.findings.len())
+        }
+    ));
+    let or_none = |items: Vec<&str>| {
+        if items.is_empty() {
+            "none".to_string()
+        } else {
+            items.join(", ")
+        }
+    };
+    log::info(&format!("  badges: {}", or_none(res.badges.clone())));
+    log::info(&format!(
+        "  harness coverage: {}",
+        or_none(res.harness_coverage.iter().map(String::as_str).collect())
+    ));
+    for r in &res.eval_reports {
+        report::print_eval_report(r);
+    }
+    if !res.ok {
+        log::error("\nPublish BLOCKED: the deterministic tier failed.");
+        std::process::exit(1);
+    }
+    log::info("\nPublish gate passed.");
+    Ok(())
+}
+
+fn index(dirs: &[String], out: &str, federate: bool) -> Result<()> {
+    use crate::index::{
+        DEFAULT_REGISTRY, fetch_mcp_registry, index_from_plugin_dirs, serialize_index,
+    };
+    let mut index = index_from_plugin_dirs(dirs)?;
+    if federate {
+        let servers = fetch_mcp_registry(DEFAULT_REGISTRY, 30)?;
+        index = crate::index::federate(&index, &servers, &crate::core::lockfile::now_iso());
+    }
+    std::fs::write(out, serialize_index(&index))
+        .map_err(|e| Error::msg(crate::core::fsx::node_error(&e, "open", out)))?;
+    let plugins = index["plugins"].as_array().map_or(0, Vec::len);
+    let federated = index["federated"].as_array().map_or(0, Vec::len);
+    let fed = if federate {
+        format!(", federated {federated} source(s)")
+    } else {
+        String::new()
+    };
+    log::data(&json!({ "plugins": plugins, "federated": federated, "out": out }));
+    log::info(&format!("Wrote index ({plugins} plugins{fed}) -> {out}"));
     Ok(())
 }

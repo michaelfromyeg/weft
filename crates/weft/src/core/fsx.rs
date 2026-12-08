@@ -93,3 +93,15 @@ pub fn write(path: &str, contents: &[u8]) -> io::Result<()> {
 pub fn exists(path: &str) -> bool {
     Path::new(path).exists()
 }
+
+/// An I/O error as Node's `fs` words it (`ENOENT: no such file or directory, open
+/// 'p'`), since weft prints those messages.
+pub fn node_error(e: &io::Error, syscall: &str, path: &str) -> String {
+    match e.kind() {
+        io::ErrorKind::NotFound => format!("ENOENT: no such file or directory, {syscall} '{path}'"),
+        io::ErrorKind::PermissionDenied => format!("EACCES: permission denied, {syscall} '{path}'"),
+        io::ErrorKind::IsADirectory => "EISDIR: illegal operation on a directory, read".into(),
+        io::ErrorKind::NotADirectory => format!("ENOTDIR: not a directory, {syscall} '{path}'"),
+        _ => e.to_string(),
+    }
+}

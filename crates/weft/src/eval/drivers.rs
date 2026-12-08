@@ -1,0 +1,426 @@
+//! Headless drivers for each harness CLI and the parsing of their transcripts. Facts
+//! about each harness's output format are in docs/harness-research.md.
+
+use std::process::Command;
+use std::time::Duration;
+
+use serde_json::Value;
+
+use super::process;
+use crate::js;
+
+/// One tool call seen in a transcript.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolCall {
+    pub name: String,
+}
+
+/// What one headless run did.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Transcript {
+    pub final_text: String,
+    pub tool_calls: Vec<ToolCall>,
+    pub exit_code: i32,
+    /// The harness exposes no tool-call trace, so trace assertions degrade.
+    pub trace_unavailable: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Format {
+    Claude,
+    Codex,
+    Cursor,
+    Copilot,
+    Opencode,
+}
+
+/// A harness CLI weft knows how to run headlessly.
+#[derive(Debug, Clone, Copy)]
+pub struct Driver {
+    pub target: &'static str,
+    pub binary: &'static str,
+    format: Format,
+}
+
+// The allow-list (with acceptEdits) keeps the model answering the prompt rather than
+// freely executing it; `Skill` activates an installed skill and `Task` lets a sub-agent
+// spawn. stream-json with --verbose keeps the tool-call stream for trace assertions.
+const CLAUDE_ALLOWED_TOOLS: &str = "Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task";
+
+const DRIVERS: &[Driver] = &[
+    Driver {
+        target: "claude",
+        binary: "claude",
+        format: Format::Claude,
+    },
+    Driver {
+        target: "codex",
+        binary: "codex",
+        format: Format::Codex,
+    },
+    Driver {
+        target: "cursor",
+        binary: "cursor-agent",
+        format: Format::Cursor,
+    },
+    Driver {
+        target: "copilot",
+        binary: "copilot",
+        format: Format::Copilot,
+    },
+    Driver {
+        target: "opencode",
+        binary: "opencode",
+        format: Format::Opencode,
+    },
+];
+
+/// The built-in headless driver for a target, if there is one.
+pub fn driver_for(target: &str) -> Option<Driver> {
+    DRIVERS.iter().find(|d| d.target == target).copied()
+}
+
+const RUN_TIMEOUT: Duration = Duration::from_secs(120);
+
+impl Driver {
+    /// Whether `<binary> --version` exits 0 within ten seconds.
+    pub fn available(&self) -> bool {
+        process::run(
+            Command::new(self.binary).arg("--version"),
+            Duration::from_secs(10),
+        )
+        .is_ok_and(|f| f.code == Some(0))
+    }
+
+    fn args(&self, prompt: &str) -> Vec<String> {
+        let args: Vec<&str> = match self.format {
+            Format::Claude => vec![
+                "-p",
+                prompt,
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--permission-mode",
+                "acceptEdits",
+                "--allowedTools",
+                CLAUDE_ALLOWED_TOOLS,
+            ],
+            Format::Codex => vec![
+                "exec",
+                "--json",
+                "--dangerously-bypass-approvals-and-sandbox",
+                prompt,
+            ],
+            Format::Cursor => vec!["-p", prompt, "--force", "--output-format", "stream-json"],
+            Format::Copilot => vec!["-p", prompt, "-s", "--allow-all"],
+            Format::Opencode => vec!["run", prompt, "--format", "json"],
+        };
+        args.into_iter().map(String::from).collect()
+    }
+
+    /// Run one prompt headlessly in `cwd`. A transcript the parser can't read is an
+    /// error, as it was in TypeScript (see `parse_lines`).
+    pub fn run(&self, prompt: &str, cwd: &str) -> Result<Transcript, String> {
+        let (stdout, exit_code) = match process::run(
+            Command::new(self.binary)
+                .args(self.args(prompt))
+                .current_dir(cwd),
+            RUN_TIMEOUT,
+        ) {
+            Ok(f) => (f.stdout, f.code.unwrap_or(1)),
+            Err(_) => (String::new(), 1),
+        };
+        let (final_text, tool_calls) = match self.format {
+            Format::Claude => parse_claude_stream(&stdout)?,
+            Format::Codex => parse_codex_stream(&stdout)?,
+            Format::Cursor => parse_cursor_stream(&stdout)?,
+            Format::Opencode => parse_opencode_stream(&stdout)?,
+            // Copilot's `-p` mode has no structured trace, only the final text.
+            Format::Copilot => {
+                return Ok(Transcript {
+                    final_text: js::trim(&stdout).to_string(),
+                    tool_calls: Vec::new(),
+                    exit_code,
+                    trace_unavailable: true,
+                });
+            }
+        };
+        Ok(Transcript {
+            final_text,
+            tool_calls,
+            exit_code,
+            trace_unavailable: false,
+        })
+    }
+}
+
+type Parsed = Result<(String, Vec<ToolCall>), String>;
+
+/// Split NDJSON/JSONL into parsed values, skipping blank and non-JSON lines.
+///
+/// A `null` line is an error: the TypeScript parsers read `evt.type` on every value,
+/// which throws on null, and the runner reported that as the harness's failure.
+fn parse_lines(raw: &str) -> Result<Vec<Value>, String> {
+    let mut out = Vec::new();
+    for line in raw.split('\n') {
+        let t = js::trim(line);
+        if t.is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<Value>(t) {
+            Ok(Value::Null) => return Err("null is not an object (evaluating 'evt.type')".into()),
+            Ok(v) => out.push(v),
+            Err(_) => {}
+        }
+    }
+    Ok(out)
+}
+
+/// A property of a value the way JavaScript reads it: absent on non-objects, and
+/// `null`/`undefined` both count as nullish for `??`.
+fn prop<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
+    v.as_object()?.get(key)
+}
+
+fn non_nullish(v: Option<&Value>) -> Option<&Value> {
+    v.filter(|v| !v.is_null())
+}
+
+fn is_str(v: Option<&Value>, s: &str) -> bool {
+    v.and_then(Value::as_str) == Some(s)
+}
+
+/// `String(value)`, where a missing value is `undefined`.
+fn js_string(v: Option<&Value>) -> String {
+    v.map_or_else(|| "undefined".into(), js::to_string)
+}
+
+/// Claude's `--output-format stream-json --verbose`: tool calls are `tool_use` content
+/// blocks of `assistant` messages; the final text is the `result` event's `result`.
+fn parse_claude_stream(raw: &str) -> Parsed {
+    let mut tool_calls = Vec::new();
+    let mut final_text = String::new();
+    for evt in parse_lines(raw)? {
+        if is_str(prop(&evt, "type"), "assistant") {
+            let content = non_nullish(prop(&evt, "message")).and_then(|m| prop(m, "content"));
+            for block in content.and_then(Value::as_array).into_iter().flatten() {
+                if is_str(prop(block, "type"), "tool_use") {
+                    tool_calls.push(ToolCall {
+                        name: js_string(prop(block, "name")),
+                    });
+                }
+            }
+        } else if is_str(prop(&evt, "type"), "result")
+            && let Some(result) = prop(&evt, "result").and_then(Value::as_str)
+        {
+            final_text = result.to_string();
+        }
+    }
+    Ok((final_text, tool_calls))
+}
+
+/// Codex `exec --json`: tool calls are `item.completed` events by `item.type` (only
+/// completed, so the matching `item.started` isn't counted twice); the final text is
+/// the `agent_message` item.
+fn parse_codex_stream(raw: &str) -> Parsed {
+    let mut tool_calls = Vec::new();
+    let mut final_text = String::new();
+    for evt in parse_lines(raw)? {
+        if !is_str(prop(&evt, "type"), "item.completed") {
+            continue;
+        }
+        let Some(item) = prop(&evt, "item").filter(|i| js::truthy(Some(i))) else {
+            continue;
+        };
+        let kind = js_string(prop(item, "type"));
+        if kind == "agent_message" {
+            if let Some(text) =
+                non_nullish(prop(item, "text")).or_else(|| non_nullish(prop(item, "message")))
+            {
+                final_text = js::to_string(text);
+            }
+        } else if kind != "reasoning" {
+            let name = if kind == "mcp_tool_call" {
+                non_nullish(prop(item, "tool"))
+                    .or_else(|| non_nullish(prop(item, "name")))
+                    .map_or(kind, js::to_string)
+            } else {
+                kind
+            };
+            tool_calls.push(ToolCall { name });
+        }
+    }
+    Ok((final_text, tool_calls))
+}
+
+/// Best-effort tool name of a Cursor `tool_call` event (`{readToolCall: {}}` -> `read`).
+fn cursor_tool_name(evt: &Value) -> String {
+    let tc = non_nullish(prop(evt, "tool_call")).or_else(|| non_nullish(prop(evt, "toolCall")));
+    if let Some(map) = tc.and_then(Value::as_object) {
+        if let Some(key) = map.keys().find(|k| k.ends_with("ToolCall")) {
+            return key[..key.len() - "ToolCall".len()].to_string();
+        }
+        if let Some(name) = map.get("name").and_then(Value::as_str) {
+            return name.to_string();
+        }
+    }
+    prop(evt, "name")
+        .and_then(Value::as_str)
+        .unwrap_or("tool")
+        .to_string()
+}
+
+/// Cursor `--output-format stream-json`: tool calls are `tool_call` events (the
+/// `completed` subtype, or none); the final text is the `result` event's `result`.
+fn parse_cursor_stream(raw: &str) -> Parsed {
+    let mut tool_calls = Vec::new();
+    let mut final_text = String::new();
+    for evt in parse_lines(raw)? {
+        let subtype = prop(&evt, "subtype");
+        if is_str(prop(&evt, "type"), "tool_call")
+            && (subtype.is_none() || is_str(subtype, "completed"))
+        {
+            tool_calls.push(ToolCall {
+                name: cursor_tool_name(&evt),
+            });
+        } else if is_str(prop(&evt, "type"), "result")
+            && let Some(result) = prop(&evt, "result").and_then(Value::as_str)
+        {
+            final_text = result.to_string();
+        }
+    }
+    Ok((final_text, tool_calls))
+}
+
+/// OpenCode `run --format json`: tool calls are `tool_use` events carrying a tool
+/// part; the final text is every `text` event's text, concatenated.
+fn parse_opencode_stream(raw: &str) -> Parsed {
+    let mut tool_calls = Vec::new();
+    let mut final_text = String::new();
+    for evt in parse_lines(raw)? {
+        if is_str(prop(&evt, "type"), "tool_use") {
+            let part = non_nullish(prop(&evt, "part")).unwrap_or(&evt);
+            let name = non_nullish(prop(part, "tool")).map_or_else(|| "tool".into(), js::to_string);
+            tool_calls.push(ToolCall { name });
+        } else if is_str(prop(&evt, "type"), "text") {
+            let text = non_nullish(prop(&evt, "text"))
+                .or_else(|| prop(&evt, "part").and_then(|p| non_nullish(prop(p, "text"))));
+            if let Some(text) = text {
+                final_text.push_str(&js::to_string(text));
+            }
+        }
+    }
+    Ok((final_text, tool_calls))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(parsed: Parsed) -> Vec<String> {
+        parsed.unwrap().1.into_iter().map(|c| c.name).collect()
+    }
+
+    fn text(parsed: Parsed) -> String {
+        parsed.unwrap().0
+    }
+
+    #[test]
+    fn parse_lines_skips_blank_and_non_json_lines() {
+        assert_eq!(parse_lines("\n noise \n{\"a\":1}\n").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn parse_lines_fails_on_a_null_line() {
+        assert_eq!(
+            parse_lines("null").unwrap_err(),
+            "null is not an object (evaluating 'evt.type')"
+        );
+    }
+
+    #[test]
+    fn claude_tool_calls_come_from_assistant_tool_use_blocks() {
+        let raw = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"hi"},{"type":"tool_use","name":"Read"},null,{"type":"tool_use"}]}}"#;
+        assert_eq!(names(parse_claude_stream(raw)), ["Read", "undefined"]);
+    }
+
+    #[test]
+    fn claude_final_text_is_the_last_string_result() {
+        let raw = "{\"type\":\"result\",\"result\":\"first\"}\n{\"type\":\"result\",\"result\":2}";
+        assert_eq!(text(parse_claude_stream(raw)), "first");
+    }
+
+    #[test]
+    fn codex_counts_completed_items_except_reasoning_and_messages() {
+        let raw = [
+            r#"{"type":"item.started","item":{"type":"command_execution"}}"#,
+            r#"{"type":"item.completed","item":{"type":"reasoning"}}"#,
+            r#"{"type":"item.completed","item":{"type":"command_execution"}}"#,
+            r#"{"type":"item.completed","item":{"type":"agent_message","text":"x"}}"#,
+        ]
+        .join("\n");
+        assert_eq!(names(parse_codex_stream(&raw)), ["command_execution"]);
+    }
+
+    #[test]
+    fn codex_mcp_calls_are_named_by_tool_then_name() {
+        let raw = [
+            r#"{"type":"item.completed","item":{"type":"mcp_tool_call","tool":"forecast"}}"#,
+            r#"{"type":"item.completed","item":{"type":"mcp_tool_call","name":"alerts"}}"#,
+            r#"{"type":"item.completed","item":{"type":"mcp_tool_call"}}"#,
+        ]
+        .join("\n");
+        assert_eq!(
+            names(parse_codex_stream(&raw)),
+            ["forecast", "alerts", "mcp_tool_call"]
+        );
+    }
+
+    #[test]
+    fn codex_final_text_falls_back_to_message() {
+        let raw = r#"{"type":"item.completed","item":{"type":"agent_message","message":"done"}}"#;
+        assert_eq!(text(parse_codex_stream(raw)), "done");
+    }
+
+    #[test]
+    fn codex_an_item_without_a_type_is_named_undefined() {
+        let raw = r#"{"type":"item.completed","item":{"id":"x"}}"#;
+        assert_eq!(names(parse_codex_stream(raw)), ["undefined"]);
+    }
+
+    #[test]
+    fn cursor_names_a_tool_by_its_tool_call_key() {
+        let raw = r#"{"type":"tool_call","subtype":"completed","tool_call":{"readToolCall":{"args":{}}}}"#;
+        assert_eq!(names(parse_cursor_stream(raw)), ["read"]);
+    }
+
+    #[test]
+    fn cursor_skips_started_tool_calls() {
+        let raw = r#"{"type":"tool_call","subtype":"started","tool_call":{"readToolCall":{}}}"#;
+        assert_eq!(names(parse_cursor_stream(raw)), Vec::<String>::new());
+    }
+
+    #[test]
+    fn cursor_falls_back_to_name_fields_then_tool() {
+        let raw = [
+            r#"{"type":"tool_call","toolCall":{"name":"grep"}}"#,
+            r#"{"type":"tool_call","name":"lint"}"#,
+            r#"{"type":"tool_call"}"#,
+        ]
+        .join("\n");
+        assert_eq!(names(parse_cursor_stream(&raw)), ["grep", "lint", "tool"]);
+    }
+
+    #[test]
+    fn opencode_tool_calls_are_named_by_part_tool() {
+        let raw = "{\"type\":\"tool_use\",\"part\":{\"tool\":\"read\"}}\n{\"type\":\"tool_use\",\"tool\":\"bash\"}\n{\"type\":\"tool_use\",\"part\":{}}";
+        assert_eq!(names(parse_opencode_stream(raw)), ["read", "bash", "tool"]);
+    }
+
+    #[test]
+    fn opencode_final_text_concatenates_text_events() {
+        let raw =
+            "{\"type\":\"text\",\"part\":{\"text\":\"a \"}}\n{\"type\":\"text\",\"text\":\"b\"}";
+        assert_eq!(text(parse_opencode_stream(raw)), "a b");
+    }
+}

@@ -119,3 +119,11 @@ Ported as-is so the corpus stays a faithful oracle, and fixed after the cutover:
   the result doesn't build (`golden/expected/import/round-trip-claude.txt`).
 - `depends` is resolved one level deep: a dependency's own `depends` are ignored, so a
   cycle through two plugins isn't reported (`golden/expected/build/dependency-cycle.txt`).
+- The `output` assertion's `jsonSchema` only checks that the final text parses as JSON;
+  the schema itself is ignored (`golden/expected/eval/drivers.txt`).
+- Any error while running a harness's cases (not just installing) is reported as
+  `UNTESTED (install failed: ...)`, e.g. a transcript line that is JSON `null`.
+- `weft eval --compare <ref>` leaves its temp worktree directory behind when
+  `git worktree add` fails (`golden/expected/eval/compare-git.txt`).
+- `weft publish` on an invalid plugin skips the scan but prints `scan: 0 finding(s)`
+  (`golden/expected/eval/publish-invalid.txt`).
