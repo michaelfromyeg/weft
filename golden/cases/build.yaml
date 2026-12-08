@@ -247,6 +247,8 @@
   steps:
     - weft: build app --target claude --no-harness-check
     - weft: install app --all --target claude
+    # The merged dependency tree is a scratch dir, removed when weft exits.
+    - sh: test -z "$(ls -A ../tmp)"
 
 - name: codex-own-skill-sidecar
   files:

@@ -170,3 +170,5 @@ exit 0
 |     }
 |   }
 | }
+
+$ sh: test -z "$(ls -A ../tmp)"

@@ -117,7 +117,7 @@ pub fn resolve_dependencies(fb: FetchedPlugin) -> Result<(FetchedPlugin, Vec<Dep
     }
 
     let io = |e: std::io::Error| Error::msg(e.to_string());
-    let merged = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-merged-")).map_err(io)?;
+    let merged = fsx::scratch_dir(&path::join2(&fsx::tmpdir(), "weft-merged-")).map_err(io)?;
     fsx::copy_tree(&fb.root, &merged, &not_git).map_err(io)?;
     let mut components = fb.plugin.components.clone();
     for node in &nodes {

@@ -317,6 +317,7 @@ pub fn main() {
     if let Err(err) = run(cli.command) {
         fail(err);
     }
+    crate::core::fsx::remove_scratch();
 }
 
 fn run(command: Command) -> Result<()> {
@@ -400,7 +401,7 @@ fn fail(err: Error) -> ! {
         }
         Error::Message(message) => log::error(&format!("\n{message}")),
     }
-    std::process::exit(1);
+    exit(1);
 }
 
 fn init(dir: &str, name: Option<&str>, namespace: Option<&str>) -> Result<()> {
@@ -420,7 +421,7 @@ fn import(dir: &str, from: &str, out: &str, namespace: Option<&str>) -> Result<(
     let registry = adapters::registry();
     let Some(adapter) = registry.get(from) else {
         log::error(&format!("unknown source harness \"{from}\""));
-        std::process::exit(1);
+        exit(1);
     };
     let namespace = namespace.filter(|n| !n.is_empty());
     let res = crate::core::import::import_native_plugin(dir, adapter, out, namespace)?;
@@ -456,7 +457,7 @@ fn validate(dir: &str) -> Result<()> {
     }
     if pass.diagnostics.has_errors() {
         log::error(&format!("\n{}: invalid", pass.id));
-        std::process::exit(1);
+        exit(1);
     }
     let count = fb.plugin.components.len();
     log::data(&json!({ "id": pass.id, "valid": true, "components": count }));
@@ -524,7 +525,7 @@ fn report_drift(drift: &DriftReport, out: &str) {
         drift.missing.len(),
         drift.stale.len()
     ));
-    std::process::exit(1);
+    exit(1);
 }
 
 /// Files written per target, in first-seen order.
@@ -697,7 +698,7 @@ fn install(
         }
         if present.is_empty() {
             log::error("No requested harness is installed. Use --all to place anyway.");
-            std::process::exit(1);
+            exit(1);
         }
         targets = present;
     }
@@ -867,7 +868,7 @@ fn marketplace(cmd: MarketplaceCommand) -> Result<()> {
                 log::error(
                     "specify the marketplace: `weft marketplace install <plugin>@<marketplace>` or --marketplace <name>",
                 );
-                std::process::exit(1);
+                exit(1);
             };
             log::info(&format!("Installing {plugin} from {marketplace}:"));
             dispatch(
@@ -921,7 +922,7 @@ fn marketplace(cmd: MarketplaceCommand) -> Result<()> {
         }
     }
     if failed > 0 {
-        std::process::exit(1);
+        exit(1);
     }
     Ok(())
 }
@@ -932,7 +933,7 @@ fn sign(dir: &str) -> Result<()> {
     };
     let Some(lock) = read_lock(dir) else {
         log::error("no weft.lock found (run `weft install` first)");
-        std::process::exit(1);
+        exit(1);
     };
     let io = |e: std::io::Error| Error::msg(e.to_string());
     let weft_dir = path::join2(dir, ".weft");
@@ -963,7 +964,7 @@ fn verify(dir: &str) -> Result<()> {
     use crate::core::sign::{read_public_key, verify_artifacts};
     let Some(lock) = read_lock(dir) else {
         log::error("no weft.lock found");
-        std::process::exit(1);
+        exit(1);
     };
     let read = |name: &str| {
         let p = path::join2(dir, name);
@@ -986,7 +987,7 @@ fn verify(dir: &str) -> Result<()> {
         log::info(&format!("  ! {p}"));
     }
     if !res.signature_valid || !res.tampered.is_empty() {
-        std::process::exit(1);
+        exit(1);
     }
     log::info("signed badge verified.");
     Ok(())
@@ -1198,7 +1199,7 @@ fn apply(args: &ApplyArgs) -> Result<()> {
         log::error(&format!(
             "Out of date: run `weft apply{scope_flag}`{commit}."
         ));
-        std::process::exit(1);
+        exit(1);
     }
     Ok(())
 }
@@ -1347,7 +1348,7 @@ fn eval(
         any_fail |= report.any_tested_failure();
     }
     if any_fail {
-        std::process::exit(1);
+        exit(1);
     }
     Ok(())
 }
@@ -1396,7 +1397,7 @@ fn publish(dir: &str, snapshot: bool) -> Result<()> {
     }
     if !res.ok {
         log::error("\nPublish BLOCKED: the deterministic tier failed.");
-        std::process::exit(1);
+        exit(1);
     }
     log::info("\nPublish gate passed.");
     Ok(())
@@ -1479,4 +1480,10 @@ fn docs(out: Option<&str>) -> Result<()> {
         None => print!("{md}"),
     }
     Ok(())
+}
+
+/// Exit, removing the scratch directories this run made (merged dependency trees).
+fn exit(code: i32) -> ! {
+    crate::core::fsx::remove_scratch();
+    std::process::exit(code)
 }

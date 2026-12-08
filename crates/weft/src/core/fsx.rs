@@ -17,6 +17,27 @@ pub fn tmpdir() -> String {
     }
 }
 
+/// Temporary directories to remove when the process is done with them.
+static SCRATCH: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// A temporary directory that lives until `remove_scratch` (the CLI calls it on every
+/// exit), for trees that are read after the function creating them returns.
+pub fn scratch_dir(prefix: &str) -> io::Result<String> {
+    let dir = mkdtemp(prefix)?;
+    SCRATCH
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(dir.clone());
+    Ok(dir)
+}
+
+/// Remove every scratch directory made so far.
+pub fn remove_scratch() {
+    for dir in SCRATCH.lock().unwrap_or_else(|e| e.into_inner()).drain(..) {
+        let _ = fs::remove_dir_all(dir);
+    }
+}
+
 /// `fs.mkdtempSync(prefix)`: a new directory named `prefix` plus six random characters.
 pub fn mkdtemp(prefix: &str) -> io::Result<String> {
     const CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
