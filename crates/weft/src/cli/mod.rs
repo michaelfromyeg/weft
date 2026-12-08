@@ -678,7 +678,7 @@ fn print_trust_summary(result: &CompileResult) {
         .flat_map(|t| {
             t.artifacts
                 .iter()
-                .filter(|a| a.artifact.executable)
+                .filter(|a| a.artifact.passthrough)
                 .map(move |a| format!("{}:{}", t.target, a.artifact.rel_path))
         })
         .collect();

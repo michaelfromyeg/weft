@@ -44,11 +44,11 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
-+ work/.claude/plugins/all-kinds/hooks/demo-hook.sh
++ work/.claude/plugins/all-kinds/hooks/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"
-+ work/.claude/plugins/all-kinds/hooks/demo-pass.sh
++ work/.claude/plugins/all-kinds/hooks/demo-pass.sh (executable)
 | #!/bin/sh
 | echo "passthrough-ran" > "${1:-pass.marker}"
 + work/.claude/plugins/all-kinds/mcp/demo-mcp/server.json
@@ -101,7 +101,7 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
-+ work/.codex/plugins/all-kinds/hooks/demo-hook.sh
++ work/.codex/plugins/all-kinds/hooks/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"
@@ -207,7 +207,7 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
-+ work/.cursor/plugins/all-kinds/hooks/demo-hook.sh
++ work/.cursor/plugins/all-kinds/hooks/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"
@@ -257,7 +257,7 @@ exit 0
 |     }
 |   }
 | }
-+ work/.opencode/plugins/all-kinds/plugins/demo-hook.sh
++ work/.opencode/plugins/all-kinds/plugins/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"

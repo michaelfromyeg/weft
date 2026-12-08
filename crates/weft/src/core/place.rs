@@ -27,6 +27,7 @@ pub struct PlannedWrite {
     pub hash: String,
     pub kind: ArtifactKind,
     pub contents: Vec<u8>,
+    pub executable: bool,
 }
 
 /// One plugin's artifacts under `<base>/plugins/<plugin>/` (or `<base>/` for a flat
@@ -52,6 +53,7 @@ pub fn plan_plugin_artifacts(
                 hash: sha256(&t.artifact.contents),
                 kind: t.artifact.kind,
                 contents: t.artifact.contents.clone(),
+                executable: t.artifact.executable,
             }
         })
         .collect()
@@ -73,6 +75,7 @@ pub fn plan_catalog(
             rel_path: a.rel_path,
             kind: a.kind,
             contents: a.contents,
+            executable: a.executable,
         })
         .collect()
 }
@@ -126,7 +129,7 @@ pub fn dedupe(planned: Vec<PlannedWrite>) -> Vec<PlannedWrite> {
 
 pub fn write_planned(planned: &[PlannedWrite]) -> std::io::Result<()> {
     for p in planned {
-        fsx::write(&p.abs, &p.contents)?;
+        fsx::write_mode(&p.abs, &p.contents, p.executable)?;
     }
     Ok(())
 }
@@ -163,6 +166,7 @@ pub fn diff_planned(planned: &[PlannedWrite]) -> DriftReport {
 pub struct PlannedArtifact {
     pub record: crate::core::lockfile::ArtifactRecord,
     pub contents: Vec<u8>,
+    pub executable: bool,
 }
 
 /// Where each target's plugin tree would land in a scope, with content hashes.
@@ -192,9 +196,10 @@ pub fn plan_scope_artifacts(
                     path: path::join2(&plugin_dir, &a.rel_path),
                     hash: sha256(&a.contents),
                     placement: "copy".into(),
-                    enabled: !a.executable,
+                    enabled: !a.passthrough,
                 },
                 contents: a.contents.clone(),
+                executable: a.executable,
             });
         }
     }

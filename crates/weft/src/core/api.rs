@@ -375,7 +375,7 @@ fn install_resolved<'r>(
     }
     let mut records = Vec::new();
     for p in plan_scope_artifacts(&result, opts.scope, opts.cwd) {
-        crate::core::fsx::write(&p.record.path, &p.contents).map_err(io)?;
+        crate::core::fsx::write_mode(&p.record.path, &p.contents, p.executable).map_err(io)?;
         records.push(p.record);
     }
     let secrets = resolve_config(&result.fb.plugin, opts.cwd).map_err(io)?;
@@ -602,7 +602,7 @@ pub fn update(
         if prev_hash.get(&p.record.path) == Some(&p.record.hash) {
             continue;
         }
-        crate::core::fsx::write(&p.record.path, &p.contents).map_err(io)?;
+        crate::core::fsx::write_mode(&p.record.path, &p.contents, p.executable).map_err(io)?;
         changed.push(p.record.path.clone());
     }
     let (reference, sha) = git_info(plugin_dir);
