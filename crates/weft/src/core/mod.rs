@@ -1,7 +1,9 @@
 //! The compile pipeline, placement, the lockfile and the apply engine.
 
 pub mod api;
+pub mod apply;
 pub mod compile;
+pub mod config_doc;
 pub mod deps;
 pub mod diagnostics;
 pub mod fsx;

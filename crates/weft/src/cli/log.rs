@@ -60,6 +60,10 @@ pub fn info(message: &str) {
     emit(Level::Info, message);
 }
 
+pub fn debug(message: &str) {
+    emit(Level::Debug, message);
+}
+
 /// A structured result, printed only with `--json`.
 pub fn data(value: &Value) {
     if config().json {

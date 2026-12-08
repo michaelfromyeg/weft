@@ -52,3 +52,11 @@ pub fn registry() -> Registry {
     }
     Registry { adapters }
 }
+
+/// Every harness `weft apply` can write config for, in the order they're applied.
+pub fn config_adapters() -> Vec<Box<dyn crate::kit::config::ConfigAdapter>> {
+    vec![
+        Box::new(claude::config::ClaudeConfig::default()),
+        Box::new(claude::config::ClaudeDesktopConfig),
+    ]
+}

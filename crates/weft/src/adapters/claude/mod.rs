@@ -1,5 +1,6 @@
 //! Claude Code: plugins and marketplaces (`.claude-plugin/`).
 
+pub mod config;
 pub mod mcp;
 
 use serde_json::{Map, Value};

@@ -1,0 +1,557 @@
+//! `weft apply` writes a plugin straight into each harness's own config files: the
+//! user's under `$HOME`, or a project's (`.claude/`, `.mcp.json`, `AGENTS.md`, ...).
+//! A placement is one thing weft owns there; paths are absolute or relative to the
+//! base apply writes into. Ownership is what makes apply safe to re-run and able to
+//! remove: weft records each placement and later changes only those, never the rest
+//! of a file the harness or the user also writes.
+
+use serde_json::{Map, Value};
+
+use crate::core::diagnostics::{Error, Result};
+use crate::core::loader::FetchedPlugin;
+use crate::kit::HarnessCompat;
+use crate::path;
+use crate::schema::{Component, Plugin, defs};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ApplyScope {
+    User,
+    Project,
+    /// One developer's uncommitted config for a project.
+    Local,
+}
+
+impl ApplyScope {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ApplyScope::User => "user",
+            ApplyScope::Project => "project",
+            ApplyScope::Local => "local",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigFormat {
+    Json,
+    Toml,
+    Yaml,
+}
+
+impl ConfigFormat {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ConfigFormat::Json => "json",
+            ConfigFormat::Toml => "toml",
+            ConfigFormat::Yaml => "yaml",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "json" => Some(ConfigFormat::Json),
+            "toml" => Some(ConfigFormat::Toml),
+            "yaml" => Some(ConfigFormat::Yaml),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Owned {
+    /// A whole file (a skill's files, an agent, the instructions file).
+    File { contents: Vec<u8>, executable: bool },
+    /// A symlink to a plugin file or directory (`source`, relative to the plugin root).
+    Link { source: String },
+    /// One key in a shared config file, e.g. `mcpServers.<name>` in ~/.claude.json.
+    /// A `shared` value (Cursor's hooks.json `version`) is set only when absent and
+    /// never owned or removed.
+    Entry {
+        format: ConfigFormat,
+        key: Vec<String>,
+        value: Value,
+        shared: bool,
+    },
+    /// One element of an array in a shared config file, e.g. a hook group.
+    Element {
+        format: ConfigFormat,
+        key: Vec<String>,
+        value: Value,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Placement {
+    pub path: String,
+    pub owned: Owned,
+    /// Place only if git ignores the file (a local-scope placement in a project file
+    /// the harness has no per-developer variant of).
+    pub git_ignored_only: bool,
+    /// The oldest harness version that reads this placement.
+    pub min_version: Option<String>,
+}
+
+impl Placement {
+    pub fn file(path: impl Into<String>, contents: impl Into<Vec<u8>>) -> Self {
+        Self::new(
+            path,
+            Owned::File {
+                contents: contents.into(),
+                executable: false,
+            },
+        )
+    }
+
+    pub fn entry(
+        path: impl Into<String>,
+        format: ConfigFormat,
+        key: Vec<String>,
+        value: Value,
+    ) -> Self {
+        Self::new(
+            path,
+            Owned::Entry {
+                format,
+                key,
+                value,
+                shared: false,
+            },
+        )
+    }
+
+    pub fn element(
+        path: impl Into<String>,
+        format: ConfigFormat,
+        key: Vec<String>,
+        value: Value,
+    ) -> Self {
+        Self::new(path, Owned::Element { format, key, value })
+    }
+
+    pub fn new(path: impl Into<String>, owned: Owned) -> Self {
+        Placement {
+            path: path.into(),
+            owned,
+            git_ignored_only: false,
+            min_version: None,
+        }
+    }
+}
+
+/// Where a component lands, or part of it a harness can't express faithfully (a
+/// permission mode it lacks), reported with the reason instead of written loosely.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PlaceResult {
+    Place(Placement),
+    Skip(String),
+}
+
+pub fn skip(reason: impl Into<String>) -> PlaceResult {
+    PlaceResult::Skip(reason.into())
+}
+
+/// Key paths are written as string lists everywhere; this builds one.
+pub fn key(parts: &[&str]) -> Vec<String> {
+    parts.iter().map(|s| s.to_string()).collect()
+}
+
+/// A plugin file, as `ConfigCtx::files` lists it.
+#[derive(Debug, Clone)]
+pub struct SourceFile {
+    /// Relative to the component's path (a skill's `SKILL.md`, `scripts/x.py`).
+    pub rel: String,
+    pub contents: Vec<u8>,
+    pub executable: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Os {
+    Darwin,
+    Linux,
+    Win32,
+    Other,
+}
+
+/// The machine being applied to. On WSL, `windows_home` is the Windows profile as a
+/// Linux path, for Windows apps such as Claude Desktop.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Platform {
+    pub os: Os,
+    pub windows_home: Option<String>,
+}
+
+pub struct ConfigCtx<'a> {
+    pub plugin: &'a Plugin,
+    pub scope: ApplyScope,
+    /// The absolute directory relative placements resolve against.
+    pub base: String,
+    pub home: String,
+    /// Every target this apply writes for: a harness that also reads another's config
+    /// (Cursor runs Claude Code's hooks) uses it to avoid placing things twice.
+    pub targets: Vec<String>,
+    pub platform: Platform,
+    /// Place verbatim sources as symlinks instead of copies: a project whose plugin
+    /// lives in the repo it configures.
+    pub link: bool,
+    pub fb: &'a FetchedPlugin,
+}
+
+impl ConfigCtx<'_> {
+    pub fn read(&self, rel: &str) -> Result<Vec<u8>> {
+        self.fb
+            .read(rel)
+            .map_err(|e| Error::msg(format!("{}: {e}", path::join2(&self.fb.root, rel))))
+    }
+
+    pub fn read_string(&self, rel: &str) -> Result<String> {
+        Ok(String::from_utf8_lossy(&self.read(rel)?).into_owned())
+    }
+
+    /// Every file under a plugin directory, or the single file `reference` names.
+    pub fn files(&self, reference: &str) -> Result<Vec<SourceFile>> {
+        use std::os::unix::fs::PermissionsExt;
+        let abs = path::join2(&self.fb.root, reference);
+        let listed = if std::path::Path::new(&abs).is_dir() {
+            self.fb.list(reference)
+        } else {
+            vec![reference.to_string()]
+        };
+        let single = listed.len() == 1;
+        listed
+            .iter()
+            .map(|rel| {
+                let mode = std::fs::metadata(path::join2(&self.fb.root, rel))
+                    .map_err(|e| Error::msg(e.to_string()))?
+                    .permissions()
+                    .mode();
+                Ok(SourceFile {
+                    rel: if single && rel == reference {
+                        path::basename(reference)
+                    } else {
+                        path::relative(reference, rel)
+                    },
+                    contents: self.read(rel)?,
+                    executable: mode & 0o111 != 0,
+                })
+            })
+            .collect()
+    }
+
+    /// A copy with another scope, for adapters that reuse their project placements.
+    pub fn with_scope(&self, scope: ApplyScope) -> ConfigCtx<'_> {
+        ConfigCtx {
+            plugin: self.plugin,
+            scope,
+            base: self.base.clone(),
+            home: self.home.clone(),
+            targets: self.targets.clone(),
+            platform: self.platform.clone(),
+            link: self.link,
+            fb: self.fb,
+        }
+    }
+}
+
+/// One harness's config layout. `place` returns where a component lands, or nothing
+/// when the harness has no place for that kind (core reports the skip).
+pub trait ConfigAdapter: Sync {
+    fn target(&self) -> &'static str;
+    /// For messages.
+    fn name(&self) -> &'static str;
+    /// The version command and verified range, for harnesses with a versioned CLI.
+    fn harness(&self) -> Option<&HarnessCompat> {
+        None
+    }
+    fn place(&self, component: &Component, ctx: &ConfigCtx) -> Result<Vec<PlaceResult>>;
+}
+
+/// A component's directory at `dest_dir`: a link when `ctx.link`, otherwise a copy of
+/// every file, keeping its layout and executable bits.
+pub fn place_tree(ctx: &ConfigCtx, reference: &str, dest_dir: &str) -> Result<Vec<PlaceResult>> {
+    if ctx.link {
+        return Ok(vec![PlaceResult::Place(Placement::new(
+            dest_dir,
+            Owned::Link {
+                source: reference.to_string(),
+            },
+        ))]);
+    }
+    Ok(ctx
+        .files(reference)?
+        .into_iter()
+        .map(|f| {
+            PlaceResult::Place(Placement::new(
+                format!("{dest_dir}/{}", f.rel),
+                Owned::File {
+                    contents: f.contents,
+                    executable: f.executable,
+                },
+            ))
+        })
+        .collect())
+}
+
+/// One plugin file at `dest`: a link when `ctx.link`, otherwise a copy.
+pub fn place_file(ctx: &ConfigCtx, reference: &str, dest: &str) -> Result<PlaceResult> {
+    if ctx.link {
+        return Ok(PlaceResult::Place(Placement::new(
+            dest,
+            Owned::Link {
+                source: reference.to_string(),
+            },
+        )));
+    }
+    let files = ctx.files(reference)?;
+    let (contents, executable) = match files.into_iter().next() {
+        Some(f) => (f.contents, f.executable),
+        None => (ctx.read(reference)?, false),
+    };
+    Ok(PlaceResult::Place(Placement::new(
+        dest,
+        Owned::File {
+            contents,
+            executable,
+        },
+    )))
+}
+
+/// Instructions for a harness that reads AGENTS.md: `user_path` at the user scope,
+/// the project's AGENTS.md, or for nested instructions their directory's AGENTS.md
+/// (no place at the user scope).
+pub fn place_agents_md(
+    component: &Component,
+    ctx: &ConfigCtx,
+    user_path: &str,
+) -> Result<Vec<PlaceResult>> {
+    let contents = ctx.read(component.reference())?;
+    let dir = component.instructions_dir();
+    if !dir.is_empty() {
+        if ctx.scope == ApplyScope::User {
+            return Ok(Vec::new());
+        }
+        return Ok(vec![PlaceResult::Place(Placement::file(
+            format!("{dir}/AGENTS.md"),
+            contents,
+        ))]);
+    }
+    let dest = if ctx.scope == ApplyScope::User {
+        user_path
+    } else {
+        "AGENTS.md"
+    };
+    Ok(vec![PlaceResult::Place(Placement::file(dest, contents))])
+}
+
+/// Local-scope placements for a harness without per-developer variants of its project
+/// files: `kinds` go where the project scope puts them, written only where git ignores
+/// the file.
+pub fn place_in_ignored_project_files(
+    adapter: &dyn ConfigAdapter,
+    component: &Component,
+    ctx: &ConfigCtx,
+    kinds: &[&str],
+) -> Result<Vec<PlaceResult>> {
+    if !kinds.contains(&component.kind()) {
+        return Ok(Vec::new());
+    }
+    Ok(adapter
+        .place(component, &ctx.with_scope(ApplyScope::Project))?
+        .into_iter()
+        .map(|r| match r {
+            PlaceResult::Place(p) => PlaceResult::Place(Placement {
+                git_ignored_only: true,
+                ..p
+            }),
+            skip => skip,
+        })
+        .collect())
+}
+
+/// A settings component's file (YAML or JSON), validated.
+pub fn read_settings(ctx: &ConfigCtx, reference: &str) -> Result<Value> {
+    let text = ctx.read_string(reference)?;
+    let raw = match crate::yaml::parse(&text).map_err(|e| Error::msg(e.0))? {
+        Value::Null => Value::Object(Map::new()),
+        v => v,
+    };
+    defs::SETTINGS.parse(&raw).map_err(|issues| {
+        let lines: Vec<String> = issues
+            .iter()
+            .map(|i| format!("{}: {}", i.dotted_path(), i.message))
+            .collect();
+        Error::msg(lines.join("\n"))
+    })
+}
+
+/// One owned entry per key of an object, at `prefix` in a config file: each key is
+/// owned (and removed) on its own, and the user's other keys stay.
+pub fn entries_for(
+    path: &str,
+    format: ConfigFormat,
+    prefix: &[&str],
+    values: Option<&Value>,
+) -> Vec<PlaceResult> {
+    let Some(Value::Object(map)) = values else {
+        return Vec::new();
+    };
+    map.iter()
+        .map(|(k, value)| {
+            let mut key: Vec<String> = prefix.iter().map(|s| s.to_string()).collect();
+            key.push(k.clone());
+            PlaceResult::Place(Placement::entry(path, format, key, value.clone()))
+        })
+        .collect()
+}
+
+/// How to launch an MCP server, independent of any harness.
+#[derive(Debug, Clone, PartialEq)]
+pub enum McpLaunch {
+    Stdio {
+        command: String,
+        args: Vec<Value>,
+        env: Map<String, Value>,
+    },
+    Remote {
+        /// "http" or "sse".
+        transport: &'static str,
+        url: String,
+        headers: Map<String, Value>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct McpServer {
+    /// The key harnesses register it under: the part of `name` after the last `/`.
+    pub name: String,
+    pub launch: McpLaunch,
+}
+
+/// Read a component's `server.json` and resolve how to launch it; none if it
+/// declares no way.
+pub fn read_mcp_server(ctx: &ConfigCtx, reference: &str) -> Result<Option<McpServer>> {
+    let text = ctx.read_string(&format!("{reference}/server.json"))?;
+    let server: Value = serde_json::from_str(&text).map_err(|e| Error::msg(e.to_string()))?;
+    let raw = match server.get("name") {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Null) | None => reference.to_string(),
+        Some(other) => crate::js::to_string(other),
+    };
+    let name = match raw.rfind('/') {
+        Some(i) => raw[i + 1..].to_string(),
+        None => raw,
+    };
+    Ok(mcp_launch(&server).map(|launch| McpServer { name, launch }))
+}
+
+fn mcp_launch(server: &Value) -> Option<McpLaunch> {
+    let truthy = |v: Option<&Value>| crate::js::truthy(v);
+    if truthy(server.get("command")) {
+        return Some(McpLaunch::Stdio {
+            command: crate::js::to_string(&server["command"]),
+            args: server
+                .get("args")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default(),
+            env: server
+                .get("env")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default(),
+        });
+    }
+    let remote = server.get("remotes").and_then(|r| r.get(0));
+    if let Some(remote) = remote
+        && truthy(remote.get("url"))
+    {
+        let headers = remote
+            .get("headers")
+            .and_then(Value::as_array)
+            .map(|hs| {
+                hs.iter()
+                    .filter_map(|h| {
+                        let name = h
+                            .get("name")
+                            .map_or("undefined".into(), crate::js::to_string);
+                        Some((name, h.get("value")?.clone()))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        // The standard's "streamable-http" is what every harness calls "http".
+        let transport = if remote.get("type").and_then(Value::as_str) == Some("sse") {
+            "sse"
+        } else {
+            "http"
+        };
+        return Some(McpLaunch::Remote {
+            transport,
+            url: crate::js::to_string(&remote["url"]),
+            headers,
+        });
+    }
+    let pkg = server.get("packages").and_then(|p| p.get(0))?;
+    if !truthy(pkg.get("identifier")) {
+        return None;
+    }
+    let identifier = crate::js::to_string(&pkg["identifier"]);
+    let registry = pkg
+        .get("registryType")
+        .and_then(Value::as_str)
+        .unwrap_or("npm");
+    let version = pkg
+        .get("version")
+        .filter(|v| truthy(Some(v)))
+        .map(crate::js::to_string);
+    let ident = match version {
+        Some(v) if registry != "oci" => format!("{identifier}@{v}"),
+        _ => identifier,
+    };
+    let (command, args): (&str, Vec<String>) = match registry {
+        "pypi" => ("uvx", vec![ident]),
+        "oci" => (
+            "docker",
+            vec!["run".into(), "-i".into(), "--rm".into(), ident],
+        ),
+        _ => ("npx", vec!["-y".into(), ident]),
+    };
+    let mut env = Map::new();
+    for v in pkg
+        .get("environmentVariables")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let value = v.get("value").or_else(|| v.get("default"));
+        if let Some(value) = value {
+            env.insert(
+                v.get("name")
+                    .map_or("undefined".into(), crate::js::to_string),
+                value.clone(),
+            );
+        }
+    }
+    Some(McpLaunch::Stdio {
+        command: command.into(),
+        args: args.into_iter().map(Value::String).collect(),
+        env,
+    })
+}
+
+/// A canonical hooks.json component as `(event, group)` pairs, in file order.
+pub fn read_hook_groups(ctx: &ConfigCtx, reference: &str) -> Result<Vec<(String, Value)>> {
+    let text = ctx.read_string(reference)?;
+    let raw: Value = serde_json::from_str(&text).map_err(|e| Error::msg(e.to_string()))?;
+    let file = defs::HOOKS_FILE
+        .parse(&raw)
+        .map_err(|_| Error::msg(format!("{reference}: not a valid hooks file")))?;
+    let mut out = Vec::new();
+    if let Some(hooks) = file.get("hooks").and_then(Value::as_object) {
+        for (event, groups) in hooks {
+            for g in groups.as_array().into_iter().flatten() {
+                out.push((event.clone(), g.clone()));
+            }
+        }
+    }
+    Ok(out)
+}

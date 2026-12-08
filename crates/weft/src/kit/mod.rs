@@ -1,6 +1,7 @@
 //! The contract between weft's canonical model and one harness's native format, and
 //! what adapters build with.
 
+pub mod config;
 pub mod frontmatter;
 pub mod mcp;
 
