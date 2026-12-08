@@ -115,7 +115,11 @@ pub fn import_native_plugin(
             };
             import_marketplace(dir, importer, &plugin_opts, imported, out_dir)
         }
-        ImportResult::Plugin { plugin, files } => {
+        ImportResult::Plugin {
+            plugin,
+            files,
+            warnings,
+        } => {
             let manifest_path = write_plugin(out_dir, &plugin, &files)?;
             Ok(ImportOutput {
                 kind: ImportKind::Plugin,
@@ -125,7 +129,7 @@ pub fn import_native_plugin(
                 file_count: files.len(),
                 plugins: Vec::new(),
                 remote: Vec::new(),
-                warnings: Vec::new(),
+                warnings,
             })
         }
     }
@@ -162,7 +166,12 @@ fn import_marketplace(
                 } else {
                     None
                 };
-                let Some(ImportResult::Plugin { plugin, files }) = found else {
+                let Some(ImportResult::Plugin {
+                    plugin,
+                    files,
+                    warnings: plugin_warnings,
+                }) = found
+                else {
                     warnings.push(format!(
                         "skipped plugin \"{}\": no plugin found in {src}",
                         entry.name
@@ -170,6 +179,7 @@ fn import_marketplace(
                     continue;
                 };
                 let name = name_of(&plugin);
+                warnings.extend(plugin_warnings.into_iter().map(|w| format!("{name}: {w}")));
                 // A plugin at the marketplace's own root can't share its output
                 // directory with marketplace.yaml.
                 let rel = if rel == "." {

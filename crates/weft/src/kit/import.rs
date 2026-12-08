@@ -42,6 +42,8 @@ pub enum ImportResult {
     Plugin {
         plugin: Value,
         files: Vec<Artifact>,
+        /// What the import couldn't carry over, for the user to check.
+        warnings: Vec<String>,
     },
     Marketplace(ImportedMarketplace),
 }
@@ -184,9 +186,15 @@ pub fn copy_tree(src_dir: &str, dest_prefix: &str, kind: ArtifactKind) -> Result
 pub struct Components {
     components: Vec<Value>,
     files: Vec<Artifact>,
+    warnings: Vec<String>,
 }
 
 impl Components {
+    /// Note something the import couldn't carry over.
+    pub fn warn(&mut self, message: impl Into<String>) {
+        self.warnings.push(message.into());
+    }
+
     /// Each `skills/<name>` directory holding a `SKILL.md`, with every file in it.
     pub fn add_skills(&mut self, dir: &str) -> Result<()> {
         let skills_dir = path::join2(dir, "skills");
@@ -259,6 +267,7 @@ impl Components {
         ImportResult::Plugin {
             plugin: Value::Object(plugin),
             files: self.files,
+            warnings: self.warnings,
         }
     }
 }

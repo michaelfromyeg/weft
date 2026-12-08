@@ -51,6 +51,18 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   `--strict` fails on the missing-description warning).
 - Managed: `strictKnownMarketplaces` + `enabledPlugins`/`extraKnownMarketplaces` in settings.json.
 
+- Plugin hooks (code.claude.com/docs/en/plugins-reference, Dec 2026): `hooks/hooks.json`
+  is loaded by default; `plugin.json`'s `hooks` field (a `./` path to a hooks file, an
+  inline event map, or an array of either) merges into it. A hooks file wraps the event
+  map in a top-level `"hooks"` key; an inline value is the event map itself. Hook
+  commands reach plugin files through `${CLAUDE_PLUGIN_ROOT}`. `weft import` reads all
+  of these and writes one `hooks/hooks.json`.
+- Marketplace `metadata.pluginRoot` (code.claude.com/docs/en/plugins/marketplace-reference):
+  "Directory that bare plugin source names resolve under". A bare name is a single
+  directory name with no `/`; sources starting with `./` are unaffected, and the root is
+  a relative path inside the marketplace (`"pluginRoot": "./plugins"` with `"source":
+  "formatter"` is `./plugins/formatter`).
+
 ## OpenAI Codex (`codex`) — confidence: high
 
 - Trace: `codex exec --json <prompt>` -> JSONL. Events: `thread.started`, `turn.*`,

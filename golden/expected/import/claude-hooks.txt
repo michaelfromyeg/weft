@@ -1,0 +1,130 @@
+# import/claude-hooks
+
+$ weft import native --out imported --namespace com.me
+exit 0
+-- stdout
+| Imported plugin "guarded" -> imported/weft.yaml
+|   2 component file(s)
+|   next: weft build imported
+-- stderr
+| ! a prompt hook on UserPromptSubmit isn't a command hook; skipped
+| ! a hook runs ${CLAUDE_PLUGIN_ROOT}/scripts/notify.sh, which weft only ships from hooks/; move it there
++ work/imported/hooks/guard.sh
+| #!/bin/sh
+| exit 0
++ work/imported/hooks/hooks.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/guard.sh",
+|             "timeout": 10
+|           }
+|         ]
+|       },
+|       {
+|         "matcher": "Edit",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "echo edit"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/notify.sh"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/imported/weft.yaml
+| name: guarded
+| version: 1.0.0
+| owner:
+|   name: guarded
+|   namespace: com.me
+| description: A Claude plugin with hooks in every form the plugin format allows.
+| components:
+|   - hook: hooks/hooks.json
+|   - hook: hooks/guard.sh
+
+$ weft build imported --target claude --no-harness-check
+exit 0
+-- stdout
+| Built com.me/guarded -> .weft-out/
+|   claude: 4 files (catalog at .weft-out/claude)
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "guarded",
+|   "owner": {
+|     "name": "guarded"
+|   },
+|   "plugins": [
+|     {
+|       "name": "guarded",
+|       "source": "./plugins/guarded",
+|       "description": "A Claude plugin with hooks in every form the plugin format allows.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "description": "A Claude plugin with hooks in every form the plugin format allows."
+| }
++ work/.weft-out/claude/plugins/guarded/.claude-plugin/plugin.json
+| {
+|   "name": "guarded",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "guarded"
+|   },
+|   "description": "A Claude plugin with hooks in every form the plugin format allows."
+| }
++ work/.weft-out/claude/plugins/guarded/hooks/guard.sh
+| #!/bin/sh
+| exit 0
++ work/.weft-out/claude/plugins/guarded/hooks/hooks.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/guard.sh",
+|             "timeout": 10
+|           }
+|         ]
+|       },
+|       {
+|         "matcher": "Edit",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "echo edit"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/notify.sh"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }

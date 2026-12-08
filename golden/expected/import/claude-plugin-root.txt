@@ -1,0 +1,100 @@
+# import/claude-plugin-root
+
+$ weft import native --out imported --namespace com.me
+exit 0
+-- stdout
+| Imported marketplace "rooted" -> imported/marketplace.yaml
+|   plugin "formatter" -> imported/plugins/formatter (1 component file(s))
+|   plugin "linter" -> imported/tools/linter (1 component file(s))
+|   next: weft build imported
++ work/imported/marketplace.yaml
+| name: rooted
+| owner:
+|   name: Me
+|   namespace: com.me
+| plugins:
+|   - plugin: ./plugins/formatter
+|   - plugin: ./tools/linter
++ work/imported/plugins/formatter/commands/format.md
+| ---
+| description: Format the current file.
+| ---
+| Format it.
++ work/imported/plugins/formatter/weft.yaml
+| name: formatter
+| version: 1.0.0
+| owner:
+|   name: formatter
+|   namespace: com.me
+| description: Formats the code it is given.
+| components:
+|   - command: commands/format.md
++ work/imported/tools/linter/commands/lint.md
+| ---
+| description: Lint the current file.
+| ---
+| Lint it.
++ work/imported/tools/linter/weft.yaml
+| name: linter
+| version: 1.0.0
+| owner:
+|   name: linter
+|   namespace: com.me
+| description: Lints the code it is given.
+| components:
+|   - command: commands/lint.md
+
+$ weft build imported --target claude --no-harness-check
+exit 0
+-- stdout
+| Built marketplace rooted (2 plugins) -> .weft-out/
+|   claude: 5 files
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "rooted",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "formatter",
+|       "source": "./plugins/formatter",
+|       "description": "Formats the code it is given.",
+|       "version": "1.0.0"
+|     },
+|     {
+|       "name": "linter",
+|       "source": "./plugins/linter",
+|       "description": "Lints the code it is given.",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/claude/plugins/formatter/.claude-plugin/plugin.json
+| {
+|   "name": "formatter",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "formatter"
+|   },
+|   "description": "Formats the code it is given."
+| }
++ work/.weft-out/claude/plugins/formatter/commands/format.md
+| ---
+| description: Format the current file.
+| ---
+| Format it.
++ work/.weft-out/claude/plugins/linter/.claude-plugin/plugin.json
+| {
+|   "name": "linter",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "linter"
+|   },
+|   "description": "Lints the code it is given."
+| }
++ work/.weft-out/claude/plugins/linter/commands/lint.md
+| ---
+| description: Lint the current file.
+| ---
+| Lint it.
