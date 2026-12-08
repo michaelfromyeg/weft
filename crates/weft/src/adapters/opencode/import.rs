@@ -14,19 +14,48 @@ use crate::kit::import::{
 use crate::kit::{Artifact, ArtifactKind};
 use crate::path;
 
-/// `command[0]` and `command.slice(1)` of OpenCode's argv, which may also be a string
-/// (indexed by character, as JavaScript would). `None` when it has no elements.
-fn split_command(command: Option<&Value>) -> Option<(Value, Value)> {
+/// Split a command line on whitespace, keeping a '...' or "..." run together.
+fn split_command_line(line: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut word = String::new();
+    let mut in_word = false;
+    let mut quote = None;
+    for c in line.chars() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => word.push(c),
+            None if c == '\'' || c == '"' => {
+                quote = Some(c);
+                in_word = true;
+            }
+            None if c.is_whitespace() => {
+                if in_word {
+                    words.push(std::mem::take(&mut word));
+                    in_word = false;
+                }
+            }
+            None => {
+                word.push(c);
+                in_word = true;
+            }
+        }
+    }
+    if in_word {
+        words.push(word);
+    }
+    words
+}
+
+/// OpenCode's local `command` as an argv: the array itself, or a command line split
+/// into words.
+fn command_argv(command: Option<&Value>) -> Vec<Value> {
     match command {
-        Some(Value::Array(items)) if !items.is_empty() => {
-            Some((items[0].clone(), Value::Array(items[1..].to_vec())))
-        }
-        Some(Value::String(s)) if !s.is_empty() => {
-            let mut chars = s.chars();
-            let first = chars.next().map(String::from).unwrap_or_default();
-            Some((first.into(), chars.as_str().into()))
-        }
-        _ => None,
+        Some(Value::Array(items)) => items.clone(),
+        Some(Value::String(line)) => split_command_line(line)
+            .into_iter()
+            .map(Value::String)
+            .collect(),
+        _ => Vec::new(),
     }
 }
 
@@ -51,18 +80,17 @@ fn synthesize_server_json(namespace: &str, name: &str, cfg: &Value) -> Result<Va
         server.insert("remotes".into(), json!([remote]));
         return Ok(Value::Object(server));
     }
-    let command = js::non_nullish(field("command"));
+    let argv = command_argv(field("command"));
     // npm-style: ["npx", "-y", "<ident>"] -> an npm package.
-    if let Some(Value::Array(argv)) = command
-        && argv.first().and_then(Value::as_str) == Some("npx")
+    if argv.first().and_then(Value::as_str) == Some("npx")
         && let Some(package) = npx_package(&server, &argv[1..])?
     {
         return Ok(package);
     }
     // Bare command: the first element is the executable, the rest its args.
-    if let Some((exe, args)) = split_command(command) {
-        server.insert("command".into(), exe);
-        server.insert("args".into(), args);
+    if let Some((exe, args)) = argv.split_first() {
+        server.insert("command".into(), exe.clone());
+        server.insert("args".into(), args.to_vec().into());
     }
     if let Some(env) = field("environment").filter(|e| js::truthy(Some(e))) {
         server.insert("env".into(), env.clone());
@@ -155,12 +183,45 @@ mod tests {
     }
 
     #[test]
-    fn a_string_command_is_indexed_by_character_like_javascript() {
+    fn a_string_command_is_a_command_line() {
+        let cfg = json!({ "command": "node server.js --port 3000" });
+        let server = synthesize_server_json("com.x", "s", &cfg).unwrap();
+        assert_eq!(
+            (&server["command"], &server["args"]),
+            (&json!("node"), &json!(["server.js", "--port", "3000"]))
+        );
+    }
+
+    #[test]
+    fn a_single_word_string_command_has_no_args() {
         let cfg = json!({ "command": "node" });
         let server = synthesize_server_json("com.x", "s", &cfg).unwrap();
         assert_eq!(
             (&server["command"], &server["args"]),
-            (&json!("n"), &json!("ode"))
+            (&json!("node"), &json!([]))
+        );
+    }
+
+    #[test]
+    fn quotes_keep_a_command_line_word_together() {
+        assert_eq!(
+            split_command_line(r#"run "a b" 'c  d' e"f g"h"#),
+            vec!["run", "a b", "c  d", "ef gh"]
+        );
+    }
+
+    #[test]
+    fn an_empty_quoted_word_is_kept() {
+        assert_eq!(split_command_line("cmd '' x"), vec!["cmd", "", "x"]);
+    }
+
+    #[test]
+    fn a_string_npx_command_line_is_an_npm_package() {
+        let cfg = json!({ "command": "npx -y @acme/weather@1.2.0" });
+        let server = synthesize_server_json("com.x", "s", &cfg).unwrap();
+        assert_eq!(
+            server["packages"],
+            json!([{ "registryType": "npm", "identifier": "@acme/weather", "version": "1.2.0", "transport": { "type": "stdio" } }])
         );
     }
 }
