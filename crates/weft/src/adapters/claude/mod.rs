@@ -129,6 +129,15 @@ impl HarnessAdapter for Claude {
         if !servers.is_empty() {
             manifest.insert("mcpServers".into(), Value::Object(servers));
         }
+        for (key, value) in plugin.native_fields("claude") {
+            // userConfig arrived in Claude Code 2.1.83 (its CHANGELOG: "Plugin options").
+            if key == "userConfig"
+                && !ctx.harness_has("user configuration (userConfig)", "Claude Code", "2.1.83")
+            {
+                continue;
+            }
+            manifest.entry(key).or_insert(value);
+        }
         let mut artifacts = vec![Artifact::new(
             ".claude-plugin/plugin.json",
             json_file(&Value::Object(manifest)),
@@ -154,6 +163,7 @@ impl HarnessAdapter for Claude {
             .entries
             .iter()
             .map(|entry| catalog_plugin(entry, dot_relative(&entry.source)))
+            .chain(marketplace.native.iter().cloned())
             .collect();
         let mut catalog = Map::new();
         catalog.insert("name".into(), marketplace.name.clone().into());
@@ -176,6 +186,43 @@ impl HarnessAdapter for Claude {
 
     fn importer(&self) -> Option<crate::kit::import::Importer> {
         Some(import::import_claude)
+    }
+
+    fn native_entry(
+        &self,
+        entry: &Value,
+        version: Option<&str>,
+        warn: &mut dyn FnMut(String),
+    ) -> Option<Value> {
+        let kind = entry
+            .get("source")
+            .and_then(|s| s.get("source"))
+            .and_then(Value::as_str);
+        // When Claude Code added each source type (its CHANGELOG).
+        let since = match kind {
+            Some("command") => Some("2.1.229"),
+            Some("archive") => Some("2.1.224"),
+            Some("git-subdir") => Some("2.1.69"),
+            _ => None,
+        };
+        let (Some(kind), Some(since)) = (kind, since) else {
+            return Some(entry.clone());
+        };
+        match version {
+            Some(v) if !crate::core::harness::satisfies(v, &format!(">={since}")) => {
+                warn(format!(
+                    "a {kind} source needs Claude Code {since} or later (have {v}); left out"
+                ));
+                None
+            }
+            Some(_) => Some(entry.clone()),
+            None => {
+                warn(format!(
+                    "a {kind} source needs Claude Code {since} or later; declare the version with --harness to check"
+                ));
+                Some(entry.clone())
+            }
+        }
     }
 }
 

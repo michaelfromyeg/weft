@@ -132,6 +132,9 @@ pub static PLUGIN: LazyLock<Schema> = LazyLock::new(|| {
         req("components", array(component())),
         opt("depends", array(dependency())),
         opt("trust", trust()),
+        // A harness's own plugin manifest fields, passed through for that harness only
+        // (e.g. Claude Code's `userConfig`).
+        opt("native", record(string(), record(string(), Schema::Any))),
     ])
 });
 
@@ -146,7 +149,11 @@ pub static MARKETPLACE: LazyLock<Schema> = LazyLock::new(|| {
         req(
             "plugins",
             array(object(vec![
-                req("plugin", string()),
+                // Exactly one of `plugin` (a source weft compiles) or `native` (a
+                // harness's own catalog entry, listed verbatim for that harness only).
+                opt("plugin", string()),
+                opt("name", string()),
+                opt("native", record(string(), Schema::Any)),
                 opt("version", string()),
                 opt("category", string()),
                 opt("tags", array(string())),

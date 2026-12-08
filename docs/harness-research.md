@@ -63,6 +63,32 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   a relative path inside the marketplace (`"pluginRoot": "./plugins"` with `"source":
   "formatter"` is `./plugins/formatter`).
 
+- Real marketplaces (Dec 2026, Claude Code 2.1.332; code.claude.com/docs/en/plugins/
+  marketplace-reference and plugins-reference, and its CHANGELOG):
+  - Entry vs plugin.json: without a plugin.json the entry is the manifest; with one,
+    plugin.json is, and a `strict` (default) entry's `commands, agents, skills, hooks,
+    outputStyles, themes` are appended (its `hooks` replace plugin.json's per event). A
+    `strict: false` entry declaring components beside a plugin.json fails to load. A
+    marketplace-root entry (`source: "./"`) that lists `skills` loads only those.
+  - Component path fields: `commands`, `agents` replace the default directory; `skills`
+    adds to `skills/`; `hooks`, `mcpServers`, `lspServers` merge into the default file.
+  - A marketplace knows a plugin by its entry `name`; entries pointing into one monorepo
+    often share a plugin.json name.
+  - Source types and the version that added them: `git-subdir` 2.1.69, `archive` (https
+    zip, optional `sha256`) 2.1.224, `command` (a shell command printing the plugin
+    directory; `mode: copy|link`) 2.1.229.
+  - `userConfig` (values asked for at enable time, read as `${user_config.KEY}`) 2.1.83.
+  - Mods: `hooks/hooks.json` may list `modules` (JavaScript run inside Claude Code,
+    relative to the hooks file), plugin.json `types` declares their state; 2.1.287.
+  - Frontmatter values with `": "` (e.g. `description: Use when: X`) load since 2.1.69,
+    though strict YAML rejects them. A SKILL.md without `name` loads under its directory's
+    name (`claude plugin validate` doesn't flag it).
+  - Verified locally: a `url` source whose repository root has no plugin.json and no
+    component directories (crowdsec-skill, whose root holds a marketplace) installs with
+    no components; Claude Code doesn't follow the repository's own marketplace.
+  - Other plugin features weft has no component for: `lspServers`/`.lsp.json`,
+    `outputStyles`, `workflows`, `experimental.themes`/`monitors`, `channels`, `bin/`.
+
 ## OpenAI Codex (`codex`) — confidence: high
 
 - Trace: `codex exec --json <prompt>` -> JSONL. Events: `thread.started`, `turn.*`,

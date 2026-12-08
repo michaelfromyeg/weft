@@ -94,7 +94,8 @@ impl ConfigAdapter for CodexConfig {
                     return Ok(Vec::new());
                 };
                 let md = String::from_utf8_lossy(&file.contents);
-                let fm = frontmatter::parse(&md).map_err(|e| Error::msg(e.to_string()))?;
+                let fm = frontmatter::parse(&md)
+                    .map_err(|e| Error::msg(format!("{reference}: frontmatter: {e}")))?;
                 let name = fm.get("name").and_then(Value::as_str).unwrap_or(&leaf);
                 let description = fm.get("description").and_then(Value::as_str).unwrap_or("");
                 Ok(vec![PlaceResult::Place(Placement::file(

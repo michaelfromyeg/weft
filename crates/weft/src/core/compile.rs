@@ -257,6 +257,7 @@ pub fn compile<'r>(
 pub fn synth_marketplace(plugin: &crate::schema::Plugin) -> crate::kit::ResolvedMarketplace {
     let description = plugin.description.clone().filter(|d| !d.is_empty());
     crate::kit::ResolvedMarketplace {
+        native: Vec::new(),
         name: plugin.name.clone(),
         owner: plugin.owner.clone(),
         description: description.clone(),

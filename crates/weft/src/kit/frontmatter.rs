@@ -40,7 +40,9 @@ pub fn parse(md: &str) -> Result<Frontmatter, YamlError> {
             body: md.to_string(),
         });
     };
-    let data = match yaml::parse(&caps[1])? {
+    let parsed = yaml::parse(&caps[1])
+        .or_else(|e| yaml::parse(&quote_colon_values(&caps[1])).map_err(|_| e))?;
+    let data = match parsed {
         Value::Null => Value::Object(Map::new()),
         other => other,
     };
@@ -48,6 +50,23 @@ pub fn parse(md: &str) -> Result<Frontmatter, YamlError> {
         data,
         body: md[caps[0].len()..].to_string(),
     })
+}
+
+/// Frontmatter with each top-level plain value that holds `": "` quoted, as Claude Code
+/// reads it: a description like `Use when: X, Y` loads there (its CHANGELOG, 2.1.69),
+/// though strict YAML rejects it as a nested mapping.
+fn quote_colon_values(text: &str) -> String {
+    static PLAIN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^([A-Za-z0-9_-]+):[ \t]+([^'\x22\[{|>&*!#].*)$").unwrap());
+    text.lines()
+        .map(|line| match PLAIN.captures(line) {
+            Some(caps) if caps[2].contains(": ") => {
+                format!("{}: '{}'", &caps[1], caps[2].trim_end().replace('\'', "''"))
+            }
+            _ => line.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Re-emit a Markdown document with the given frontmatter and body.
@@ -72,6 +91,17 @@ mod tests {
                 data: json!({ "name": "greet", "description": "Says hi." }),
                 body: "Body.\n".into()
             }
+        );
+    }
+
+    #[test]
+    fn a_plain_value_with_a_colon_reads_as_text() {
+        let fm =
+            parse("---\nname: reader\ndescription: Reads books: claims, arguments\n---\nBody.\n")
+                .unwrap();
+        assert_eq!(
+            fm.data,
+            json!({ "name": "reader", "description": "Reads books: claims, arguments" })
         );
     }
 

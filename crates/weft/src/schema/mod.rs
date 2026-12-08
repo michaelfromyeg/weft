@@ -72,9 +72,22 @@ pub struct Plugin {
     pub depends: Option<Vec<Dependency>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trust: Option<Trust>,
+    /// A harness's own manifest fields, by target, passed through for that harness.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 impl Plugin {
+    /// The manifest fields passed through for `target`.
+    pub fn native_fields(&self, target: &str) -> serde_json::Map<String, serde_json::Value> {
+        self.native
+            .as_ref()
+            .and_then(|n| n.get(target))
+            .and_then(serde_json::Value::as_object)
+            .cloned()
+            .unwrap_or_default()
+    }
+
     /// `{namespace}/{name}`.
     pub fn id(&self) -> String {
         format!("{}/{}", self.owner.namespace, self.name)

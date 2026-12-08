@@ -213,6 +213,7 @@ impl HarnessAdapter for Codex {
 
     fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
         let servers = crate::kit::mcp::servers(ctx, |s| Some(mcp::run_config(s)));
+        crate::kit::mcp::warn_user_config(ctx, &servers, "Codex");
         let has_skills = plugin.components.iter().any(|c| c.kind() == "skill");
         let description = plugin.description.as_deref().filter(|d| !d.is_empty());
 

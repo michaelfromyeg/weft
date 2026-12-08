@@ -68,6 +68,23 @@ proven end-to-end against a real headless Claude (see the [demo](docs/demo.md)).
 
 See [docs/roadmap.md](docs/roadmap.md) for the per-criterion acceptance status.
 
+## Performance
+
+weft is one static binary, so a command costs a few milliseconds rather than a
+JavaScript runtime's startup. Measured with [hyperfine](https://github.com/sharkdp/hyperfine)
+on an Apple M6 (Dec 2026), against weft 1.6.0 (the last TypeScript release, built with Bun):
+
+| Command | 1.6.0 | 2.x | Peak memory, 1.6.0 -> 2.x |
+|---|---|---|---|
+| `weft --version` | 77 ms | 2 ms | 91 -> 3 MiB |
+| `weft validate` (sample plugin) | 78 ms | 2 ms | 87 -> 6 MiB |
+| `weft build` (sample plugin, 9 targets) | 84 ms | 5 ms | 88 -> 7 MiB |
+| `weft import` (EveryInc/every-marketplace) | 78 ms | 45 ms | 86 -> 14 MiB |
+
+Building a large marketplace for all 9 targets: EveryInc/every-marketplace (514 files)
+takes 0.36 s and 75 MiB, anthropics/skills (469 files, 5 plugins) 0.36 s and 132 MiB.
+1.6.0 can't build the first: two targets write different files to one path.
+
 ## Documentation
 
 - [Concepts](docs/concepts.md): start here, plugin vs marketplace.

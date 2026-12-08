@@ -150,6 +150,7 @@ impl HarnessAdapter for Cursor {
             manifest.insert("description".into(), d.clone().into());
         }
         let servers = crate::kit::mcp::servers(ctx, |s| Some(mcp::run_config(s)));
+        crate::kit::mcp::warn_user_config(ctx, &servers, "Cursor");
         if !servers.is_empty() {
             manifest.insert("mcpServers".into(), Value::Object(servers));
         }

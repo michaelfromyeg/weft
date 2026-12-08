@@ -154,3 +154,69 @@
   steps:
     - weft: import native --out imported --namespace com.me
     - weft: build imported --target claude --no-harness-check
+
+# The shapes real Claude marketplaces use (anthropics/skills, claude-plugins-official,
+# obra/superpowers): plugins that select skills from one shared root, hook scripts
+# outside hooks/, another harness's hooks file, a mod, userConfig, a `command` source
+# and a skill without a name.
+- name: claude-marketplace-shapes
+  files:
+    work/native/.claude-plugin/marketplace.json: |
+      {
+        "name": "shapes",
+        "owner": { "name": "Acme" },
+        "plugins": [
+          { "name": "docs", "source": "./", "strict": false, "skills": ["./skills/pdf", "./skills/xlsx"] },
+          { "name": "examples", "source": "./", "strict": false, "skills": ["./skills/hello"] },
+          { "name": "greetings", "source": "./", "strict": false, "skills": ["./skills/hello"] },
+          { "name": "guarded", "source": "./plugins/guarded" },
+          { "name": "xcode", "source": { "source": "command", "command": "xcrun agent plugin path", "mode": "link" } }
+        ]
+      }
+    work/native/skills/pdf/SKILL.md: |
+      ---
+      name: pdf
+      description: Read PDFs.
+      ---
+    work/native/skills/xlsx/SKILL.md: |
+      ---
+      description: Read spreadsheets.
+      ---
+    work/native/skills/hello/SKILL.md: |
+      ---
+      name: hello
+      description: "Say hello: politely."
+      ---
+    work/native/plugins/guarded/.claude-plugin/plugin.json: |
+      {
+        "name": "guarded",
+        "version": "1.0.0",
+        "userConfig": { "api_key": { "type": "string", "title": "API key", "sensitive": true } },
+        "mcpServers": { "api": { "type": "http", "url": "https://api.example/mcp", "headers": { "Authorization": "Bearer ${user_config.api_key}" } } }
+      }
+    work/native/plugins/guarded/hooks/hooks.json: |
+      {
+        "modules": ["./live/register.js"],
+        "hooks": {
+          "SessionStart": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/start.sh\"" }] }],
+          "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd failed" }] }],
+          "Notification": [{ "hooks": [{ "type": "command", "command": "notify" }] }]
+        }
+      }
+    work/native/plugins/guarded/hooks/hooks-cursor.json: |
+      { "version": 1, "hooks": { "sessionStart": [{ "command": "./hooks/run-hook.cmd start" }] } }
+    work/native/plugins/guarded/hooks/run-hook.cmd: |
+      #!/bin/sh
+      echo "$1"
+    work/native/plugins/guarded/hooks/live/register.js: |
+      export default function register() {}
+    work/native/plugins/guarded/scripts/start.sh: |
+      #!/bin/sh
+      . "$(dirname "$0")/lib.sh"
+    work/native/plugins/guarded/scripts/lib.sh: |
+      greet() { echo hi; }
+  steps:
+    - weft: import native --out imported
+    - weft: validate imported
+    - weft: build imported --target claude,cursor,gemini --out old --harness claude@2.1.200
+    - weft: build imported --target claude --out new --harness claude@2.1.300

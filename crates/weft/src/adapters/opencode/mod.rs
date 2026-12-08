@@ -117,6 +117,7 @@ impl HarnessAdapter for Opencode {
     /// opencode.json rather than replacing it.
     fn emit_manifest(&self, _plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
         let servers = crate::kit::mcp::servers(ctx, mcp::run_config);
+        crate::kit::mcp::warn_user_config(ctx, &servers, "OpenCode");
         if servers.is_empty() {
             return Ok(Vec::new());
         }

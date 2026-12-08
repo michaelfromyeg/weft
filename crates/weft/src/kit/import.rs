@@ -25,6 +25,11 @@ pub struct ImportOptions {
     /// Import `dir` as a plugin even when it also holds a marketplace catalog, as a
     /// marketplace's plugin at its own root does.
     pub plugin_only: bool,
+    /// The native marketplace entry that lists this plugin, when importing one of a
+    /// marketplace's plugins: an entry can declare or add to the plugin's components.
+    pub entry: Option<Value>,
+    /// Whether that entry's source is the marketplace's own root.
+    pub entry_at_root: bool,
 }
 
 impl ImportOptions {
@@ -64,6 +69,8 @@ pub struct ImportedMarketplace {
 pub struct CatalogEntry {
     /// The entry's `name` (or `#<position>` without one), for messages.
     pub name: String,
+    /// The native entry as written.
+    pub native: Value,
     pub source: PluginSource,
     /// The entry's other `marketplace.yaml` fields (`version`, `category`, `tags`).
     pub fields: Map<String, Value>,
@@ -77,6 +84,9 @@ pub enum PluginSource {
     /// A weft source string (`github:...`, a git URL, `npm:...`) that can't be imported
     /// from disk, kept as a reference.
     Remote(String),
+    /// A source only this harness can use (a Claude `command` source, say): the entry
+    /// is kept as this harness's own catalog entry.
+    Native(&'static str),
 }
 
 /// An adapter's importer: `None` when `dir` holds nothing it recognizes.
@@ -135,6 +145,21 @@ pub fn subdirs_with(dir: &str, marker: &str) -> Result<Vec<String>> {
     Ok(out)
 }
 
+/// Every subdirectory of `dir`, sorted.
+pub fn subdirs(dir: &str) -> Result<Vec<String>> {
+    if !is_dir(dir) {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    for name in read_dir_names(dir)? {
+        if stat_is_dir(&path::join2(dir, &name))? {
+            out.push(name);
+        }
+    }
+    js::sort_strings(&mut out);
+    Ok(out)
+}
+
 /// Files directly in `dir` whose names end in `ext`, sorted.
 pub fn files_with_ext(dir: &str, ext: &str) -> Result<Vec<String>> {
     if !is_dir(dir) {
@@ -161,7 +186,8 @@ pub fn copy_tree(src_dir: &str, dest_prefix: &str, kind: ArtifactKind) -> Result
     ) -> Result<()> {
         let mut names = read_dir_names(dir)?;
         js::sort_strings(&mut names);
-        for name in names {
+        // Version-control metadata is never part of a component.
+        for name in names.into_iter().filter(|n| n != ".git") {
             let abs = path::join2(dir, &name);
             if stat_is_dir(&abs)? {
                 walk(&abs, src_dir, dest_prefix, kind, out)?;
@@ -186,6 +212,8 @@ pub struct Components {
     components: Vec<Value>,
     files: Vec<Artifact>,
     warnings: Vec<String>,
+    /// A harness's own manifest fields to pass through, by target.
+    native: Map<String, Value>,
 }
 
 impl Components {
@@ -196,13 +224,104 @@ impl Components {
 
     /// Each `skills/<name>` directory holding a `SKILL.md`, with every file in it.
     pub fn add_skills(&mut self, dir: &str) -> Result<()> {
-        let skills_dir = path::join2(dir, "skills");
-        for sk in subdirs_with(&skills_dir, "SKILL.md")? {
-            let rel = format!("skills/{sk}");
+        self.add_skills_at(dir, "skills")
+    }
+
+    /// The skills at `rel` under `dir`: `rel` itself when it holds a `SKILL.md`,
+    /// otherwise each subdirectory of it that does. A skill already added is skipped.
+    pub fn add_skills_at(&mut self, dir: &str, rel: &str) -> Result<()> {
+        let abs = path::join2(dir, rel);
+        let rels: Vec<String> = if fs::metadata(path::join2(&abs, "SKILL.md")).is_ok() {
+            vec![rel.to_string()]
+        } else {
+            subdirs_with(&abs, "SKILL.md")?
+                .into_iter()
+                .map(|sk| path::join2(rel, &sk))
+                .collect()
+        };
+        for src in rels {
+            let name = match path::basename(&src).as_str() {
+                "." | "" => dir_name(dir),
+                base => base.to_string(),
+            };
+            // A plugin whose root is itself a skill (`skills: ["./"]`) gets it under
+            // skills/, beside the plugin's own files rather than holding them.
+            let rel = if src == "." {
+                format!("skills/{name}")
+            } else {
+                src.clone()
+            };
+            if self.has("skill", &rel) {
+                continue;
+            }
             self.components.push(json!({ "skill": rel }));
-            let files = copy_tree(&path::join2(&skills_dir, &sk), &rel, ArtifactKind::Skill)?;
+            let mut files = copy_tree(&path::join2(dir, &src), &rel, ArtifactKind::Skill)?;
+            if src == "." {
+                files.retain(|f| {
+                    let within = &f.rel_path[rel.len() + 1..];
+                    ![
+                        ".claude-plugin/",
+                        ".codex-plugin/",
+                        ".cursor-plugin/",
+                        "skills/",
+                    ]
+                    .iter()
+                    .any(|d| within.starts_with(d))
+                });
+            }
+            let skill_md = path::join2(&rel, "SKILL.md");
+            for f in files.iter_mut().filter(|f| f.rel_path == skill_md) {
+                if let Some(named) = with_skill_name(&f.contents, &name) {
+                    f.contents = named;
+                    self.warnings.push(format!(
+                        "{skill_md} has no name; named it \"{name}\" after its directory, as Claude Code does"
+                    ));
+                }
+            }
             self.files.extend(files);
         }
+        Ok(())
+    }
+
+    /// Pass a manifest field through for `target` (weft.yaml's `native`).
+    pub fn add_native(&mut self, target: &str, key: &str, value: Value) {
+        let fields = self.native.entry(target).or_insert_with(|| json!({}));
+        if let Some(fields) = fields.as_object_mut() {
+            fields.insert(key.into(), value);
+        }
+    }
+
+    /// Whether nothing has been gathered.
+    pub fn is_empty(&self) -> bool {
+        self.components.is_empty()
+    }
+
+    /// Whether a `key` component already points at `rel`.
+    pub fn has(&self, key: &str, rel: &str) -> bool {
+        self.components
+            .iter()
+            .any(|c| c.get(key).and_then(Value::as_str) == Some(rel))
+    }
+
+    /// Whether a file has been gathered at `rel`, or under it when it is a directory.
+    pub fn has_file_at(&self, rel: &str) -> bool {
+        let prefix = format!("{rel}/");
+        self.files
+            .iter()
+            .any(|f| f.rel_path == rel || f.rel_path.starts_with(&prefix))
+    }
+
+    /// A directory's every file as one `key` component at `rel`.
+    pub fn add_source_dir(
+        &mut self,
+        key: &str,
+        dir: &str,
+        rel: &str,
+        kind: ArtifactKind,
+    ) -> Result<()> {
+        self.components.push(json!({ key: rel }));
+        let files = copy_tree(&path::join2(dir, rel), rel, kind)?;
+        self.files.extend(files);
         Ok(())
     }
 
@@ -218,7 +337,10 @@ impl Components {
     ) -> Result<()> {
         let sub_dir = path::join2(dir, sub);
         for f in files_with_ext(&sub_dir, ext)? {
-            self.add_source_file(key, format!("{sub}/{f}"), &path::join2(&sub_dir, &f), kind)?;
+            let rel = path::join2(sub, &f);
+            if !self.has(key, &rel) {
+                self.add_source_file(key, rel, &path::join2(&sub_dir, &f), kind)?;
+            }
         }
         Ok(())
     }
@@ -278,12 +400,36 @@ impl Components {
             plugin.insert("description".into(), d.into());
         }
         plugin.insert("components".into(), self.components.into());
+        if !self.native.is_empty() {
+            plugin.insert("native".into(), Value::Object(self.native));
+        }
         ImportResult::Plugin {
             plugin: Value::Object(plugin),
             files: self.files,
             warnings: self.warnings,
         }
     }
+}
+
+/// A SKILL.md whose frontmatter has no `name`, with `name` added as its first field;
+/// `None` when it has one (or has no frontmatter to add it to). The Agent Skills format
+/// other harnesses read requires the name; Claude Code falls back to the directory's.
+fn with_skill_name(contents: &[u8], name: &str) -> Option<Vec<u8>> {
+    let text = String::from_utf8_lossy(contents);
+    let rest = text
+        .strip_prefix("---\n")
+        .or_else(|| text.strip_prefix("---\r\n"))?;
+    let fm = crate::kit::frontmatter::parse(&text).ok()?;
+    if fm.get("name").is_some() {
+        return None;
+    }
+    Some(
+        format!(
+            "---\nname: {}\n{rest}",
+            crate::yaml::stringify(&Value::String(name.into())).trim_end()
+        )
+        .into_bytes(),
+    )
 }
 
 /// A scalar as text: a non-empty string as-is, a number or boolean stringified. Other
@@ -385,6 +531,7 @@ fn catalog_entry(p: &Value, name: String, source: PluginSource) -> CatalogEntry 
     }
     CatalogEntry {
         name,
+        native: p.clone(),
         source,
         fields,
     }

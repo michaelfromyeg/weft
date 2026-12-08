@@ -9,7 +9,7 @@ use regex::Regex;
 
 use crate::core::diagnostics::{Error, Result};
 use crate::core::fsx;
-use crate::core::loader::{FetchedPlugin, load_plugin_dir};
+use crate::core::loader::{FetchedPlugin, has_plugin_manifest, load_plugin_dir};
 use crate::path;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -275,6 +275,16 @@ pub struct ResolvedPlugin {
 
 /// Resolve a plugin source: local paths relative to `from_root`, remote ones fetched.
 pub fn resolve_plugin_ref(source: &str, from_root: &str) -> Result<ResolvedPlugin> {
+    resolve_entry(source, from_root, None)
+}
+
+/// `resolve_plugin_ref` for a marketplace entry that carries a harness's own catalog
+/// entry (`native`), used to import a fetched native plugin.
+pub fn resolve_entry(
+    source: &str,
+    from_root: &str,
+    native: Option<(&str, serde_json::Value)>,
+) -> Result<ResolvedPlugin> {
     let src = parse_source(source);
     if let Source::Local(p) = &src {
         let dir = if path::is_absolute(p) {
@@ -283,14 +293,14 @@ pub fn resolve_plugin_ref(source: &str, from_root: &str) -> Result<ResolvedPlugi
             path::resolve(&[from_root, p])
         };
         return Ok(ResolvedPlugin {
-            fb: load_or_message(&dir, source)?,
+            fb: load_or_message(&dir, source, native)?,
             reference: "local".into(),
             sha: String::new(),
         });
     }
     let fetched = fetch_source_dir(&src)?;
     Ok(ResolvedPlugin {
-        fb: load_or_message(&fetched.dir, source)?,
+        fb: load_or_message(&fetched.dir, source, native)?,
         reference: fetched.reference,
         sha: fetched.sha,
     })
@@ -318,8 +328,21 @@ pub fn resolve_source_dir(source: &str, from_root: &str) -> Result<ResolvedSourc
     }
 }
 
-fn load_or_message(dir: &str, source: &str) -> Result<FetchedPlugin> {
-    load_plugin_dir(dir).map_err(|issues| {
+/// Load the weft plugin in `dir`. A directory with no `weft.yaml` but a native plugin
+/// (a Claude plugin in a marketplace, say) is imported first, so a weft marketplace can
+/// list the native plugins other people publish and still build them for every harness.
+fn load_or_message(
+    dir: &str,
+    source: &str,
+    native: Option<(&str, serde_json::Value)>,
+) -> Result<FetchedPlugin> {
+    let dir = if has_plugin_manifest(dir) {
+        dir.to_string()
+    } else {
+        crate::core::import::import_to_scratch(dir, &crate::adapters::registry(), native)?
+            .unwrap_or_else(|| dir.to_string())
+    };
+    load_plugin_dir(&dir).map_err(|issues| {
         let lines: Vec<String> = issues
             .iter()
             .map(|i| format!("  {}: {}", i.path, i.message))
@@ -345,6 +368,34 @@ pub fn git_info(dir: &str) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_native_claude_plugin_without_weft_yaml_is_imported() {
+        let root = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-resolve-test-")).unwrap();
+        fsx::write(
+            &path::join(&[&root, "lint", ".claude-plugin", "plugin.json"]),
+            br#"{"name":"lint","version":"1.2.0"}"#,
+        )
+        .unwrap();
+        fsx::write(
+            &path::join(&[&root, "lint", "skills", "lint", "SKILL.md"]),
+            b"---\nname: lint\ndescription: Lint code.\n---\nLint it.\n",
+        )
+        .unwrap();
+
+        let resolved = resolve_plugin_ref("./lint", &root).unwrap();
+
+        let skill = resolved.fb.read_string("skills/lint/SKILL.md").unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            (resolved.fb.plugin.id(), resolved.fb.plugin.version, skill),
+            (
+                "com.imported/lint".to_string(),
+                "1.2.0".to_string(),
+                "---\nname: lint\ndescription: Lint code.\n---\nLint it.\n".to_string()
+            )
+        );
+    }
 
     #[test]
     fn relative_paths_are_local() {

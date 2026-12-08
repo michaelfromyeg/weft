@@ -399,7 +399,7 @@ impl Schema {
 /// zod 4's default email pattern (as its JSON Schema output shows it).
 pub const EMAIL_PATTERN: &str = r"^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$";
 
-fn is_email(s: &str) -> bool {
+pub fn is_email(s: &str) -> bool {
     static EMAIL: std::sync::LazyLock<fancy_regex::Regex> =
         std::sync::LazyLock::new(|| fancy_regex::Regex::new(EMAIL_PATTERN).unwrap());
     EMAIL.is_match(s).unwrap_or(false)

@@ -4,11 +4,10 @@ $ weft import native --out imported --namespace com.me
 exit 0
 -- stdout
 | Imported plugin "guarded" -> imported/weft.yaml
-|   2 component file(s)
+|   3 component file(s)
 |   next: weft build imported
 -- stderr
 | ! a prompt hook on UserPromptSubmit isn't a command hook; skipped
-| ! a hook runs ${CLAUDE_PLUGIN_ROOT}/scripts/notify.sh, which weft only ships from hooks/; move it there
 + work/imported/hooks/guard.sh (executable)
 | #!/bin/sh
 | exit 0
@@ -48,6 +47,9 @@ exit 0
 |     ]
 |   }
 | }
++ work/imported/scripts/notify.sh (executable)
+| #!/bin/sh
+| echo done
 + work/imported/weft.yaml
 | name: guarded
 | version: 1.0.0
@@ -58,12 +60,13 @@ exit 0
 | components:
 |   - hook: hooks/hooks.json
 |   - hook: hooks/guard.sh
+|   - hook: scripts
 
 $ weft build imported --target claude --no-harness-check
 exit 0
 -- stdout
 | Built com.me/guarded -> .weft-out/
-|   claude: 4 files (catalog at .weft-out/claude)
+|   claude: 5 files (catalog at .weft-out/claude)
 + work/.weft-out/claude/.claude-plugin/marketplace.json
 | {
 |   "name": "guarded",
@@ -128,3 +131,6 @@ exit 0
 |     ]
 |   }
 | }
++ work/.weft-out/claude/plugins/guarded/scripts/notify.sh (executable)
+| #!/bin/sh
+| echo done

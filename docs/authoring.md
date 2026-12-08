@@ -35,7 +35,17 @@ depends: []                     # optional -- other plugins (see below)
 trust:                          # optional
   sign: false
   scan: [schema]
+native:                         # optional -- a harness's own manifest fields
+  claude:
+    userConfig: { api_key: { type: string, title: API key, sensitive: true } }
 ```
+
+`native` passes a harness's own plugin-manifest fields through, for that harness only,
+when weft has no portable equivalent. `weft import` uses it for Claude Code's
+`userConfig` (values asked for when the plugin is enabled, read as
+`${user_config.KEY}`). The Claude Code adapter writes them into `plugin.json`, leaving
+out a field the declared or detected Claude Code version predates; other targets warn
+that they can't fill `${user_config.*}`.
 
 A component's fully-qualified id is `{owner.namespace}/{plugin.name}:{leaf}`, for example
 `com.acme/sample-plugin:code-review`. The `leaf` is the basename of the component
@@ -195,8 +205,26 @@ plugins:
     version: ^1.4.0
     category: review
     tags: [code, quality]
+  - plugin: https://github.com/acme/skills.git   # a native (Claude) plugin, imported when built
+    name: acme-skills
+    native:
+      claude: { strict: false, skills: ["./"] }  # its Claude catalog entry's component fields
+  - name: xcode                                   # listed only in Claude Code's catalog
+    native:
+      claude:
+        source: { source: command, command: "xcrun agent plugin path", mode: link }
 allow_dependencies_on: [com.acme, com.partner]   # permitted external namespaces
 ```
+
+An entry's `plugin` can be a weft plugin or a native one (no `weft.yaml`), which the
+build imports the way its harness would load it: named after the entry, with the
+components the entry's `native` fields declare. A remote plugin that can't be fetched
+or compiled is left out with a warning rather than failing the build.
+
+An entry with `native` and no `plugin` is a harness's own catalog entry, listed as is
+for that harness only, for sources weft can't fetch (Claude Code's `command` and
+`archive` sources). The Claude Code adapter leaves out a source the declared or
+detected Claude Code version predates.
 
 In a skills-only target (Zed, Gemini CLI, Amp, Aider), every plugin's skills share one
 directory, so of two plugins' skills with the same name only the first is placed.

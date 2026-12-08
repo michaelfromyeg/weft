@@ -1,0 +1,9 @@
+# build/marketplace-entry-without-a-plugin
+
+$ weft build mkt --no-harness-check
+exit 1
+-- stderr
+|
+| failed to load marketplace in <SB>/work/mkt:
+|   error plugins[0]: an entry needs a plugin or a native entry
+|   error plugins[1]: a native entry needs a name

@@ -309,3 +309,14 @@
   steps:
     - weft: build plugin --target claude,codex,cursor,copilot,opencode --out old --harness claude@2.1.200
     - weft: build plugin --target claude --out new --harness claude@2.1.300
+
+- name: marketplace-entry-without-a-plugin
+  files:
+    work/mkt/marketplace.yaml: |
+      name: mkt
+      owner: { name: Acme, namespace: com.acme }
+      plugins:
+        - version: "1.0.0"
+        - native: { claude: { source: { source: command, command: "echo /tmp" } } }
+  steps:
+    - weft: build mkt --no-harness-check

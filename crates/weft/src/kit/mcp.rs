@@ -85,6 +85,18 @@ pub const NO_TRANSPORT: &str = "server.json declares no runnable transport";
 /// Every MCP component's run config, keyed by server name. A `server.json` that doesn't
 /// read or parse is skipped (validation already reported it), as is one `run_config`
 /// returns `None` for (where the TypeScript threw inside the same `try`).
+/// Warn when a server reads a Claude Code `${user_config.*}` value, which only Claude
+/// Code fills in.
+pub fn warn_user_config(ctx: &PluginCtx, servers: &Map<String, Value>, harness: &str) {
+    for (name, config) in servers {
+        if crate::json::to_js_string(config).contains("${user_config.") {
+            ctx.warn(format!(
+                "MCP server {name} reads Claude Code's ${{user_config.*}} values, which {harness} doesn't fill in"
+            ));
+        }
+    }
+}
+
 pub fn servers(
     ctx: &PluginCtx,
     run_config: impl Fn(&Value) -> Option<Value>,

@@ -143,6 +143,8 @@ pub struct ResolvedMarketplace {
     pub owner: Owner,
     pub description: Option<String>,
     pub entries: Vec<CatalogEntry>,
+    /// This harness's own catalog entries, listed as they are (`native` entries).
+    pub native: Vec<Value>,
 }
 
 /// How weft drives a harness's own marketplace: through its CLI, or by telling the
@@ -322,6 +324,19 @@ pub trait HarnessAdapter: Sync {
     fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
     /// The native marketplace catalog.
     fn emit_catalog(&self, marketplace: &ResolvedMarketplace) -> Vec<Artifact>;
+    /// A `native` marketplace entry (this harness's own catalog entry, `name` included)
+    /// as the catalog lists it, or `None` (with a warning) when the harness, at
+    /// `version` when known, can't use it.
+    fn native_entry(
+        &self,
+        entry: &Value,
+        version: Option<&str>,
+        warn: &mut dyn FnMut(String),
+    ) -> Option<Value> {
+        let _ = (entry, version, warn);
+        None
+    }
+
     /// Reverse-compiles this harness's native plugins and marketplaces, for adapters
     /// that support `weft import`.
     fn importer(&self) -> Option<import::Importer> {

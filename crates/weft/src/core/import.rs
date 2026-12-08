@@ -6,6 +6,7 @@ use std::fs;
 
 use serde_json::{Map, Value};
 
+use crate::adapters::Registry;
 use crate::core::diagnostics::{Error, Result};
 use crate::kit::import::{
     ImportOptions, ImportResult, ImportedMarketplace, Importer, PluginSource, is_dir,
@@ -62,6 +63,36 @@ fn name_of(document: &Value) -> String {
     document["name"].as_str().unwrap_or_default().to_string()
 }
 
+/// An imported owner's email, kept only when weft's schema accepts it: the first valid
+/// address of a list (`"a@x.io, b@x.io"`), else none. Native manifests don't check
+/// theirs (one real catalog has a scraper's "[email protected]").
+fn clean_owner_email(document: &mut Value, warnings: &mut Vec<String>) {
+    let Some(owner) = document.get_mut("owner").and_then(Value::as_object_mut) else {
+        return;
+    };
+    let Some(email) = owner.get("email").and_then(Value::as_str).map(String::from) else {
+        return;
+    };
+    if crate::schema::zod::is_email(&email) {
+        return;
+    }
+    match email
+        .split([',', ';', ' '])
+        .map(str::trim)
+        .find(|e| crate::schema::zod::is_email(e))
+    {
+        Some(first) => {
+            owner.insert("email".into(), first.into());
+        }
+        None => {
+            owner.remove("email");
+            warnings.push(format!(
+                "dropped the owner email \"{email}\", which isn't an email address"
+            ));
+        }
+    }
+}
+
 /// Write an imported plugin's `weft.yaml` and component files under `out_dir`.
 fn write_plugin(out_dir: &str, plugin: &Value, files: &[Artifact]) -> Result<String> {
     let manifest_path = path::join2(out_dir, "weft.yaml");
@@ -85,6 +116,59 @@ fn inside(rel: &str) -> Option<String> {
     (!path::is_absolute(rel) && !escapes).then_some(normalized)
 }
 
+/// Import the native plugin in `dir` into a scratch directory, returning that
+/// directory; `None` when nothing recognizes it. With `entry` (a harness and that
+/// harness's own catalog entry for the plugin) only that harness's importer runs, and
+/// it reads the plugin as the entry declares it; otherwise the first adapter whose
+/// importer recognizes the directory wins (an empty harness name means any).
+pub fn import_to_scratch(
+    dir: &str,
+    registry: &Registry,
+    entry: Option<(&str, Value)>,
+) -> Result<Option<String>> {
+    let only = entry
+        .as_ref()
+        .map(|(t, _)| t.to_string())
+        .filter(|t| !t.is_empty());
+    let opts = ImportOptions {
+        plugin_only: true,
+        entry: entry.map(|(_, e)| e),
+        ..ImportOptions::default()
+    };
+    // An importer that finds components wins over one that only recognizes the entry.
+    let mut chosen: Option<(Value, Vec<Artifact>)> = None;
+    for target in registry.targets() {
+        if only.as_deref().is_some_and(|t| t != target) {
+            continue;
+        }
+        let Some(importer) = registry.get(target).and_then(|a| a.importer()) else {
+            continue;
+        };
+        if let Some(ImportResult::Plugin {
+            mut plugin, files, ..
+        }) = importer(dir, &opts)?
+        {
+            clean_owner_email(&mut plugin, &mut Vec::new());
+            let has_components = plugin["components"]
+                .as_array()
+                .is_some_and(|c| !c.is_empty());
+            if has_components {
+                chosen = Some((plugin, files));
+                break;
+            }
+            chosen.get_or_insert((plugin, files));
+        }
+    }
+    let Some((plugin, files)) = chosen else {
+        return Ok(None);
+    };
+    let out =
+        crate::core::fsx::scratch_dir(&path::join2(&crate::core::fsx::tmpdir(), "weft-native-"))
+            .map_err(io)?;
+    write_plugin(&out, &plugin, &files)?;
+    Ok(Some(out))
+}
+
 /// Import the native plugin or marketplace in `dir` with `adapter`'s importer and write
 /// the weft plugin (or marketplace) to `out_dir`. A marketplace's local plugins are
 /// imported too, each where its `marketplace.yaml` entry points.
@@ -102,7 +186,7 @@ pub fn import_native_plugin(
     };
     let opts = ImportOptions {
         namespace: namespace.map(String::from),
-        plugin_only: false,
+        ..ImportOptions::default()
     };
     let Some(result) = importer(dir, &opts)? else {
         return Err(Error::msg(format!(
@@ -118,13 +202,21 @@ pub fn import_native_plugin(
                 plugin_only: true,
                 ..opts
             };
-            import_marketplace(dir, importer, &plugin_opts, imported, out_dir)
+            import_marketplace(
+                dir,
+                importer,
+                adapter.target(),
+                &plugin_opts,
+                imported,
+                out_dir,
+            )
         }
         ImportResult::Plugin {
-            plugin,
+            mut plugin,
             files,
-            warnings,
+            mut warnings,
         } => {
+            clean_owner_email(&mut plugin, &mut warnings);
             let manifest_path = write_plugin(out_dir, &plugin, &files)?;
             Ok(ImportOutput {
                 kind: ImportKind::Plugin,
@@ -140,9 +232,24 @@ pub fn import_native_plugin(
     }
 }
 
+/// The catalog entry fields that shape what a plugin holds, kept on a remote entry so
+/// the plugin imports the same way when it is fetched.
+const ENTRY_FIELDS: [&str; 9] = [
+    "strict",
+    "skills",
+    "commands",
+    "agents",
+    "hooks",
+    "mcpServers",
+    "outputStyles",
+    "themes",
+    "lspServers",
+];
+
 fn import_marketplace(
     dir: &str,
     importer: Importer,
+    importer_target: &str,
     opts: &ImportOptions,
     imported: ImportedMarketplace,
     out_dir: &str,
@@ -151,11 +258,43 @@ fn import_marketplace(
     let mut remote = Vec::new();
     let mut warnings = imported.warnings;
     let mut entries = Vec::new();
+    let mut used: Vec<String> = Vec::new();
     for entry in imported.plugins {
         let reference = match &entry.source {
+            PluginSource::Native(target) => {
+                let mut native = entry.native.as_object().cloned().unwrap_or_default();
+                native.remove("name");
+                let mut document = Map::new();
+                document.insert("name".into(), entry.name.clone().into());
+                document.insert("native".into(), serde_json::json!({ *target: native }));
+                warnings.push(format!(
+                    "plugin \"{}\" has a source only {target} can use; kept as {target}'s own catalog entry",
+                    entry.name
+                ));
+                entries.push(Value::Object(document));
+                continue;
+            }
             PluginSource::Remote(source) => {
                 remote.push(source.clone());
-                source.clone()
+                // The plugin is imported when it is built, as its harness would load it
+                // from this entry: keep the name, and the fields that declare components.
+                let mut document = Map::new();
+                document.insert("plugin".into(), source.clone().into());
+                document.insert("name".into(), entry.name.clone().into());
+                let own: Map<String, Value> = entry
+                    .native
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .filter(|(k, _)| ENTRY_FIELDS.contains(&k.as_str()))
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+                if !own.is_empty() {
+                    document.insert("native".into(), serde_json::json!({ importer_target: own }));
+                }
+                document.extend(entry.fields);
+                entries.push(Value::Object(document));
+                continue;
             }
             PluginSource::Local(rel) => {
                 let Some(rel) = inside(rel) else {
@@ -166,15 +305,20 @@ fn import_marketplace(
                     continue;
                 };
                 let src = path::join2(dir, &rel);
+                let entry_opts = ImportOptions {
+                    entry: Some(entry.native.clone()),
+                    entry_at_root: rel == ".",
+                    ..opts.clone()
+                };
                 let found = if is_dir(&src) {
-                    importer(&src, opts)?
+                    importer(&src, &entry_opts)?
                 } else {
                     None
                 };
                 let Some(ImportResult::Plugin {
-                    plugin,
+                    mut plugin,
                     files,
-                    warnings: plugin_warnings,
+                    warnings: mut plugin_warnings,
                 }) = found
                 else {
                     warnings.push(format!(
@@ -183,15 +327,25 @@ fn import_marketplace(
                     ));
                     continue;
                 };
+                clean_owner_email(&mut plugin, &mut plugin_warnings);
                 let name = name_of(&plugin);
                 warnings.extend(plugin_warnings.into_iter().map(|w| format!("{name}: {w}")));
                 // A plugin at the marketplace's own root can't share its output
-                // directory with marketplace.yaml.
-                let rel = if rel == "." {
+                // directory with marketplace.yaml, and entries that share a source
+                // directory (each selecting its own components) can't share theirs.
+                let rel = if rel == "." || used.contains(&rel) {
                     format!("plugins/{name}")
                 } else {
                     rel
                 };
+                if used.contains(&rel) {
+                    warnings.push(format!(
+                        "skipped plugin \"{}\": another plugin is already imported at {rel}",
+                        entry.name
+                    ));
+                    continue;
+                }
+                used.push(rel.clone());
                 let plugin_dir = path::join2(out_dir, &rel);
                 write_plugin(&plugin_dir, &plugin, &files)?;
                 plugins.push(ImportedPlugin {
@@ -210,7 +364,8 @@ fn import_marketplace(
 
     let mut marketplace = imported.header;
     marketplace.insert("plugins".into(), entries.into());
-    let marketplace = Value::Object(marketplace);
+    let mut marketplace = Value::Object(marketplace);
+    clean_owner_email(&mut marketplace, &mut warnings);
     let manifest_path = path::join2(out_dir, "marketplace.yaml");
     fs::write(&manifest_path, crate::yaml::stringify(&marketplace)).map_err(io)?;
     Ok(ImportOutput {
@@ -395,6 +550,104 @@ mod tests {
                 res.remote
             ),
             (true, vec!["github:acme/far".to_string()])
+        );
+    }
+
+    #[test]
+    fn a_remote_entry_keeps_its_name_and_the_fields_that_declare_components() {
+        let root = temp_dir();
+        write_claude_marketplace(
+            &root,
+            r#"[{"name":"far","category":"x","strict":false,"skills":["./"],"source":{"source":"github","repo":"acme/far"}}]"#,
+        );
+        let out = path::join2(&root, "out");
+
+        let registry = registry();
+        import_native_plugin(&root, registry.get("claude").unwrap(), &out, None).unwrap();
+
+        let catalog = fs::read_to_string(path::join2(&out, "marketplace.yaml")).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            catalog,
+            "name: mkt\nowner:\n  name: Acme\n  namespace: com.imported\nplugins:\n  - plugin: github:acme/far\n    name: far\n    native:\n      claude:\n        strict: false\n        skills:\n          - ./\n    category: x\n"
+        );
+    }
+
+    #[test]
+    fn plugins_that_select_skills_from_one_root_import_separately() {
+        let root = temp_dir();
+        write_claude_marketplace(
+            &root,
+            r#"[{"name":"docs","source":"./","strict":false,"skills":["./skills/pdf"]},{"name":"hi","source":"./","strict":false,"skills":["./skills/hello"]}]"#,
+        );
+        for skill in ["pdf", "hello"] {
+            fsx::write(
+                &path::join(&[&root, "skills", skill, "SKILL.md"]),
+                format!("---\nname: {skill}\ndescription: d\n---\n").as_bytes(),
+            )
+            .unwrap();
+        }
+        let out = path::join2(&root, "out");
+
+        let registry = registry();
+        import_native_plugin(&root, registry.get("claude").unwrap(), &out, None).unwrap();
+
+        let docs = fs::read_to_string(path::join(&[&out, "plugins", "docs", "weft.yaml"])).unwrap();
+        let hi = fs::read_to_string(path::join(&[&out, "plugins", "hi", "weft.yaml"])).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            (
+                docs.contains("  - skill: skills/pdf\n") && !docs.contains("hello"),
+                hi.contains("  - skill: skills/hello\n") && !hi.contains("pdf")
+            ),
+            (true, true)
+        );
+    }
+
+    #[test]
+    fn a_command_source_is_kept_as_claudes_own_entry() {
+        let root = temp_dir();
+        write_claude_marketplace(
+            &root,
+            r#"[{"name":"xcode","source":{"source":"command","command":"xcrun path"}}]"#,
+        );
+        let out = path::join2(&root, "out");
+
+        let registry = registry();
+        import_native_plugin(&root, registry.get("claude").unwrap(), &out, None).unwrap();
+
+        let catalog = fs::read_to_string(path::join2(&out, "marketplace.yaml")).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            catalog,
+            "name: mkt\nowner:\n  name: Acme\n  namespace: com.imported\nplugins:\n  - name: xcode\n    native:\n      claude:\n        source:\n          source: command\n          command: xcrun path\n"
+        );
+    }
+
+    #[test]
+    fn an_owner_email_list_keeps_its_first_address() {
+        let mut doc = serde_json::json!({ "owner": { "name": "A", "email": "a@x.io, b@x.io" } });
+        clean_owner_email(&mut doc, &mut Vec::new());
+        assert_eq!(
+            doc,
+            serde_json::json!({ "owner": { "name": "A", "email": "a@x.io" } })
+        );
+    }
+
+    #[test]
+    fn an_owner_email_that_isnt_one_is_dropped_with_a_warning() {
+        let mut doc = serde_json::json!({ "owner": { "name": "A", "email": "[email protected]" } });
+        let mut warnings = Vec::new();
+        clean_owner_email(&mut doc, &mut warnings);
+        assert_eq!(
+            (doc, warnings),
+            (
+                serde_json::json!({ "owner": { "name": "A" } }),
+                vec![
+                    "dropped the owner email \"[email protected]\", which isn't an email address"
+                        .to_string()
+                ]
+            )
         );
     }
 

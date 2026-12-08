@@ -14,7 +14,7 @@ use crate::core::place::{
     DriftReport, PlannedWrite, dedupe, diff_planned, find_conflicts, plan_build, plan_catalog,
     plan_plugin_artifacts, write_planned,
 };
-use crate::core::resolve::resolve_plugin_ref;
+use crate::core::resolve::{Source, parse_source};
 use crate::kit::{CatalogEntry, HarnessAdapter, ResolvedMarketplace};
 use crate::path;
 use crate::schema::Owner;
@@ -163,7 +163,7 @@ pub fn build<'r>(
 pub struct BuildMarketplaceResult<'r> {
     pub name: String,
     pub plugins: Vec<CompileResult<'r>>,
-    /// What a target left out, and why.
+    /// Native entries a target couldn't list, and why.
     pub warnings: Vec<String>,
     pub written: Vec<Written>,
     pub drift: Option<DriftReport>,
@@ -180,11 +180,22 @@ pub struct Marketplace {
     pub owner: Owner,
     pub description: Option<String>,
     pub entries: Vec<MarketplaceEntry>,
+    /// `native` entries: a harness's own catalog entry by target.
+    pub native: Vec<NativeEntry>,
     pub root: String,
+}
+
+pub struct NativeEntry {
+    pub name: String,
+    pub by_target: serde_json::Map<String, Value>,
 }
 
 pub struct MarketplaceEntry {
     pub plugin: String,
+    pub name: Option<String>,
+    /// A harness's own catalog entry for this plugin, by target: how to import the
+    /// fetched plugin when it is a native one rather than a weft plugin.
+    pub native: Option<serde_json::Map<String, Value>>,
     pub version: Option<String>,
     pub category: Option<String>,
     pub tags: Option<Vec<String>>,
@@ -195,29 +206,76 @@ pub fn load_marketplace(dir: &str) -> Result<Marketplace> {
         issues_to_error(format!("failed to load marketplace in {dir}"), issues)
     })?;
     let m = &loaded.marketplace;
-    let entries = m["plugins"]
-        .as_array()
-        .map(|items| {
-            items
-                .iter()
-                .map(|e| MarketplaceEntry {
-                    plugin: opt_str(e, "plugin").unwrap_or_default(),
-                    version: opt_str(e, "version"),
-                    category: opt_str(e, "category"),
-                    tags: e
-                        .get("tags")
-                        .and_then(|t| serde_json::from_value(t.clone()).ok()),
+    let items = m["plugins"].as_array().cloned().unwrap_or_default();
+    let mut problems = Vec::new();
+    let mut native = Vec::new();
+    for (i, e) in items.iter().enumerate() {
+        match (e.get("plugin"), e.get("native"), opt_str(e, "name")) {
+            (Some(_), _, _) => {}
+            (None, Some(Value::Object(by_target)), Some(name)) => native.push(NativeEntry {
+                name,
+                by_target: by_target.clone(),
+            }),
+            (None, Some(_), None) => problems.push((i, "a native entry needs a name")),
+            _ => problems.push((i, "an entry needs a plugin or a native entry")),
+        }
+    }
+    if !problems.is_empty() {
+        return Err(Error::compile(
+            format!("failed to load marketplace in {dir}"),
+            problems
+                .into_iter()
+                .map(|(i, message)| Diagnostic {
+                    severity: Severity::Error,
+                    location: format!("plugins[{i}]"),
+                    message: message.into(),
                 })
-                .collect()
+                .collect(),
+        ));
+    }
+    let entries = items
+        .iter()
+        .filter(|e| e.get("plugin").is_some())
+        .map(|e| MarketplaceEntry {
+            plugin: opt_str(e, "plugin").unwrap_or_default(),
+            name: opt_str(e, "name"),
+            native: e.get("native").and_then(Value::as_object).cloned(),
+            version: opt_str(e, "version"),
+            category: opt_str(e, "category"),
+            tags: e
+                .get("tags")
+                .and_then(|t| serde_json::from_value(t.clone()).ok()),
         })
-        .unwrap_or_default();
+        .collect();
     Ok(Marketplace {
         name: opt_str(m, "name").unwrap_or_default(),
         owner: serde_json::from_value(m["owner"].clone()).map_err(|e| Error::msg(e.to_string()))?,
         description: opt_str(m, "description"),
         entries,
+        native,
         root: loaded.root,
     })
+}
+
+/// Fetch a marketplace entry's plugin. A native plugin is imported as its own catalog
+/// entry (`native`) declares it, named as the entry names it.
+fn resolve_marketplace_entry(
+    entry: &MarketplaceEntry,
+    root: &str,
+) -> Result<crate::core::resolve::ResolvedPlugin> {
+    let native = entry.native.as_ref().and_then(|by_target| {
+        let (target, own) = by_target.iter().next()?;
+        let mut own = own.as_object().cloned().unwrap_or_default();
+        if let Some(name) = &entry.name {
+            own.entry("name").or_insert_with(|| name.clone().into());
+        }
+        Some((target.as_str(), Value::Object(own)))
+    });
+    let native = native.or_else(|| {
+        let name = entry.name.as_ref()?;
+        Some(("", serde_json::json!({ "name": name })))
+    });
+    crate::core::resolve::resolve_entry(&entry.plugin, root, native)
 }
 
 /// Resolve and compile each plugin a marketplace lists, entry version overrides
@@ -233,7 +291,7 @@ pub fn compile_marketplace_entry<'r>(
     crate::core::resolve::ResolvedPlugin,
     Vec<DependencyRecord>,
 )> {
-    let resolved = resolve_plugin_ref(&entry.plugin, root).map_err(|err| {
+    let resolved = resolve_marketplace_entry(entry, root).map_err(|err| {
         Error::compile(
             format!("marketplace entry \"{}\" failed", entry.plugin),
             vec![Diagnostic {
@@ -271,14 +329,22 @@ pub fn build_marketplace<'r>(
     let mut compiled = Vec::new();
     let mut warnings = Vec::new();
     for entry in &marketplace.entries {
-        let (result, _, _) = compile_marketplace_entry(
+        let built = compile_marketplace_entry(
             entry,
             &marketplace.root,
             registry,
             opts.targets.as_deref(),
             &versions,
-        )?;
-        compiled.push((entry, result));
+        );
+        match built {
+            Ok((result, _, _)) => compiled.push((entry, result)),
+            // Someone else's plugin that can't be fetched or compiled is left out, so
+            // one broken upstream doesn't stop the catalog; a local one is an error.
+            Err(err) if !matches!(parse_source(&entry.plugin), Source::Local(_)) => {
+                warnings.push(format!("left out \"{}\": {}", entry.plugin, err.detailed()));
+            }
+            Err(err) => return Err(err),
+        }
     }
     let targets: Vec<String> = opts
         .targets
@@ -334,7 +400,29 @@ pub fn build_marketplace<'r>(
                 tags: entry.tags.clone(),
             });
         }
+        let mut native = Vec::new();
+        for entry in &marketplace.native {
+            let Some(own) = entry.by_target.get(target.as_str()) else {
+                let listed: Vec<&str> = entry.by_target.keys().map(String::as_str).collect();
+                warnings.push(format!(
+                    "{target}: \"{}\" is listed only for {}",
+                    entry.name,
+                    listed.join(", ")
+                ));
+                continue;
+            };
+            let mut listed = serde_json::Map::new();
+            listed.insert("name".into(), entry.name.clone().into());
+            listed.extend(own.as_object().cloned().unwrap_or_default());
+            let mut warn = |m: String| warnings.push(format!("{target}: \"{}\": {m}", entry.name));
+            native.extend(adapter.native_entry(
+                &Value::Object(listed),
+                versions.get(target.as_str()).map(String::as_str),
+                &mut warn,
+            ));
+        }
         let resolved = ResolvedMarketplace {
+            native,
             name: marketplace.name.clone(),
             owner: marketplace.owner.clone(),
             description: marketplace.description.clone().filter(|d| !d.is_empty()),
@@ -481,6 +569,8 @@ pub fn install<'r>(
 
 pub struct InstallMarketplaceResult<'r> {
     pub name: String,
+    /// Entries left out, and why.
+    pub skipped: Vec<String>,
     pub installs: Vec<PluginInstall<'r>>,
     pub lock_path: String,
 }
@@ -492,9 +582,19 @@ pub fn install_marketplace<'r>(
     opts: &InstallOptions,
 ) -> Result<InstallMarketplaceResult<'r>> {
     let marketplace = load_marketplace(marketplace_dir)?;
+    let skipped = marketplace
+        .native
+        .iter()
+        .map(|entry| {
+            format!(
+                "skipped \"{}\": it is a harness's own catalog entry, which weft can't install; add the built marketplace to that harness instead",
+                entry.name
+            )
+        })
+        .collect();
     let mut installs = Vec::new();
     for entry in &marketplace.entries {
-        let resolved = resolve_plugin_ref(&entry.plugin, &marketplace.root).map_err(|err| {
+        let resolved = resolve_marketplace_entry(entry, &marketplace.root).map_err(|err| {
             Error::compile(
                 format!("marketplace entry \"{}\" failed", entry.plugin),
                 vec![Diagnostic {
@@ -525,6 +625,7 @@ pub fn install_marketplace<'r>(
     let entries = installs.iter().map(|i| i.entry.clone()).collect();
     let (_, lock_path) = commit_lock(opts.scope, opts.cwd, entries)?;
     Ok(InstallMarketplaceResult {
+        skipped,
         name: marketplace.name,
         installs,
         lock_path,
