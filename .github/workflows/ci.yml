@@ -25,35 +25,19 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Format and lint
+      # The golden corpus runs cases under /private/tmp, the real path of macOS's /tmp,
+      # so hashed absolute paths match on every machine.
+      - name: Make /private/tmp
+        if: runner.os == 'Linux'
         run: |
-          cargo fmt --all --check
-          cargo clippy --workspace --all-targets -- -D warnings
+          sudo mkdir -p /private/tmp
+          sudo chmod 1777 /private/tmp
 
-      - name: Tests
-        run: cargo test --workspace
-
-      # End-to-end: every CLI command in a sandbox, byte for byte against golden/expected.
-      # Cases run under /private/tmp, the real path of macOS's /tmp, so hashed absolute
-      # paths match on every machine.
-      - name: Golden corpus
-        run: |
-          if [ ! -d /private/tmp ]; then
-            sudo mkdir -p /private/tmp
-            sudo chmod 1777 /private/tmp
-          fi
-          cargo build -q -p weft
-          cargo xtask golden
-
-      - name: CLI reference is up to date
-        run: |
-          ./target/debug/weft docs --out docs/cli.md
-          git diff --exit-code docs/cli.md
-
-      # Dogfood: this repo's agent config (AGENTS.md, CLAUDE.md, the Claude hook) is
-      # applied from weft.yaml. Fails if it was edited by hand or not re-applied.
-      - name: Agent config in sync with weft.yaml
-        run: ./target/debug/weft apply --scope project --check
+      # Everything local `cargo xtask check` runs: format, lint, tests, the golden
+      # corpus, the generated CLI reference, and this repo's agent config (applied from
+      # weft.yaml) being current.
+      - name: cargo xtask check
+        run: cargo xtask check
 
       - name: Release binary builds and reports its version
         run: |

@@ -17,17 +17,17 @@ core. `crates/xtask` holds the golden-corpus runner and the JSON Schema emitter.
 ## Commands
 
 ```sh
+cargo xtask check                     # everything CI checks; run before pushing
+cargo xtask fix                       # format, clippy's fixes, regenerate docs/cli.md
 cargo build -p weft                   # the CLI, at target/debug/weft
-cargo test --workspace                # unit tests, and differential tests in crates/weft/tests
-cargo clippy --workspace --all-targets -- -D warnings
-cargo fmt --all
-cargo xtask golden                    # end-to-end golden corpus; --update re-records
-target/debug/weft docs --out docs/cli.md   # after changing CLI commands or flags
+cargo test -p weft --lib <name>       # unit tests whose name contains <name>
+cargo test -p weft --test zod         # one differential test file (crates/weft/tests)
+cargo xtask golden <filter>           # golden cases whose group/name contains <filter>
+cargo xtask golden --update <filter>  # re-record them; review the diff
 git config core.hooksPath .githooks   # once: fmt on commit; lint, tests, corpus on push
 ```
 
-CI runs all of these on Linux and macOS, checks docs/cli.md is current, and checks this
-repo's agent config is in sync with `weft.yaml`.
+CI runs `cargo xtask check` on Linux and macOS, and builds every release binary.
 
 ## Conventions
 

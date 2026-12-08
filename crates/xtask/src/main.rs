@@ -1,10 +1,19 @@
 mod golden;
 
-use std::process::ExitCode;
+use std::path::Path;
+use std::process::{Command, ExitCode};
 
 const USAGE: &str = "\
-usage: cargo xtask schemas
+usage: cargo xtask check
+       cargo xtask fix
+       cargo xtask schemas
        cargo xtask golden [--update] [--cli <command>] [filter...]
+
+  check runs everything CI checks: format, lint, tests, the golden corpus, and that the
+  generated CLI reference and this repo's agent config are current. It stops at the
+  first failure.
+
+  fix applies every autofix: format, clippy's fixes, and the CLI reference.
 
   schemas writes the JSON Schemas into npm/weft-schema/dist/schemas for publishing.
 
@@ -16,6 +25,8 @@ usage: cargo xtask schemas
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
+        Some("check") => check(),
+        Some("fix") => fix(),
         Some("golden") => golden::run(&args[1..]),
         Some("schemas") => schemas(),
         _ => {
@@ -31,6 +42,92 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+fn root() -> &'static Path {
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+}
+
+/// Run `program args` from the repository root, saying what it runs; false when it fails.
+fn step(program: &str, args: &[&str]) -> anyhow::Result<bool> {
+    eprintln!("$ {program} {}", args.join(" "));
+    let status = Command::new(program)
+        .args(args)
+        .current_dir(root())
+        .status()?;
+    Ok(status.success())
+}
+
+const CLI: &str = "target/debug/weft";
+
+fn check() -> anyhow::Result<bool> {
+    let steps: [(&str, &[&str]); 5] = [
+        ("cargo", &["fmt", "--all", "--check"]),
+        (
+            "cargo",
+            &[
+                "clippy",
+                "--workspace",
+                "--all-targets",
+                "--locked",
+                "--",
+                "-D",
+                "warnings",
+            ],
+        ),
+        ("cargo", &["test", "--workspace", "--locked"]),
+        ("cargo", &["build", "-q", "-p", "weft", "--locked"]),
+        (CLI, &["apply", "--scope", "project", "--check"]),
+    ];
+    for (program, args) in steps {
+        if !step(program, args)? {
+            return Ok(false);
+        }
+    }
+    eprintln!("$ cargo xtask golden");
+    if !golden::run(&[])? {
+        return Ok(false);
+    }
+    // The CLI reference is generated: render it aside and compare.
+    let rendered = std::env::temp_dir().join(format!("weft-cli-{}.md", std::process::id()));
+    let rendered_arg = rendered.to_string_lossy().into_owned();
+    if !step(CLI, &["docs", "--out", &rendered_arg])? {
+        return Ok(false);
+    }
+    let fresh = std::fs::read(&rendered)?;
+    let _ = std::fs::remove_file(&rendered);
+    if fresh != std::fs::read(root().join("docs/cli.md"))? {
+        eprintln!("docs/cli.md is stale: run `cargo xtask fix` and commit it");
+        return Ok(false);
+    }
+    eprintln!("check passed");
+    Ok(true)
+}
+
+fn fix() -> anyhow::Result<bool> {
+    let steps: [(&str, &[&str]); 4] = [
+        ("cargo", &["fmt", "--all"]),
+        (
+            "cargo",
+            &[
+                "clippy",
+                "--fix",
+                "--allow-dirty",
+                "--allow-staged",
+                "--workspace",
+                "--all-targets",
+                "--locked",
+            ],
+        ),
+        ("cargo", &["build", "-q", "-p", "weft", "--locked"]),
+        (CLI, &["docs", "--out", "docs/cli.md"]),
+    ];
+    for (program, args) in steps {
+        if !step(program, args)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Write each manifest's JSON Schema where the schemas-only npm package serves them.
