@@ -356,6 +356,8 @@
         printf '%s\n' --- 'name: code-review' 'description: Edited.' --- 'New instructions.' > p/skills/code-review/SKILL.md
     - weft: eval p --compare HEAD
     - weft: eval p --compare no-such-ref
+    # Neither run leaves a temp worktree behind (this step fails the case otherwise).
+    - sh: test -z "$(ls -A ../tmp)"
 
 - name: publish-pass
   fixtures: { work/p: fixtures/sample-plugin }

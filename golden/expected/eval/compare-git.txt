@@ -46,3 +46,5 @@ exit 1
 -- stderr
 |
 | Command failed: git -C <SB>/work/p worktree add --detach <SB>/tmp/<TMP> no-such-ref
+
+$ sh: test -z "$(ls -A ../tmp)"

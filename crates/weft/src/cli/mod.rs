@@ -1268,17 +1268,20 @@ fn resolve_compare_dir(reference: &str, current_dir: &str) -> Result<CompareDir>
         "weft-compare-wt-",
     ))
     .map_err(|e| Error::msg(e.to_string()))?;
-    git_output(&[
-        "-C", &repo_root, "worktree", "add", "--detach", &wt, reference,
-    ])?;
-    Ok(CompareDir {
+    // Owned before `git worktree add` runs, so its temp dir is removed even if that fails.
+    let compare_dir = CompareDir {
         dir: path::join2(&wt, &rel),
         worktree: Some((repo_root, wt)),
-    })
+    };
+    let (repo_root, wt) = compare_dir.worktree.as_ref().unwrap();
+    git_output(&[
+        "-C", repo_root, "worktree", "add", "--detach", wt, reference,
+    ])?;
+    Ok(compare_dir)
 }
 
-impl CompareDir {
-    fn cleanup(&self) {
+impl Drop for CompareDir {
+    fn drop(&mut self) {
         if let Some((repo_root, wt)) = &self.worktree {
             let _ = git_output(&["-C", repo_root, "worktree", "remove", "--force", wt]);
             let _ = std::fs::remove_dir_all(wt);
@@ -1320,7 +1323,7 @@ fn eval(
     // Vibes A/B: each case's before (a git ref or dir) vs after (the working tree).
     if let Some(reference) = compare.filter(|c| !c.is_empty()) {
         let before = resolve_compare_dir(reference, dir)?;
-        let outcome = discovered.iter().try_for_each(|d| {
+        return discovered.iter().try_for_each(|d| {
             let reports = compare_versions(
                 &filter_harnesses(&d.eval_file),
                 &d.component_leaf,
@@ -1331,8 +1334,6 @@ fn eval(
             report::print_comparison(&d.component_leaf, reference, &reports);
             Ok(())
         });
-        before.cleanup();
-        return outcome;
     }
 
     let mut any_fail = false;
