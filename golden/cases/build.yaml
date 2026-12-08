@@ -247,3 +247,32 @@
   steps:
     - weft: build app --target claude --no-harness-check
     - weft: install app --all --target claude
+
+- name: codex-own-skill-sidecar
+  files:
+    work/plugin/weft.yaml: |
+      name: own-sidecar
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - skill: skills/tuned
+    work/plugin/skills/tuned/SKILL.md: |
+      ---
+      name: tuned
+      description: A skill that ships its own Codex interface sidecar.
+      ---
+      Tuned.
+    work/plugin/skills/tuned/agents/openai.yaml: |
+      interface:
+        display_name: "Tuned by hand"
+      policy:
+        allow_implicit_invocation: false
+    work/mkt/marketplace.yaml: |
+      name: mkt
+      owner: { name: Me, namespace: com.me }
+      plugins:
+        - plugin: ../plugin
+          category: ""
+  steps:
+    - weft: build plugin --target codex --no-harness-check
+    - weft: build mkt --target codex --out mkt-out --no-harness-check

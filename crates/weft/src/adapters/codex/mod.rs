@@ -157,14 +157,19 @@ impl HarnessAdapter for Codex {
                     &format!("skills/{leaf}"),
                     ArtifactKind::Skill,
                 )?;
-                let fm = skill_frontmatter(ctx, reference);
-                let display_name = string_field(fm.as_ref(), "name").unwrap_or(&leaf);
-                let short_description = string_field(fm.as_ref(), "description").unwrap_or("");
-                files.push(Artifact::new(
-                    format!("skills/{leaf}/agents/openai.yaml"),
-                    skill_sidecar(display_name, short_description),
-                    ArtifactKind::Skill,
-                ));
+                // A skill that ships its own sidecar keeps it rather than getting a
+                // second artifact at the same path.
+                let sidecar = format!("skills/{leaf}/agents/openai.yaml");
+                if !files.iter().any(|f| f.rel_path == sidecar) {
+                    let fm = skill_frontmatter(ctx, reference);
+                    let display_name = string_field(fm.as_ref(), "name").unwrap_or(&leaf);
+                    let short_description = string_field(fm.as_ref(), "description").unwrap_or("");
+                    files.push(Artifact::new(
+                        sidecar,
+                        skill_sidecar(display_name, short_description),
+                        ArtifactKind::Skill,
+                    ));
+                }
                 Ok(files)
             }
             "agent" => {
@@ -264,7 +269,7 @@ impl HarnessAdapter for Codex {
                     // marketplaces.
                     "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
                     // Codex requires a category; fall back to a valid default.
-                    "category": entry.category.as_deref().unwrap_or("Productivity"),
+                    "category": entry.category.as_deref().filter(|c| !c.is_empty()).unwrap_or("Productivity"),
                 })
             })
             .collect();
