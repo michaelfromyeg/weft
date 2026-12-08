@@ -120,8 +120,12 @@ export interface UnapplyOptions {
   dryRun?: boolean;
 }
 
-/** One placement as the ledger remembers it: enough to find and safely undo it. */
-type LedgerRecord =
+/**
+ * One placement as the ledger remembers it: enough to find and safely undo it,
+ * and the targets it was placed for, so an apply limited with `--target`
+ * leaves the other harnesses' placements alone. (Older ledgers lack them.)
+ */
+type LedgerRecord = { targets?: Target[] } & (
   | { kind: "file"; path: string; hash: string }
   /** `target` is the link's text: the source, relative to the link's directory. */
   | { kind: "link"; path: string; target: string }
@@ -131,7 +135,8 @@ type LedgerRecord =
       format: ConfigFormat;
       key: string[];
       value: unknown;
-    };
+    }
+);
 
 /**
  * Paths under the base are stored relative to it, so a project's ledger can be
@@ -187,6 +192,7 @@ export function apply(opts: ApplyOptions): ApplyResult {
   const selected = selectComponents(pass.resolved, only, opts.only !== undefined);
   const sources = sourceFiles(fb, pass.resolved);
   const placements: Placement[] = [];
+  const placedFor = new Map<string, Set<Target>>();
   const skipped: ApplySkip[] = [];
   const harnesses: HarnessCheck[] = [];
   const versionSkips: VersionSkip[] = [];
@@ -262,18 +268,19 @@ export function apply(opts: ApplyOptions): ApplyResult {
           continue;
         }
         placements.push(p);
+        const id = placementId(p);
+        placedFor.set(id, (placedFor.get(id) ?? new Set()).add(adapter.target));
       }
     }
   }
 
   if (opts.strict) failOnVersionProblems(harnesses, versionSkips);
-  const actions = reconcile(
-    pass.id,
-    uniquePlacements(placements),
-    where,
-    opts.dryRun === true,
+  const actions = reconcile(pass.id, uniquePlacements(placements), where, {
+    dryRun: opts.dryRun === true,
     only,
-  );
+    placedFor,
+    targets: wanted,
+  });
   return { id: pass.id, actions, skipped, harnesses, versionSkips };
 }
 
@@ -299,7 +306,7 @@ function failOnVersionProblems(harnesses: HarnessCheck[], skips: VersionSkip[]):
 export function unapply(opts: UnapplyOptions): ApplyAction[] {
   const scope = opts.scope ?? "user";
   const where = { base: opts.base ?? defaultBase(scope), scope };
-  return reconcile(opts.id, [], where, opts.dryRun === true);
+  return reconcile(opts.id, [], where, { dryRun: opts.dryRun === true });
 }
 
 /** The source ids the ledger in `base` tracks for a scope. */
@@ -476,10 +483,22 @@ function toBuffer(contents: string | Buffer): Buffer {
 const linkTarget = (p: Extract<Placement, { kind: "link" }>): string =>
   relative(dirname(p.path), p.source);
 
-function toRecord(p: Placement): LedgerRecord {
-  if (p.kind === "file") return { kind: "file", path: p.path, hash: sha256(toBuffer(p.contents)) };
-  if (p.kind === "link") return { kind: "link", path: p.path, target: linkTarget(p) };
-  return { kind: p.kind, path: p.path, format: p.format, key: p.key, value: p.value };
+function toRecord(p: Placement, targets?: Target[]): LedgerRecord {
+  const tagged = targets ? { targets } : {};
+  if (p.kind === "file") {
+    return { kind: "file", path: p.path, hash: sha256(toBuffer(p.contents)), ...tagged };
+  }
+  if (p.kind === "link") return { kind: "link", path: p.path, target: linkTarget(p), ...tagged };
+  return { kind: p.kind, path: p.path, format: p.format, key: p.key, value: p.value, ...tagged };
+}
+
+interface ReconcileOptions {
+  dryRun: boolean;
+  only?: string[] | undefined;
+  /** The targets each desired placement is for, by placement id. */
+  placedFor?: Map<string, Set<Target>>;
+  /** The targets this apply was limited to; null or absent = all of them. */
+  targets?: Set<Target> | null;
 }
 
 /** Bring one source's placements in `base` to `desired`, then update the ledger. */
@@ -487,8 +506,7 @@ function reconcile(
   id: string,
   desired: Placement[],
   where: LedgerLocation,
-  dryRun: boolean,
-  only?: string[],
+  { dryRun, only, placedFor, targets }: ReconcileOptions,
 ): ApplyAction[] {
   const { base } = where;
   const ledger = readLedger(where);
@@ -498,7 +516,21 @@ function reconcile(
   const owned = desired.filter((p) => !(p.kind === "entry" && p.shared));
   checkOwnership(ledger, id, owned);
 
-  const stale = previous.filter((r) => !desiredIds.has(placementId(r)));
+  // Under --target, a placement is this apply's to remove only when every
+  // target it was placed for is one being applied.
+  const inScope = (r: LedgerRecord): boolean =>
+    !targets || (r.targets !== undefined && r.targets.every((t) => targets.has(t)));
+  const previousById = new Map(previous.map((r) => [placementId(r), r]));
+  const stale = previous.filter((r) => inScope(r) && !desiredIds.has(placementId(r)));
+  const kept = previous.filter((r) => !(inScope(r) || desiredIds.has(placementId(r))));
+  const targetsOf = (p: Placement): Target[] | undefined => {
+    const pid = placementId(p);
+    const now = placedFor?.get(pid);
+    if (!now) return undefined;
+    const before = previousById.get(pid);
+    const merged = new Set([...now, ...(before && !inScope(before) ? (before.targets ?? []) : [])]);
+    return [...merged].sort();
+  };
   const actions: ApplyAction[] = [];
   const io = dryRun ? DRY_IO : REAL_IO;
 
@@ -513,8 +545,9 @@ function reconcile(
   actions.push(...editConfigFiles(desired, stale, previousIds, io));
 
   if (!dryRun) {
-    if (owned.length === 0 && !only) delete ledger.sources[id];
-    else ledger.sources[id] = { placements: owned.map(toRecord), ...(only ? { only } : {}) };
+    const records = [...owned.map((p) => toRecord(p, targetsOf(p))), ...kept];
+    if (records.length === 0 && !only) delete ledger.sources[id];
+    else ledger.sources[id] = { placements: records, ...(only ? { only } : {}) };
     writeLedger(where, ledger);
   }
   return actions;

@@ -429,6 +429,7 @@ describe("apply: project scope", () => {
         format: "json",
         key: ["mcpServers", "tldraw"],
         value: { type: "http", url: "https://tldraw.example/mcp" },
+        targets: ["claude"],
       },
     ]);
   });
@@ -525,7 +526,12 @@ describe("apply: linking a project's own sources", () => {
     apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
 
     expect(readJson(join(repo, ".weft/applied.json")).sources["com.me/dots"].placements).toEqual([
-      { kind: "link", path: ".claude/skills/greet", target: "../../skills/greet" },
+      {
+        kind: "link",
+        path: ".claude/skills/greet",
+        target: "../../skills/greet",
+        targets: ["claude"],
+      },
     ]);
   });
 
@@ -881,5 +887,58 @@ describe("apply: settings", () => {
     expect(() =>
       apply({ pluginDir: src, adapters: [claudeConfig], base: tempDir("weft-home-") }),
     ).toThrow("validation failed");
+  });
+});
+
+describe("apply: limited to some targets", () => {
+  it("leaves another harness's placements alone", () => {
+    const src = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    const home = tempDir("weft-home-");
+    apply({ pluginDir: src, adapters: [claudeConfig, codexConfig], base: home });
+
+    apply({
+      pluginDir: src,
+      adapters: [claudeConfig, codexConfig],
+      base: home,
+      targets: ["codex"],
+    });
+
+    expect(read(join(home, ".claude/skills/greet/SKILL.md"))).toBe(SKILL);
+  });
+
+  it("still removes what the limited target no longer places", () => {
+    const src = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    const home = tempDir("weft-home-");
+    apply({ pluginDir: src, adapters: [claudeConfig, codexConfig], base: home });
+    writeFiles(src, {
+      "weft.yaml":
+        'name: dots\nversion: "1.0.0"\nowner: { name: Me, namespace: com.me }\ncomponents: []\n',
+    });
+
+    apply({
+      pluginDir: src,
+      adapters: [claudeConfig, codexConfig],
+      base: home,
+      targets: ["codex"],
+    });
+
+    expect([
+      existsSync(join(home, ".agents/skills/greet")),
+      existsSync(join(home, ".claude/skills/greet/SKILL.md")),
+    ]).toEqual([false, true]);
+  });
+
+  it("keeps a placement two targets share while one of them still wants it", () => {
+    const src = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    const home = tempDir("weft-home-");
+    apply({ pluginDir: src, adapters: [codexConfig, piConfig], base: home });
+    writeFiles(src, {
+      "weft.yaml":
+        'name: dots\nversion: "1.0.0"\nowner: { name: Me, namespace: com.me }\ncomponents:\n  - skill: skills/greet\n    targets: [pi]\n',
+    });
+
+    apply({ pluginDir: src, adapters: [codexConfig, piConfig], base: home, targets: ["codex"] });
+
+    expect(read(join(home, ".agents/skills/greet/SKILL.md"))).toBe(SKILL);
   });
 });
