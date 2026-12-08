@@ -10,7 +10,7 @@ use crate::js;
 use crate::kit::ArtifactKind;
 use crate::kit::import::{
     Components, ImportOptions, ImportResult, PluginSource, description, dir_name, marketplace,
-    mcp_servers, owner, plugin_source, read_file, read_json, run_config_server, scalar_string,
+    mcp_servers, owner, plugin_source, read_json, run_config_server, scalar_string,
 };
 use crate::path;
 
@@ -131,8 +131,12 @@ fn add_hooks(dir: &str, manifest: &Value, parts: &mut Components) -> Result<()> 
         {
             continue;
         }
-        let contents = read_file(&path::join2(&hooks_dir, &f))?;
-        parts.add_file("hook", format!("hooks/{f}"), contents, ArtifactKind::Hook);
+        parts.add_source_file(
+            "hook",
+            format!("hooks/{f}"),
+            &path::join2(&hooks_dir, &f),
+            ArtifactKind::Hook,
+        )?;
     }
     Ok(())
 }

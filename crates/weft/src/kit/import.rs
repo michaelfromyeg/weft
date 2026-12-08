@@ -218,9 +218,24 @@ impl Components {
     ) -> Result<()> {
         let sub_dir = path::join2(dir, sub);
         for f in files_with_ext(&sub_dir, ext)? {
-            let contents = read_file(&path::join2(&sub_dir, &f))?;
-            self.add_file(key, format!("{sub}/{f}"), contents, kind);
+            self.add_source_file(key, format!("{sub}/{f}"), &path::join2(&sub_dir, &f), kind)?;
         }
+        Ok(())
+    }
+
+    /// One single-file component under `key`, copied from `src` with its executable bit.
+    pub fn add_source_file(
+        &mut self,
+        key: &str,
+        rel: String,
+        src: &str,
+        kind: ArtifactKind,
+    ) -> Result<()> {
+        self.components.push(json!({ key: rel }));
+        self.files.push(Artifact {
+            executable: crate::core::fsx::is_executable(src),
+            ..Artifact::new(rel, read_file(src)?, kind)
+        });
         Ok(())
     }
 
