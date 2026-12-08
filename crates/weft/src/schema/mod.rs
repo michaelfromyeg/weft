@@ -158,14 +158,15 @@ impl Component {
 
     /// The leaf name in `{namespace}/{plugin}:{leaf}`: the basename of the path, minus
     /// a known extension. Nested instructions keep their directory, since many share a
-    /// file name; so do the files hooks run (`hooks/guard.sh`), which are placed at
-    /// their own path and often share a name with the hooks file or each other.
+    /// file name; so do plugin files and the files hooks run (`hooks/guard.sh`), which
+    /// are placed at their own path and often share a name with the hooks file or each
+    /// other.
     pub fn leaf_name(&self) -> String {
         let reference = self.reference();
         if !self.instructions_dir().is_empty() {
             return strip_suffix_ci(reference, ".md").to_string();
         }
-        if self.kind() == "hook" && !reference.ends_with(".json") {
+        if self.kind() == "file" || (self.kind() == "hook" && !reference.ends_with(".json")) {
             return crate::path::normalize(reference.trim_end_matches('/'));
         }
         let base = reference
@@ -371,7 +372,7 @@ mod tests {
             ),
             [
                 "components[0]: component has conflicting kind keys: skill, mcp",
-                "components[1]: component has no kind key (one of: skill, mcp, agent, hook, command, instructions, settings, passthrough)",
+                "components[1]: component has no kind key (one of: skill, mcp, agent, hook, command, instructions, settings, passthrough, file)",
                 "components[2]: Unrecognized key: \"unknown\"",
                 "name: plugin name must be kebab-case",
                 "version: Invalid input: expected string, received number",

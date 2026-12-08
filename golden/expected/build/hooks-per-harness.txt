@@ -15,6 +15,7 @@ exit 0
 |   warn  cursor: Cursor can't run Claude Code mods (hooks modules); left out
 |   warn  cursor: Cursor has no Notification hook event; left out
 |   warn  copilot: Copilot can't run Claude Code mods (hooks modules); left out
+|   warn  copilot: Copilot runs Notification hooks as notification, with its own (camelCase) payload rather than Claude Code's
 |   warn  copilot: a hook command uses ${CLAUDE_PLUGIN_ROOT}, and Copilot's docs don't say whether its plugin hooks set it
 |   warn  opencode: OpenCode has no command hooks (its plugins are JavaScript modules); hooks left out
 + work/old/claude/.claude-plugin/marketplace.json
@@ -190,7 +191,7 @@ exit 0
 |         "command": "echo failed"
 |       }
 |     ],
-|     "Notification": [
+|     "notification": [
 |       {
 |         "type": "command",
 |         "command": "echo note"

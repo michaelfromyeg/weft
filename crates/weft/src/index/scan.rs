@@ -68,7 +68,7 @@ pub fn scan_plugin(plugin_dir: &str) -> ScanResult {
     };
     let mut findings = Vec::new();
     for c in &fb.plugin.components {
-        if !matches!(c.kind(), "hook" | "passthrough") {
+        if !matches!(c.kind(), "hook" | "passthrough" | "file") {
             continue;
         }
         let reference = c.reference();

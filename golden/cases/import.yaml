@@ -200,9 +200,12 @@
         "hooks": {
           "SessionStart": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/start.sh\"" }] }],
           "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd failed" }] }],
-          "Notification": [{ "hooks": [{ "type": "command", "command": "notify" }] }]
+          "Notification": [{ "hooks": [{ "type": "command", "command": "notify" }] }],
+          "Stop": [{ "hooks": [{ "type": "command", "command": "node ${CLAUDE_PLUGIN_ROOT}/.claude-plugin/launcher.cjs stop" }] }]
         }
       }
+    work/native/plugins/guarded/.claude-plugin/launcher.cjs: |
+      console.log(process.argv[2]);
     work/native/plugins/guarded/hooks/hooks-cursor.json: |
       { "version": 1, "hooks": { "sessionStart": [{ "command": "./hooks/run-hook.cmd start" }] } }
     work/native/plugins/guarded/hooks/run-hook.cmd: |
@@ -220,3 +223,51 @@
     - weft: validate imported
     - weft: build imported --target claude,cursor,gemini --out old --harness claude@2.1.200
     - weft: build imported --target claude --out new --harness claude@2.1.300
+
+# Each harness's own hooks format, as its plugins write them (cursor/plugins,
+# openai/plugins, github/awesome-copilot), imported into the canonical one.
+- name: native-hooks
+  files:
+    work/cursor/.cursor-plugin/plugin.json: |
+      { "name": "loop", "version": "1.0.0" }
+    work/cursor/hooks/hooks.json: |
+      {
+        "version": 1,
+        "hooks": {
+          "preToolUse": [{ "command": "./hooks/guard.sh", "matcher": "Shell|Write", "timeout": 5 }],
+          "stop": [{ "command": "${CURSOR_PLUGIN_ROOT}/hooks/stop.sh", "loop_limit": null }],
+          "afterAgentResponse": [{ "command": "./hooks/capture.sh" }]
+        }
+      }
+    work/cursor/hooks/guard.sh: |
+      #!/bin/sh
+    work/cursor/hooks/stop.sh: |
+      #!/bin/sh
+    work/cursor/hooks/capture.sh: |
+      #!/bin/sh
+    work/cursor/hooks/tsconfig.json: |
+      { "compilerOptions": { "strict": true } }
+    work/codex/.codex-plugin/plugin.json: |
+      { "name": "lint", "version": "1.0.0", "extensions": { "com.openai.hooks": "./config/hooks.json" } }
+    work/codex/config/hooks.json: |
+      { "hooks": { "SessionStart": [{ "hooks": [{ "type": "command", "command": "python3 ${PLUGIN_ROOT}/scripts/start.py", "statusMessage": "Loading" }] }] } }
+    work/codex/scripts/start.py: |
+      print("hi")
+    work/copilot/plugin.json: |
+      { "name": "guardian", "version": "1.0.0", "hooks": "hooks.json" }
+    work/copilot/hooks.json: |
+      {
+        "version": 1,
+        "hooks": {
+          "preToolUse": [{ "type": "command", "bash": "./guard.sh", "powershell": "./guard.ps1", "matcher": "bash|edit", "timeoutSec": 10 }],
+          "errorOccurred": [{ "bash": "./report.sh" }],
+          "sessionStart": [{ "powershell": "./start.ps1" }]
+        }
+      }
+    work/copilot/guard.sh: |
+      #!/bin/sh
+  steps:
+    - weft: import cursor --from cursor --out from-cursor
+    - weft: import codex --from codex --out from-codex
+    - weft: import copilot --from copilot --out from-copilot
+    - weft: build from-cursor --target claude,cursor --no-harness-check

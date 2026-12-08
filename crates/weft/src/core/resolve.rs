@@ -144,24 +144,44 @@ fn run(program: &str, args: &[&str], cwd: Option<&str>) -> Result<String> {
 
 /// Clone (or refresh) a repository into the cache and check out `reference`.
 fn git_fetch(url: &str, reference: Option<&str>) -> Result<(String, String)> {
+    git_fetch_into(&cache_dir(), url, reference)
+}
+
+/// Fetch `url` at `reference` (a branch, a tag, a full ref, or a commit SHA) into a
+/// directory under `cache`, returning it and the commit checked out.
+fn git_fetch_into(cache: &str, url: &str, reference: Option<&str>) -> Result<(String, String)> {
     static SHA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[0-9a-f]{40}$").unwrap());
-    std::fs::create_dir_all(cache_dir()).map_err(|e| Error::msg(e.to_string()))?;
-    let dir = cache_dir_for(&format!("{url}@{}", reference.unwrap_or("default")));
+    std::fs::create_dir_all(cache).map_err(|e| Error::msg(e.to_string()))?;
+    let dir = path::join2(
+        cache,
+        &crate::core::place::sha256(format!("{url}@{}", reference.unwrap_or("default")).as_bytes())
+            [..16],
+    );
     if fsx::exists(&path::join2(&dir, ".git")) {
-        let mut args = vec!["fetch", "origin"];
+        // What was fetched, not the local branch of that name, which stays where the
+        // first clone left it.
+        let mut args = vec!["fetch", "--depth", "1", "origin"];
         args.extend(reference);
         run("git", &args, Some(&dir))?;
-        let _ = run(
-            "git",
-            &["checkout", reference.unwrap_or("FETCH_HEAD")],
-            Some(&dir),
-        );
+        run("git", &["checkout", "--detach", "FETCH_HEAD"], Some(&dir))?;
     } else if let Some(sha) = reference.filter(|r| SHA.is_match(r)) {
-        run("git", &["clone", url, &dir], None)?;
-        run("git", &["checkout", sha], Some(&dir))?;
+        // Just that commit where the server allows it (GitHub does), else everything.
+        std::fs::create_dir_all(&dir).map_err(|e| Error::msg(e.to_string()))?;
+        run("git", &["init", "-q"], Some(&dir))?;
+        run("git", &["remote", "add", "origin", url], Some(&dir))?;
+        if run("git", &["fetch", "--depth", "1", "origin", sha], Some(&dir)).is_err() {
+            run("git", &["fetch", "origin"], Some(&dir))?;
+        }
+        run("git", &["checkout", "--detach", sha], Some(&dir))?;
     } else {
         let mut args = vec!["clone", "--depth", "1"];
-        if let Some(r) = reference {
+        // `--branch` takes a branch or tag name, not a full ref.
+        let short = reference.map(|r| {
+            r.strip_prefix("refs/tags/")
+                .or_else(|| r.strip_prefix("refs/heads/"))
+                .unwrap_or(r)
+        });
+        if let Some(r) = short {
             args.extend(["--branch", r]);
         }
         args.extend([url, dir.as_str()]);
@@ -368,6 +388,100 @@ pub fn git_info(dir: &str) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A repository with a tagged first commit and a second commit on `main`.
+    fn repo_with_tag(root: &str) -> (String, String, String) {
+        let repo = path::join2(root, "upstream");
+        std::fs::create_dir_all(&repo).unwrap();
+        let git = |args: &[&str]| run("git", args, Some(&repo)).unwrap();
+        git(&["init", "-q", "-b", "main"]);
+        git(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t.io",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "one",
+        ]);
+        git(&["tag", "v1"]);
+        let first = git(&["rev-parse", "HEAD"]);
+        git(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t.io",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "two",
+        ]);
+        let second = git(&["rev-parse", "HEAD"]);
+        (format!("file://{repo}"), first, second)
+    }
+
+    #[test]
+    fn a_full_tag_ref_is_fetched_by_its_tag() {
+        let root = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-git-test-")).unwrap();
+        let (url, first, _) = repo_with_tag(&root);
+
+        let (_, sha) =
+            git_fetch_into(&path::join2(&root, "cache"), &url, Some("refs/tags/v1")).unwrap();
+
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(sha, first);
+    }
+
+    #[test]
+    fn a_commit_sha_is_fetched_alone() {
+        let root = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-git-test-")).unwrap();
+        let (url, first, _) = repo_with_tag(&root);
+        run(
+            "git",
+            &["config", "uploadpack.allowAnySHA1InWant", "true"],
+            Some(&path::join2(&root, "upstream")),
+        )
+        .unwrap();
+
+        let (_, sha) = git_fetch_into(&path::join2(&root, "cache"), &url, Some(&first)).unwrap();
+
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(sha, first);
+    }
+
+    #[test]
+    fn a_branch_fetched_again_moves_to_its_new_commit() {
+        let root = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-git-test-")).unwrap();
+        let (url, _, _) = repo_with_tag(&root);
+        let cache = path::join2(&root, "cache");
+        git_fetch_into(&cache, &url, Some("main")).unwrap();
+        let upstream = path::join2(&root, "upstream");
+        run(
+            "git",
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t.io",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "three",
+            ],
+            Some(&upstream),
+        )
+        .unwrap();
+        let third = run("git", &["rev-parse", "HEAD"], Some(&upstream)).unwrap();
+
+        let (_, sha) = git_fetch_into(&cache, &url, Some("main")).unwrap();
+
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(sha, third);
+    }
 
     #[test]
     fn a_native_claude_plugin_without_weft_yaml_is_imported() {

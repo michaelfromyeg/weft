@@ -10,9 +10,9 @@ use crate::core::fsx;
 use crate::js;
 use crate::kit::Artifact;
 use crate::kit::import::{
-    Components, ImportOptions, ImportResult, PluginSource, description, dir_name, files_with_ext,
-    is_dir, marketplace, owner, read_file, read_json, run_config_server, scalar_string,
-    subdirs_with,
+    Components, ImportOptions, ImportResult, PluginSource, add_canonical_hooks, command_group,
+    description, dir_name, files_with_ext, from_plugin_root, hook_sources, is_dir, marketplace,
+    owner, read_file, read_json, run_config_server, scalar_string, subdirs_with,
 };
 use crate::kit::{ArtifactKind, frontmatter};
 use crate::path;
@@ -31,7 +31,8 @@ fn plugin_source(source: Option<&Value>) -> Option<PluginSource> {
     };
     match text("source")? {
         "local" => Some(PluginSource::Local(text("path")?.to_string())),
-        "git-subdir" => {
+        // A whole repository; openai/plugins lists two this way (Dec 2026).
+        "git-subdir" | "url" => {
             let url = text("url")?;
             let mut out = match GITHUB_URL.captures(url) {
                 Some(gh) => format!("github:{}/{}", &gh[1], &gh[2]),
@@ -90,6 +91,41 @@ fn agent_markdown(file: &str, toml_text: &str) -> Result<String> {
     ))
 }
 
+/// A Codex plugin's hooks: hooks/hooks.json, or what the manifest declares under
+/// `extensions."com.openai.hooks"` (or the legacy top-level `hooks`). Codex's format is
+/// the canonical one; its commands reach the plugin through PLUGIN_ROOT
+/// (learn.chatgpt.com/docs/plugins/build, Dec 2026).
+fn add_hooks(dir: &str, manifest: Option<&Value>, parts: &mut Components) -> Result<()> {
+    let declared = js::prop(js::prop(manifest, "extensions"), "com.openai.hooks")
+        .or_else(|| js::prop(manifest, "hooks"));
+    let sources = hook_sources(dir, &["hooks/hooks.json"], declared, parts);
+    let mut events: Map<String, Value> = Map::new();
+    for source in &sources {
+        let map = if source.wrapped {
+            source.value.get("hooks")
+        } else {
+            Some(&source.value)
+        };
+        for (event, groups) in map.and_then(Value::as_object).into_iter().flatten() {
+            for group in groups.as_array().into_iter().flatten() {
+                let Some(mut group) = command_group(group, event, parts) else {
+                    continue;
+                };
+                for handler in group["hooks"].as_array_mut().into_iter().flatten() {
+                    if let Some(Value::String(c)) = handler.get_mut("command") {
+                        *c = from_plugin_root(c, &["PLUGIN_ROOT"], false);
+                    }
+                }
+                if let Value::Array(list) = events.entry(event.clone()).or_insert_with(|| json!([]))
+                {
+                    list.push(group);
+                }
+            }
+        }
+    }
+    add_canonical_hooks(dir, &events, &[], &sources, "Codex", parts)
+}
+
 fn import_plugin(
     dir: &str,
     manifest: Option<&Value>,
@@ -100,6 +136,7 @@ fn import_plugin(
     // The per-skill agents/openai.yaml sidecar is harness metadata: it comes along as a
     // skill file but is never wired as an agent.
     parts.add_skills(dir)?;
+    add_hooks(dir, manifest, &mut parts)?;
     let agents_dir = path::join2(dir, "agents");
     for f in files_with_ext(&agents_dir, ".toml")? {
         let toml_file = path::join2(&agents_dir, &f);
@@ -191,6 +228,15 @@ mod tests {
             Some(PluginSource::Remote(
                 "github:acme/tools//plugins/lint#v2".into()
             ))
+        );
+    }
+
+    #[test]
+    fn a_url_source_is_the_whole_repository() {
+        let source = json!({ "source": "url", "url": "https://github.com/acme/tools.git" });
+        assert_eq!(
+            plugin_source(Some(&source)),
+            Some(PluginSource::Remote("github:acme/tools".into()))
         );
     }
 

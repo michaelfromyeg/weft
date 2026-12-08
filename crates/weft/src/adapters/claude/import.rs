@@ -1,16 +1,14 @@
 //! `weft import --from claude`: a Claude plugin or marketplace back into weft's model.
 
-use std::sync::LazyLock;
-
-use regex::Regex;
 use serde_json::{Map, Value, json};
 
 use crate::core::diagnostics::Result;
 use crate::js;
 use crate::kit::ArtifactKind;
 use crate::kit::import::{
-    Components, ImportOptions, ImportResult, PluginSource, description, dir_name, marketplace,
-    mcp_servers, owner, plugin_source, read_json, run_config_server, scalar_string,
+    Components, ImportOptions, ImportResult, PluginSource, add_canonical_hooks, command_group,
+    description, dir_name, hook_sources, inside_plugin, marketplace, mcp_servers, owner,
+    plugin_source, read_json, run_config_server, scalar_string,
 };
 use crate::path;
 
@@ -89,15 +87,6 @@ fn effective_manifest(
         manifest.insert(key.into(), Value::Array(list));
     }
     Value::Object(manifest)
-}
-
-/// A path the manifest lists, when it stays inside the plugin.
-fn inside_plugin(rel: &str, parts: &mut Components) -> bool {
-    let escapes = rel == ".." || rel.starts_with("../") || path::is_absolute(rel);
-    if escapes {
-        parts.warn(format!("{rel} is outside the plugin directory; skipped"));
-    }
-    !escapes
 }
 
 /// Single-file components (`agents`, `commands`): the manifest's paths, each a
@@ -289,62 +278,34 @@ fn event_map(value: &Value, wrapped: bool) -> Option<&Map<String, Value>> {
 /// declares (a `./` path to a hooks file, an inline event map, or an array of either),
 /// as Claude Code loads them (code.claude.com/docs/en/plugins-reference); a marketplace
 /// entry's inline hooks (`entryHooks`) then replace the matchers of the events they
-/// name. They become one canonical `hooks/hooks.json` component. The files the hooks
-/// run come along: the rest of `hooks/`, and any other plugin file a command reaches
-/// through `${CLAUDE_PLUGIN_ROOT}` (with the directory it is in, for the helpers it
-/// may source).
+/// name. They become one canonical `hooks/hooks.json` component, with the files the
+/// hooks run (see `add_canonical_hooks`).
 fn add_hooks(dir: &str, manifest: &Value, parts: &mut Components) -> Result<()> {
-    let hooks_dir = path::join2(dir, "hooks");
-    let mut sources: Vec<(String, Value, bool)> = Vec::new();
-    let default = path::join2(&hooks_dir, "hooks.json");
-    if let Some(file) = read_json(&default) {
-        sources.push(("hooks/hooks.json".into(), file, true));
-    }
-    let declared = match js::prop(Some(manifest), "hooks") {
-        Some(Value::Array(items)) => items.clone(),
-        Some(Value::Null) | None => Vec::new(),
-        Some(one) => vec![one.clone()],
-    };
-    for item in declared {
-        match item {
-            Value::String(rel) => {
-                let rel = path::normalize(rel.strip_prefix("./").unwrap_or(&rel));
-                if rel == "hooks/hooks.json" {
-                    continue;
-                }
-                match read_json(&path::join2(dir, &rel)) {
-                    Some(file) => sources.push((rel, file, true)),
-                    None => parts.warn(format!(
-                        "hooks file {rel} could not be read; its hooks were not imported"
-                    )),
-                }
-            }
-            inline @ Value::Object(_) => sources.push(("plugin.json".into(), inline, false)),
-            other => parts.warn(format!(
-                "plugin.json hooks entry {} isn't a path or a hooks object; skipped",
-                crate::json::to_js_string(&other)
-            )),
-        }
-    }
-
+    let sources = hook_sources(
+        dir,
+        &["hooks/hooks.json"],
+        js::prop(Some(manifest), "hooks"),
+        parts,
+    );
     let mut merged: Map<String, Value> = Map::new();
     let mut modules: Vec<String> = Vec::new();
-    for (origin, value, wrapped) in &sources {
+    for source in &sources {
         // A hooks file's mod modules are relative to the file.
-        let listed = value
+        let listed = source
+            .value
             .get("modules")
             .and_then(Value::as_array)
-            .filter(|_| *wrapped);
+            .filter(|_| source.wrapped);
         for m in listed.into_iter().flatten().filter_map(Value::as_str) {
-            let rel = path::normalize(&path::join2(&path::dirname(origin), m));
+            let rel = path::normalize(&path::join2(&path::dirname(&source.origin), m));
             if !modules.contains(&rel) {
                 modules.push(rel);
             }
         }
-        match event_map(value, *wrapped) {
+        match event_map(&source.value, source.wrapped) {
             Some(events) => add_events(events, &mut merged, parts),
             None if listed.is_some() => {}
-            None => parts.warn(format!("{origin} has no hooks map; skipped")),
+            None => parts.warn(format!("{} has no hooks map; skipped", source.origin)),
         }
     }
     if let Some(Value::Object(entry_events)) = js::prop(Some(manifest), "entryHooks") {
@@ -352,43 +313,7 @@ fn add_hooks(dir: &str, manifest: &Value, parts: &mut Components) -> Result<()> 
         add_events(entry_events, &mut replaced, parts);
         merged.extend(replaced);
     }
-    if !merged.is_empty() || !modules.is_empty() {
-        let mut file = Map::new();
-        if !merged.is_empty() {
-            file.insert("hooks".into(), Value::Object(merged.clone()));
-        }
-        if !modules.is_empty() {
-            let from_hooks: Vec<Value> = modules
-                .iter()
-                .map(|m| format!("./{}", path::relative("hooks", m)).into())
-                .collect();
-            file.insert("modules".into(), Value::Array(from_hooks));
-        }
-        let file = crate::kit::json_file(&Value::Object(file));
-        parts.add_file("hook", "hooks/hooks.json".into(), file, ArtifactKind::Hook);
-    }
-
-    for sub in crate::kit::import::subdirs(&hooks_dir)? {
-        parts.add_source_dir("hook", dir, &format!("hooks/{sub}"), ArtifactKind::Hook)?;
-    }
-    for f in crate::kit::import::files_with_ext(&hooks_dir, "")? {
-        let rel = format!("hooks/{f}");
-        if f == "hooks.json" || sources.iter().any(|(origin, _, _)| *origin == rel) {
-            continue;
-        }
-        let abs = path::join2(&hooks_dir, &f);
-        if f.ends_with(".json") && read_json(&abs).is_some_and(|v| v.get("hooks").is_some()) {
-            parts.warn(format!(
-                "{rel} is a hooks file Claude Code doesn't load (another harness's, say); skipped, since weft writes each harness's hooks from hooks/hooks.json"
-            ));
-            continue;
-        }
-        parts.add_source_file("hook", rel, &abs, ArtifactKind::Hook)?;
-    }
-    for rel in plugin_paths(&merged).into_iter().chain(modules) {
-        ship_hook_path(dir, &rel, parts)?;
-    }
-    Ok(())
+    add_canonical_hooks(dir, &merged, &modules, &sources, "Claude Code", parts)
 }
 
 fn add_events(
@@ -404,100 +329,6 @@ fn add_events(
             }
         }
     }
-}
-
-/// Ship a plugin file a hook command reaches, unless an imported component already
-/// carries it: the directory it is in (scripts often source their neighbours), or the
-/// file alone at the plugin root.
-fn ship_hook_path(dir: &str, rel: &str, parts: &mut Components) -> Result<()> {
-    if !inside_plugin(rel, parts) || parts.has_file_at(rel) {
-        return Ok(());
-    }
-    let abs = path::join2(dir, rel);
-    if !crate::core::fsx::exists(&abs) {
-        parts.warn(format!(
-            "a hook runs ${{CLAUDE_PLUGIN_ROOT}}/{rel}, which isn't in the plugin"
-        ));
-        return Ok(());
-    }
-    let parent = path::dirname(rel);
-    if crate::kit::import::is_dir(&abs) {
-        parts.add_source_dir("hook", dir, rel, ArtifactKind::Hook)
-    } else if parent == "." || parent.is_empty() {
-        parts.add_source_file("hook", rel.to_string(), &abs, ArtifactKind::Hook)
-    } else if !parts.has_file_at(&parent) {
-        parts.add_source_dir("hook", dir, &parent, ArtifactKind::Hook)
-    } else {
-        parts.add_source_file("hook", rel.to_string(), &abs, ArtifactKind::Hook)
-    }
-}
-
-/// A hook group with only its `command` handlers, which is what weft's hooks format
-/// carries; other handler types are reported.
-fn command_group(group: &Value, event: &str, parts: &mut Components) -> Option<Value> {
-    let handlers = group.get("hooks")?.as_array()?;
-    let mut kept = Vec::new();
-    for h in handlers {
-        if h.get("type").and_then(Value::as_str) == Some("command")
-            && h.get("command")
-                .and_then(Value::as_str)
-                .is_some_and(|c| !c.is_empty())
-        {
-            kept.push(h.clone());
-        } else {
-            let kind = h.get("type").map_or("untyped".into(), crate::js::to_string);
-            parts.warn(format!(
-                "a {kind} hook on {event} isn't a command hook; skipped"
-            ));
-        }
-    }
-    if kept.is_empty() {
-        return None;
-    }
-    let mut out = Map::new();
-    if let Some(matcher) = group.get("matcher").filter(|m| m.is_string()) {
-        out.insert("matcher".into(), matcher.clone());
-    }
-    out.insert("hooks".into(), Value::Array(kept));
-    Some(Value::Object(out))
-}
-
-/// The plugin files hook commands reach through `${CLAUDE_PLUGIN_ROOT}`, in order.
-fn plugin_paths(events: &Map<String, Value>) -> Vec<String> {
-    static PLUGIN_PATH: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r#"\$\{?CLAUDE_PLUGIN_ROOT\}?"?/([^\s"';|&)]+)"#).unwrap());
-    let mut seen: Vec<String> = Vec::new();
-    for groups in events.values() {
-        for handler in groups
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|g| g.get("hooks")?.as_array())
-            .flatten()
-        {
-            let mut texts: Vec<&str> = ["command", "powershell"]
-                .iter()
-                .filter_map(|k| handler.get(*k).and_then(Value::as_str))
-                .collect();
-            texts.extend(
-                handler
-                    .get("args")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str),
-            );
-            for text in texts {
-                for caps in PLUGIN_PATH.captures_iter(text) {
-                    let rel = path::normalize(&caps[1]);
-                    if !seen.contains(&rel) {
-                        seen.push(rel);
-                    }
-                }
-            }
-        }
-    }
-    seen
 }
 
 /// Reverse-compile a Claude plugin or marketplace directory.
@@ -565,18 +396,6 @@ mod tests {
             &mut parts,
         );
         assert_eq!(manifest, json!({ "name": "p" }));
-    }
-
-    #[test]
-    fn plugin_paths_reads_quoted_and_bare_plugin_root_paths() {
-        let events = json!({ "SessionStart": [{ "hooks": [
-            { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/a.sh\" x" },
-            { "type": "command", "command": "$CLAUDE_PLUGIN_ROOT/bin/b|tee", "powershell": "& ${CLAUDE_PLUGIN_ROOT}/hooks/c.ps1" }
-        ] }] });
-        assert_eq!(
-            plugin_paths(events.as_object().unwrap()),
-            vec!["scripts/a.sh", "bin/b", "hooks/c.ps1"]
-        );
     }
 
     #[test]

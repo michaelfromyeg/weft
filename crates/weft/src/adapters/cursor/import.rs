@@ -1,22 +1,99 @@
 //! `weft import --from cursor`: a Cursor plugin or marketplace back into weft's model.
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
+use super::config;
 use crate::core::diagnostics::Result;
 use crate::core::fsx;
 use crate::js;
 use crate::kit::ArtifactKind;
 use crate::kit::import::{
-    Components, ImportOptions, ImportResult, copy_tree, description, dir_name, marketplace,
-    mcp_servers, owner, plugin_source, read_json, run_config_server, scalar_string, subdirs_with,
+    Components, ImportOptions, ImportResult, add_canonical_hooks, copy_tree, description, dir_name,
+    from_plugin_root, hook_sources, marketplace, mcp_servers, owner, plugin_source, read_json,
+    run_config_server, scalar_string, subdirs_with,
 };
 use crate::path;
+
+/// A Cursor plugin's hooks (hooks/hooks.json, or what plugin.json's `hooks` names) in
+/// the canonical format: Claude Code's event and tool names, one group per entry, and
+/// commands that reach the plugin through `${CLAUDE_PLUGIN_ROOT}` (Cursor runs plugin
+/// hooks from the plugin's directory, with CURSOR_PLUGIN_ROOT set to it;
+/// docs.grok.com/build/agents-window/hooks, Dec 2026).
+fn add_hooks(dir: &str, manifest: &Value, parts: &mut Components) -> Result<()> {
+    let sources = hook_sources(
+        dir,
+        &["hooks/hooks.json"],
+        js::prop(Some(manifest), "hooks"),
+        parts,
+    );
+    let mut events: Map<String, Value> = Map::new();
+    let mut dropped: Vec<String> = Vec::new();
+    for source in &sources {
+        let map = if source.wrapped {
+            source.value.get("hooks")
+        } else {
+            Some(&source.value)
+        };
+        for (event, entries) in map.and_then(Value::as_object).into_iter().flatten() {
+            let Some(canonical) = config::canonical_event(event) else {
+                parts.warn(format!(
+                    "Cursor's {event} hook has no portable event; skipped"
+                ));
+                continue;
+            };
+            for entry in entries.as_array().into_iter().flatten() {
+                let kind = entry
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("command");
+                let Some(command) = entry
+                    .get("command")
+                    .and_then(Value::as_str)
+                    .filter(|_| kind == "command")
+                else {
+                    parts.warn(format!(
+                        "a {kind} hook on {event} isn't a command hook; skipped"
+                    ));
+                    continue;
+                };
+                let mut handler = Map::new();
+                handler.insert("type".into(), "command".into());
+                let command =
+                    from_plugin_root(command, &["CURSOR_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"], true);
+                handler.insert("command".into(), command.into());
+                if let Some(t) = entry.get("timeout").filter(|t| t.is_number()) {
+                    handler.insert("timeout".into(), t.clone());
+                }
+                for key in entry.as_object().into_iter().flatten().map(|(k, _)| k) {
+                    if !["type", "command", "timeout", "matcher"].contains(&key.as_str())
+                        && !dropped.contains(key)
+                    {
+                        parts.warn(format!(
+                            "Cursor's hook field {key} has no portable equivalent; dropped"
+                        ));
+                        dropped.push(key.clone());
+                    }
+                }
+                let mut group = Map::new();
+                if let Some(m) = entry.get("matcher").and_then(Value::as_str) {
+                    group.insert("matcher".into(), config::claude_matcher(m).into());
+                }
+                group.insert("hooks".into(), json!([handler]));
+                if let Value::Array(list) = events.entry(canonical).or_insert_with(|| json!([])) {
+                    list.push(Value::Object(group));
+                }
+            }
+        }
+    }
+    add_canonical_hooks(dir, &events, &[], &sources, "Cursor", parts)
+}
 
 fn import_plugin(dir: &str, manifest: &Value, namespace: &str) -> Result<ImportResult> {
     let mut parts = Components::default();
     parts.add_skills(dir)?;
     parts.add_files(dir, "agents", ".md", "agent", ArtifactKind::Agent)?;
     parts.add_files(dir, "commands", ".md", "command", ArtifactKind::Command)?;
+    add_hooks(dir, manifest, &mut parts)?;
 
     // Prefer a verbatim mcp/<leaf>/ (a weft-built plugin keeps it); only without one is
     // server.json reconstructed from the native `mcpServers` config.

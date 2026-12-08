@@ -67,6 +67,7 @@ Each component is one object discriminated by which key is present:
 | `instructions` | an `AGENTS.md`-style Markdown file | yes             |
 | `settings`     | a YAML or JSON settings file       | yes             |
 | `passthrough`  | a verbatim executable, single target | yes (DISABLED) |
+| `file`         | a plugin file or directory other components use (a hook's config) | yes |
 
 Shared optional fields on every kind except `passthrough`:
 
@@ -130,7 +131,15 @@ command hooks at all.
 
 A hook that points at anything else (a script, or a directory of them) is a file the
 hooks run. It is placed at its own path in the plugin, so a command reaches it at
-`${CLAUDE_PLUGIN_ROOT}/<path>`.
+`${CLAUDE_PLUGIN_ROOT}/<path>`. A JSON file the hooks read (a config, a
+`tsconfig.json`) is a `file` component, since a `.json` hook is a hooks file; a `file` is
+placed at its own path the same way.
+
+`weft import` reads each harness's own hooks into this format: Cursor's (event and
+tool names mapped back, `./` and `${CURSOR_PLUGIN_ROOT}` commands rewritten to
+`${CLAUDE_PLUGIN_ROOT}`), Codex's (`${PLUGIN_ROOT}` likewise), and Copilot's (camelCase
+or PascalCase events, `bash` or `command`). An event or field with no portable
+equivalent is reported and left out.
 
 A hooks file may also list `modules`: Claude Code mods, JavaScript modules relative to
 the hooks file that run inside Claude Code. Only the Claude Code adapter writes them,

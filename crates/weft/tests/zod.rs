@@ -5,6 +5,7 @@
 //! A hooks file's `hooks` became optional (a mod's hooks file may list only `modules`),
 //! so the recording no longer expects an issue for a missing `hooks`; likewise a
 //! marketplace entry's `plugin` (a `native` entry has none; loading checks for one).
+//! The `file` component kind is newer than the recording, so it joins the kind list.
 
 use weft::schema::{self, defs};
 

@@ -32,6 +32,7 @@ pub const COMPONENT_KINDS: &[&str] = &[
     "instructions",
     "settings",
     "passthrough",
+    "file",
 ];
 
 fn target() -> Schema {

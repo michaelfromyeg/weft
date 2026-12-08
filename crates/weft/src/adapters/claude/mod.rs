@@ -99,6 +99,7 @@ impl HarnessAdapter for Claude {
                 ArtifactKind::Command,
             ),
             "hook" => place_hook(ctx, reference),
+            "file" => crate::kit::place_file(ctx, reference, ArtifactKind::Hook),
             // A verbatim provenance copy; the runnable config goes inline in plugin.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
             "passthrough" => Ok(vec![Artifact {

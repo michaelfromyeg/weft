@@ -7,7 +7,7 @@ exit 0
 |   plugin "docs" -> imported/plugins/docs (2 component file(s))
 |   plugin "examples" -> imported/plugins/examples (1 component file(s))
 |   plugin "greetings" -> imported/plugins/greetings (1 component file(s))
-|   plugin "guarded" -> imported/plugins/guarded (6 component file(s))
+|   plugin "guarded" -> imported/plugins/guarded (7 component file(s))
 |   next: weft build imported
 -- stderr
 | ! docs: skills/xlsx/SKILL.md has no name; named it "xlsx" after its directory, as Claude Code does
@@ -75,6 +75,8 @@ exit 0
 |   namespace: com.imported
 | components:
 |   - skill: skills/hello
++ work/imported/plugins/guarded/.claude-plugin/launcher.cjs
+| console.log(process.argv[2]);
 + work/imported/plugins/guarded/hooks/hooks.json
 | {
 |   "hooks": {
@@ -104,6 +106,16 @@ exit 0
 |           {
 |             "type": "command",
 |             "command": "notify"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "node ${CLAUDE_PLUGIN_ROOT}/.claude-plugin/launcher.cjs stop"
 |           }
 |         ]
 |       }
@@ -153,6 +165,7 @@ exit 0
 |   - hook: hooks/live
 |   - hook: hooks/run-hook.cmd
 |   - hook: scripts
+|   - hook: .claude-plugin/launcher.cjs
 |   - mcp: mcp/api
 | native:
 |   claude:
@@ -174,8 +187,8 @@ $ weft build imported --target claude,cursor,gemini --out old --harness claude@2
 exit 0
 -- stdout
 | Built marketplace shapes (4 plugins) -> old/
-|   claude: 15 files
-|   cursor: 15 files
+|   claude: 16 files
+|   cursor: 16 files
 |   gemini: 3 files
 -- stderr
 | com.imported/docs:
@@ -262,6 +275,8 @@ exit 0
 | name: hello
 | description: "Say hello: politely."
 | ---
++ work/old/claude/plugins/guarded/.claude-plugin/launcher.cjs
+| console.log(process.argv[2]);
 + work/old/claude/plugins/guarded/.claude-plugin/plugin.json
 | {
 |   "name": "guarded",
@@ -315,6 +330,16 @@ exit 0
 |           {
 |             "type": "command",
 |             "command": "notify"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "node ${CLAUDE_PLUGIN_ROOT}/.claude-plugin/launcher.cjs stop"
 |           }
 |         ]
 |       }
@@ -423,6 +448,8 @@ exit 0
 | name: hello
 | description: "Say hello: politely."
 | ---
++ work/old/cursor/plugins/guarded/.claude-plugin/launcher.cjs
+| console.log(process.argv[2]);
 + work/old/cursor/plugins/guarded/.cursor-plugin/plugin.json
 | {
 |   "name": "guarded",
@@ -451,6 +478,11 @@ exit 0
 |     "postToolUseFailure": [
 |       {
 |         "command": "${CURSOR_PLUGIN_ROOT}/hooks/run-hook.cmd failed"
+|       }
+|     ],
+|     "stop": [
+|       {
+|         "command": "node ${CURSOR_PLUGIN_ROOT}/.claude-plugin/launcher.cjs stop"
 |       }
 |     ]
 |   }
@@ -504,7 +536,7 @@ $ weft build imported --target claude --out new --harness claude@2.1.300
 exit 0
 -- stdout
 | Built marketplace shapes (4 plugins) -> new/
-|   claude: 15 files
+|   claude: 16 files
 -- stderr
 | com.imported/docs:
 |   warn  components[0].skill: description is very short; harnesses route on it -- make it specific
@@ -589,6 +621,8 @@ exit 0
 | name: hello
 | description: "Say hello: politely."
 | ---
++ work/new/claude/plugins/guarded/.claude-plugin/launcher.cjs
+| console.log(process.argv[2]);
 + work/new/claude/plugins/guarded/.claude-plugin/plugin.json
 | {
 |   "name": "guarded",
@@ -645,6 +679,16 @@ exit 0
 |           {
 |             "type": "command",
 |             "command": "notify"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "node ${CLAUDE_PLUGIN_ROOT}/.claude-plugin/launcher.cjs stop"
 |           }
 |         ]
 |       }

@@ -127,8 +127,12 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   `/plugin marketplace add owner/repo`). CONFIRMED against AnswerDotAI/codex-plugins + the official
   `developers.openai.com/codex/plugins/build` docs.
 
+- Marketplace sources in practice: openai/plugins (Dec 2026) uses `{source:"local", path}`,
+  `{source:"git-subdir", url, path}` and `{source:"url", url}` (a whole repository).
 - Plugin hooks (learn.chatgpt.com/docs/plugins/build, Dec 2026): `hooks/hooks.json` by
-  default, in the canonical (Claude Code) format with PascalCase events. "Plugin hook
+  default, or the manifest's `extensions."com.openai.hooks"` (a path, an array of paths,
+  an inline hooks object, or an array of them; legacy: top-level `hooks`), in the
+  canonical (Claude Code) format with PascalCase events. "Plugin hook
   commands receive ... `PLUGIN_ROOT` and `PLUGIN_DATA`" and "Codex also sets
   `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` for compatibility". Hooks must be trusted
   before they run.
@@ -194,6 +198,14 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   are camelCase; PascalCase names (`SessionStart`) are accepted and get VS
   Code-compatible (Claude-shaped) payloads. How a plugin hook reaches its plugin's files
   isn't documented (`PLUGIN_ROOT` is documented for MCP servers only).
+  Events (camelCase / PascalCase alias): agentStop / Stop, errorOccurred / ErrorOccurred,
+  notification, permissionRequest / PermissionRequest, postToolUse / PostToolUse,
+  postToolUseFailure / PostToolUseFailure, preCompact / PreCompact, preToolUse /
+  PreToolUse, sessionEnd / SessionEnd, sessionStart / SessionStart, subagentStart,
+  subagentStop / SubagentStop, userPromptSubmitted / UserPromptSubmit,
+  userPromptTransformed. `matcher` sits on each handler (a regex anchored
+  `^(?:...)$`); for PascalCase events tool names are Claude's (`bash`/`powershell` ->
+  Bash, view -> Read, create -> Write, edit -> Edit, web_fetch -> WebFetch, task -> Agent).
 
 ## OpenCode (`opencode`, `@opencode-ai/sdk`) — confidence: high
 

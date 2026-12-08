@@ -417,22 +417,26 @@ pub fn canonical_events(groups: Vec<(String, Value)>) -> Map<String, Value> {
     events
 }
 
-/// Place a hook component's files. A script (or a directory of them) keeps its path
-/// and name, so a command that reaches it at
-/// `<plugin root>/<path>` finds it.
+/// Place a hook component's files. A `.json` hooks file is written by `hooks_file`; a
+/// script (or a directory of them) is placed like a `file` component.
 pub fn place_hook(ctx: &PluginCtx, reference: &str) -> Result<Vec<Artifact>> {
-    let reference = crate::path::normalize(reference.trim_end_matches('/'));
     if reference.ends_with(".json") {
-        // Hooks files are merged into one `hooks/hooks.json` by `hooks_file`.
         return Ok(Vec::new());
     }
+    place_file(ctx, reference, ArtifactKind::Hook)
+}
+
+/// Place a plugin file (or directory) at its own path and name, so whatever reaches it
+/// at `<plugin root>/<path>` (a hook command, a script it sources) finds it.
+pub fn place_file(ctx: &PluginCtx, reference: &str, kind: ArtifactKind) -> Result<Vec<Artifact>> {
+    let reference = crate::path::normalize(reference.trim_end_matches('/'));
     if ctx.list(&reference).is_empty() {
         return Ok(vec![Artifact {
             executable: ctx.is_executable(&reference),
-            ..Artifact::new(reference.clone(), ctx.read(&reference)?, ArtifactKind::Hook)
+            ..Artifact::new(reference.clone(), ctx.read(&reference)?, kind)
         }]);
     }
-    copy_dir(ctx, &reference, &reference, ArtifactKind::Hook)
+    copy_dir(ctx, &reference, &reference, kind)
 }
 
 /// Place a component that is a single Markdown file or a directory.

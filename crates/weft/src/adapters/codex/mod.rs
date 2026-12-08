@@ -196,6 +196,7 @@ impl HarnessAdapter for Codex {
             // Codex declares hooks in a `hooks/hooks.json` manifest; this per-hook
             // placement is best-effort and not wired into it.
             "hook" => place_hook(ctx, reference),
+            "file" => crate::kit::place_file(ctx, reference, ArtifactKind::Hook),
             // A verbatim provenance copy; the runnable config goes into .mcp.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
             "passthrough" => Ok(vec![Artifact {

@@ -50,6 +50,51 @@ pub fn cursor_event(event: &str) -> Option<&'static str> {
     })
 }
 
+/// The canonical (Claude Code) event for a Cursor hook event, the inverse of
+/// `cursor_event`; `None` for Cursor's own events (beforeShellExecution, ...).
+pub fn canonical_event(cursor: &str) -> Option<&'static str> {
+    const CANONICAL: [&str; 10] = [
+        "PreToolUse",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "SubagentStart",
+        "UserPromptSubmit",
+        "Stop",
+        "SubagentStop",
+        "SessionStart",
+        "SessionEnd",
+        "PreCompact",
+    ];
+    CANONICAL
+        .into_iter()
+        .find(|e| cursor_event(e) == Some(cursor))
+}
+
+/// A Cursor tool matcher in Claude's tool names, the inverse of `cursor_matcher`:
+/// `Shell` is `Bash`, and `Write` (which covers Claude's Edit and Write) is
+/// `Edit|Write`.
+pub fn claude_matcher(matcher: &str) -> String {
+    static PLAIN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[A-Za-z_]+(\|[A-Za-z_]+)*$").unwrap());
+    if !PLAIN.is_match(matcher) {
+        return matcher.to_string();
+    }
+    let mut tools: Vec<&str> = Vec::new();
+    for tool in matcher.split('|') {
+        let names: &[&str] = match tool {
+            "Shell" => &["Bash"],
+            "Write" => &["Edit", "Write"],
+            t => &[t][..],
+        };
+        for name in names {
+            if !tools.contains(name) {
+                tools.push(name);
+            }
+        }
+    }
+    tools.join("|")
+}
+
 /// A Claude tool matcher in Cursor's tool names (`Bash` is `Shell`, `Edit` is
 /// `Write`). Only plain alternations (`Bash`, `Edit|Write`) are translated; anything
 /// else passes through as is.
