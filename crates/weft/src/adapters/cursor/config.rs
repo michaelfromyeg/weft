@@ -364,7 +364,11 @@ fn cursor_settings(settings: &Value, user: bool) -> Vec<PlaceResult> {
     if crate::js::truthy(settings.get("effort")) {
         out.push(skip("effort: Cursor has no effort setting"));
     }
-    if crate::js::truthy(settings.get("env")) {
+    if settings
+        .get("env")
+        .and_then(Value::as_object)
+        .is_some_and(|env| !env.is_empty())
+    {
         out.push(skip(
             "env: Cursor has no setting for command environment variables",
         ));
@@ -488,8 +492,15 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_env_is_still_reported_as_unsupported() {
+    fn an_empty_env_is_nothing_to_report() {
         let settings = json!({ "env": {} });
+
+        assert_eq!(cursor_settings(&settings, true), vec![]);
+    }
+
+    #[test]
+    fn a_non_empty_env_is_reported_as_unsupported() {
+        let settings = json!({ "env": { "CI": "1" } });
 
         assert_eq!(
             cursor_settings(&settings, true),

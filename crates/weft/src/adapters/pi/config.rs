@@ -242,7 +242,11 @@ impl ConfigAdapter for OmpConfig {
 /// What neither pi nor omp can express, reported the same way by both.
 fn unsupported(settings: &Value, harness: &str) -> Vec<PlaceResult> {
     let mut out = Vec::new();
-    if crate::js::truthy(settings.get("env")) {
+    if settings
+        .get("env")
+        .and_then(Value::as_object)
+        .is_some_and(|env| !env.is_empty())
+    {
         out.push(skip(format!(
             "env: {harness} has no setting for command environment variables"
         )));

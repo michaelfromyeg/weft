@@ -170,7 +170,11 @@ fn antigravity_settings(settings: &Value) -> Vec<PlaceResult> {
     if crate::js::truthy(settings.get("effort")) {
         out.push(skip("effort: Antigravity has no effort setting"));
     }
-    if crate::js::truthy(settings.get("env")) {
+    if settings
+        .get("env")
+        .and_then(Value::as_object)
+        .is_some_and(|env| !env.is_empty())
+    {
         out.push(skip(
             "env: Antigravity has no setting for command environment variables",
         ));

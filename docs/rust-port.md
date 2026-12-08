@@ -92,8 +92,6 @@ Ported as-is so the corpus stayed a faithful oracle; each is worth fixing now:
 - `weft import` of a marketplace writes a `marketplace.yaml` whose entries point at
   `./plugins/<name>` under the output directory, but never imports those plugins, so
   the result doesn't build (`golden/expected/import/round-trip-claude.txt`).
-- `depends` is resolved one level deep: a dependency's own `depends` are ignored, so a
-  cycle through two plugins isn't reported (`golden/expected/build/dependency-cycle.txt`).
 - The `output` assertion's `jsonSchema` only checks that the final text parses as JSON;
   the schema itself is ignored (`golden/expected/eval/drivers.txt`).
 - Any error while running a harness's cases (not just installing) is reported as
@@ -103,10 +101,3 @@ Ported as-is so the corpus stayed a faithful oracle; each is worth fixing now:
 - `weft publish` on an invalid plugin skips the scan but prints `scan: 0 finding(s)`
   (`golden/expected/eval/publish-invalid.txt`), and passes the gate when every harness
   is untested.
-- opencode drops a bare-command MCP server whose `args` isn't an array, and spreads a
-  string `args` into characters.
-- Codex emits two artifacts at the same path when a skill already contains
-  `agents/openai.yaml`, and writes an empty-string category as `""` rather than its
-  default.
-- An empty `env: {}` in settings is reported as unsupported for Cursor, Antigravity, pi
-  and omp (an empty object is truthy in JavaScript).
