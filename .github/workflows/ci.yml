@@ -42,6 +42,18 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      # The Homebrew formula ships a Bun-compiled binary; catch anything that breaks
+      # standalone compilation before a release does.
+      - name: Standalone binary compiles and runs
+        run: |
+          bash packaging/homebrew/build-binaries.sh ci "${RUNNER_TEMP}/dist" linux-x64
+          tar -xzf "${RUNNER_TEMP}/dist/weft-ci-linux-x64.tar.gz" -C "${RUNNER_TEMP}"
+          "${RUNNER_TEMP}/weft" --version
+
       # Dogfood: this repo's agent config (AGENTS.md, CLAUDE.md, the Claude hook) is
       # applied from weft.yaml. Fails if it was edited by hand or not re-applied.
       - name: Agent config in sync with weft.yaml

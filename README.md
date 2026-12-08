@@ -25,18 +25,26 @@ Weft is a compiler plus conventions (not a hosted platform) that fixes this:
 - Evals and trust badges are first-class artifacts that live in the plugin repo
   and gate publishing.
 
+## Install
+
+```sh
+brew install michaelfromyeg/tap/weft    # macOS and Linux; a standalone binary, no Node needed
+```
+
+Or from npm (Node 20+): `npm install -g @michaelfromyeg/weft-cli`, or run it once with
+`npx @michaelfromyeg/weft-cli <command>`.
+
 ## Quickstart
 
 ```sh
-pnpm install
-pnpm build                       # compile all packages
 weft init my-plugin              # scaffold weft.yaml + a sample skill
 weft validate my-plugin          # static validation (the "valid" badge)
 weft build my-plugin --out out   # compile to harness manifests
 weft install my-plugin --scope project   # place files + write weft.lock
 ```
 
-During development the CLI runs straight off TypeScript source via Bun:
+To work on weft itself, `pnpm install && pnpm build`; during development the CLI runs
+straight off TypeScript source via Bun:
 
 ```sh
 bun packages/cli/src/index.ts validate fixtures/sample-plugin

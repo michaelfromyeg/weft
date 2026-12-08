@@ -2,6 +2,18 @@
 
 This walks through the full Phase 0 loop with the Claude Code adapter.
 
+## Installing the CLI
+
+To use weft without working on it, install the standalone binary with Homebrew (macOS
+and Linux):
+
+```sh
+brew install michaelfromyeg/tap/weft
+```
+
+or the npm package (Node 20+): `npm install -g @michaelfromyeg/weft-cli`. The rest of this
+guide runs the CLI from a checkout of this repo, which works the same way.
+
 ## Prerequisites
 
 - Node 20+ and pnpm 10+.
@@ -27,6 +39,8 @@ standalone executable can be produced with:
 ```sh
 bun build packages/cli/src/index.ts --compile --outfile weft
 ```
+
+Release binaries for every platform are built by `packaging/homebrew/build-binaries.sh`.
 
 ## 1. Scaffold a plugin
 

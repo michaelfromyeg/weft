@@ -46,7 +46,11 @@ commit and typecheck plus tests on push.
 Bump `version` in every `packages/*/package.json` and `WEFT_VERSION` in
 `packages/core/src/version.ts`, run `pnpm docs:cli`, and merge. Then tag the merge
 commit `vX.Y.Z` and push the tag; `.github/workflows/release.yml` publishes every
-package to npm and creates the GitHub Release.
+package to npm, creates the GitHub Release, attaches Bun-compiled binaries for
+macOS and Linux (arm64 and x64), and pushes the updated formula to the
+`michaelfromyeg/homebrew-tap` repo (`brew install michaelfromyeg/tap/weft`). The
+binaries and formula come from `packaging/homebrew/`; the tap push needs the
+`HOMEBREW_TAP_TOKEN` secret and fails the release if it is missing.
 
 ## Agent config in this repo
 
