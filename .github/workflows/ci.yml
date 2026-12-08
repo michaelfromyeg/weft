@@ -91,9 +91,16 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets -- -D warnings
 
+      - name: Rust tests
+        run: cargo test --workspace
+
       # Cases run under /private/tmp so absolute paths match macOS, where /tmp links there.
       - name: Golden corpus
         run: |
           sudo mkdir -p /private/tmp
           sudo chmod 1777 /private/tmp
           pnpm golden
+
+      # The cases the Rust port covers so far (see golden:rust in package.json).
+      - name: Golden corpus, Rust CLI
+        run: pnpm golden:rust

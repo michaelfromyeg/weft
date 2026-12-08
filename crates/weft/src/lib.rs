@@ -1,0 +1,10 @@
+//! weft: author an agent plugin once, compile it to every coding-agent harness.
+
+pub mod cli;
+pub mod core;
+pub mod js;
+pub mod json;
+pub mod kit;
+pub mod path;
+pub mod schema;
+pub mod yaml;

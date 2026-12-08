@@ -25,6 +25,8 @@ pnpm build         # tsup; also emits the JSON Schemas in packages/schema/dist/s
 pnpm weft <args>   # the CLI from source (needs Bun)
 pnpm docs:cli      # regenerate docs/cli.md after changing CLI commands or flags
 pnpm golden        # end-to-end golden corpus (needs Bun and cargo); --update re-records
+pnpm golden:rust   # the corpus against the Rust port (crates/weft), for the cases it covers
+cargo test --workspace
 ```
 
 CI runs lint, knip, typecheck, tests with coverage, and build. The git hooks run Biome on

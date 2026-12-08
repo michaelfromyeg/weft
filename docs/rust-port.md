@@ -12,9 +12,13 @@ and behaves the same, byte for byte, so an upgrade changes nothing on disk.
 - `adapter-kit` goes away. Nobody outside this repo builds on it, so adapters become a
   Rust trait. If a third-party adapter is ever wanted, a subprocess speaking JSON over
   stdio is the boundary to add.
-- JSON Schemas come from the serde types via `schemars`. A manifest is parsed into a
-  JSON value, checked against that schema with `jsonschema` (every issue, with its
-  path, as zod reports today), then deserialized.
+- Manifests are validated by `schema::zod`, a small validator with zod 4's semantics:
+  the same issue paths, order and union resolution, defaults applied and unknown keys
+  handled in schema key order. Messages are the schema's own, else "Invalid input",
+  which is what the shipped binary printed (Bun's bundle drops zod's locale). The
+  schema definitions in `schema::defs` mirror the zod ones field for field, and the
+  JSON Schemas will be emitted from them. A differential test (`tests/zod.rs`) checks
+  2800 valid and mutated manifests against the TypeScript schemas.
 - npm keeps one package, `@michaelfromyeg/weft-schema`, holding only the JSON Schemas,
   so the unpkg `$schema` URLs in existing `weft.yaml` files keep working. The other npm
   packages are deprecated in favour of the binary.
@@ -28,7 +32,7 @@ and behaves the same, byte for byte, so an upgrade changes nothing on disk.
 | need | crate |
 |------|-------|
 | CLI | `clap` (`docs/cli.md` generated from its command tree) |
-| YAML 1.2 core, duplicate keys rejected | `serde-saphyr` / `saphyr` |
+| YAML 1.2 core, duplicate keys rejected | `saphyr-parser`, with a port of the `yaml` package's emitter |
 | TOML edited in place | `toml_edit` |
 | JSON, JSON5 | `serde_json` (`preserve_order`), `json5` |
 | globs | `globset` (still `git ls-files` in a checkout) |
@@ -65,6 +69,17 @@ rest (it prints a version and logs any other call). Cases run at
 `/private/tmp/weft-golden/<group>/<case>`, a fixed path because weft hashes files that
 contain absolute paths. On Linux, create it once:
 `sudo mkdir -p /private/tmp && sudo chmod 1777 /private/tmp`.
+
+Where the Rust CLI deliberately differs, the case has a reviewed `<case>.rust.txt` next
+to its `<case>.txt`, written with `cargo xtask golden --cli target/debug/weft --variant
+rust --update`, and `pnpm golden:rust` checks against it. So far the differences are
+parse-error wording: JavaScriptCore's `JSON.parse` messages vs serde_json's.
+
+YAML is written by a port of the `yaml` package's stringify, since frontmatter and
+imported manifests are re-emitted and hashed; `tests/yaml_stringify.rs` and
+`tests/yaml_parse.rs` hold 1500 generated values and documents checked against the
+package. One known difference: the `yaml` package rejects tab-indented lines, and the
+Rust parser accepts them.
 
 Not covered by the corpus, and checked by unit tests instead: `--help` output, `weft
 docs`, `weft index --federate` (network), and `weft eval` / `weft publish`, which need

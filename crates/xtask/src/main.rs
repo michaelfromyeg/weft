@@ -3,11 +3,13 @@ mod golden;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-usage: cargo xtask golden [--update] [--cli <command>] [filter...]
+usage: cargo xtask golden [--update] [--cli <command>] [--variant <name>] [filter...]
 
   Runs the golden corpus (golden/cases/*.yaml) against a weft CLI and compares the
   result with golden/expected/. --update rewrites the expected files instead.
   --cli defaults to $WEFT_GOLDEN_CLI, else target/weft-ts (`pnpm golden` compiles it from the TypeScript CLI).
+  --variant checks against `<case>.<name>.txt` where one exists: a reviewed record of
+  where that CLI deliberately differs (`--update --variant` writes only those).
   A filter keeps the cases whose `<group>/<name>` contains it.";
 
 fn main() -> ExitCode {

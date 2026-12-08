@@ -66,6 +66,7 @@ struct Group {
 
 pub fn run(args: &[String]) -> Result<bool> {
     let mut update = false;
+    let mut variant: Option<String> = None;
     let mut cli = std::env::var("WEFT_GOLDEN_CLI").unwrap_or_else(|_| DEFAULT_CLI.to_string());
     let mut filters = Vec::new();
     let mut it = args.iter();
@@ -73,6 +74,7 @@ pub fn run(args: &[String]) -> Result<bool> {
         match arg.as_str() {
             "--update" => update = true,
             "--cli" => cli = it.next().context("--cli needs a command")?.clone(),
+            "--variant" => variant = Some(it.next().context("--variant needs a name")?.clone()),
             _ => filters.push(arg.clone()),
         }
     }
@@ -124,12 +126,28 @@ pub fn run(args: &[String]) -> Result<bool> {
                 continue;
             }
         };
-        let path = expected_dir.join(format!("{id}.txt"));
+        let base = expected_dir.join(format!("{id}.txt"));
+        let variant_path = variant
+            .as_ref()
+            .map(|v| expected_dir.join(format!("{id}.{v}.txt")));
         if update {
-            fs::create_dir_all(path.parent().unwrap())?;
-            fs::write(&path, actual)?;
+            fs::create_dir_all(base.parent().unwrap())?;
+            match &variant_path {
+                // A variant records only where its output deliberately differs.
+                Some(vp) => {
+                    if fs::read_to_string(&base).ok().as_deref() == Some(actual.as_str()) {
+                        if vp.exists() {
+                            fs::remove_file(vp)?;
+                        }
+                    } else {
+                        fs::write(vp, actual)?;
+                    }
+                }
+                None => fs::write(&base, actual)?,
+            }
             continue;
         }
+        let path = variant_path.filter(|p| p.exists()).unwrap_or(base);
         let expected = fs::read_to_string(&path).unwrap_or_default();
         if &expected == actual {
             continue;
@@ -144,7 +162,7 @@ pub fn run(args: &[String]) -> Result<bool> {
                 .header("expected", "actual")
         );
     }
-    if update && filters.is_empty() {
+    if update && filters.is_empty() && variant.is_none() {
         remove_stale(&expected_dir, &results)?;
     }
     let verb = if update { "recorded" } else { "checked" };
@@ -534,13 +552,23 @@ fn render_changes(
 }
 
 fn remove_stale(expected_dir: &Path, results: &[(String, Result<String>)]) -> Result<()> {
-    let live: std::collections::BTreeSet<PathBuf> = results
-        .iter()
-        .map(|(id, _)| expected_dir.join(format!("{id}.txt")))
-        .collect();
+    let live: std::collections::BTreeSet<String> =
+        results.iter().map(|(id, _)| id.clone()).collect();
     for entry in walkdir::WalkDir::new(expected_dir) {
         let entry = entry?;
-        if entry.file_type().is_file() && !live.contains(entry.path()) {
+        let rel = entry
+            .path()
+            .strip_prefix(expected_dir)?
+            .display()
+            .to_string();
+        // `<group>/<case>.txt`, or a variant's `<group>/<case>.<variant>.txt`.
+        let id = rel
+            .trim_end_matches(".txt")
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .to_string();
+        if entry.file_type().is_file() && !live.contains(&id) {
             fs::remove_file(entry.path())?;
         }
     }
