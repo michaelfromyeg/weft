@@ -55,7 +55,8 @@ impl Issue {
 }
 
 pub enum StrCheck {
-    Regex(Regex, Option<&'static str>),
+    /// The compiled pattern, its message, and its JavaScript source (for JSON Schema).
+    Regex(Regex, Option<&'static str>, &'static str),
     MinLen(usize),
     Email,
 }
@@ -143,7 +144,7 @@ impl Schema {
                 let mut issues = Vec::new();
                 for check in checks {
                     let failed = match check {
-                        StrCheck::Regex(re, msg) => (!re.is_match(s)).then(|| issue(*msg, true)),
+                        StrCheck::Regex(re, msg, _) => (!re.is_match(s)).then(|| issue(*msg, true)),
                         StrCheck::MinLen(n) => {
                             (s.encode_utf16().count() < *n).then(|| issue(None, true))
                         }
@@ -303,13 +304,13 @@ impl Schema {
     }
 }
 
-/// zod 4's default email pattern.
+/// zod 4's default email pattern (as its JSON Schema output shows it).
+pub const EMAIL_PATTERN: &str = r"^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$";
+
 fn is_email(s: &str) -> bool {
-    static EMAIL: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
-        Regex::new(r"^[A-Za-z0-9_'+\-]+(?:\.[A-Za-z0-9_'+\-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$").unwrap()
-    });
-    // zod also forbids `..` anywhere.
-    EMAIL.is_match(s) && !s.contains("..")
+    static EMAIL: std::sync::LazyLock<fancy_regex::Regex> =
+        std::sync::LazyLock::new(|| fancy_regex::Regex::new(EMAIL_PATTERN).unwrap());
+    EMAIL.is_match(s).unwrap_or(false)
 }
 
 // --- builders ----------------------------------------------------------------------
@@ -322,8 +323,23 @@ pub fn string_min(n: usize) -> Schema {
     Schema::Str(vec![StrCheck::MinLen(n)])
 }
 
-pub fn regex(pattern: &str, message: Option<&'static str>) -> Schema {
-    Schema::Str(vec![StrCheck::Regex(Regex::new(pattern).unwrap(), message)])
+/// A string matching a pattern, given as its JavaScript source.
+pub fn regex(js_source: &'static str, message: Option<&'static str>) -> Schema {
+    regex_flags(js_source, "", message)
+}
+
+/// A case-insensitive pattern (JavaScript's `/.../i`).
+pub fn regex_ci(js_source: &'static str, message: Option<&'static str>) -> Schema {
+    regex_flags(js_source, "(?i)", message)
+}
+
+fn regex_flags(js_source: &'static str, flags: &str, message: Option<&'static str>) -> Schema {
+    let rust = format!("{flags}{}", js_source.replace("\\/", "/"));
+    Schema::Str(vec![StrCheck::Regex(
+        Regex::new(&rust).unwrap(),
+        message,
+        js_source,
+    )])
 }
 
 pub fn email() -> Schema {
@@ -515,7 +531,7 @@ mod tests {
     fn checks_on_one_string_all_run() {
         let schema = Schema::Str(vec![
             StrCheck::MinLen(5),
-            StrCheck::Regex(Regex::new("^x").unwrap(), Some("starts with x")),
+            StrCheck::Regex(Regex::new("^x").unwrap(), Some("starts with x"), "^x"),
         ]);
         assert_eq!(
             paths_and_messages(&schema, json!("ab")),

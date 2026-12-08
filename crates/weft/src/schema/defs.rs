@@ -300,12 +300,12 @@ fn permission_rule() -> Schema {
         strict(vec![req("edit", string_min(1))]),
         strict(vec![req(
             "fetch",
-            regex(r"(?i)^[a-z0-9.-]+$", Some("a domain, e.g. docs.github.com")),
+            regex_ci(r"^[a-z0-9.-]+$", Some("a domain, e.g. docs.github.com")),
         )]),
         strict(vec![req(
             "mcp",
             regex(
-                r"^[^/\s]+/[^/\s]+$",
+                r"^[^/\s]+\/[^/\s]+$",
                 Some("an MCP \"server/tool\", tool may be *"),
             ),
         )]),

@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "component": {
+      "type": "string"
+    },
+    "harnesses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "cursor",
+          "copilot",
+          "opencode",
+          "zed",
+          "gemini",
+          "amp",
+          "aider",
+          "pi",
+          "omp",
+          "antigravity",
+          "claude-desktop"
+        ]
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "setup": {
+            "type": "string"
+          },
+          "verify": {
+            "type": "string"
+          },
+          "cleanup": {
+            "type": "string"
+          },
+          "samples": {
+            "default": 1,
+            "type": "number"
+          },
+          "assert": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "trace"
+                    },
+                    "toolCalled": {
+                      "type": "string"
+                    },
+                    "toolNotCalled": {
+                      "type": "string"
+                    },
+                    "sequence": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maxCalls": {
+                      "type": "number"
+                    },
+                    "minPassRate": {
+                      "default": 1,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "minPassRate"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "output"
+                    },
+                    "equals": {
+                      "type": "string"
+                    },
+                    "matches": {
+                      "type": "string"
+                    },
+                    "jsonSchema": {
+                      "type": "string"
+                    },
+                    "tolerance": {
+                      "type": "number"
+                    },
+                    "minPassRate": {
+                      "default": 1,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "minPassRate"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "judge"
+                    },
+                    "rubric": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "default": "pairwise",
+                      "type": "string",
+                      "enum": [
+                        "absolute",
+                        "pairwise"
+                      ]
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "samples": {
+                      "default": 3,
+                      "type": "number"
+                    },
+                    "threshold": {
+                      "type": "number"
+                    },
+                    "gate": {
+                      "default": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "rubric",
+                    "mode",
+                    "samples",
+                    "gate"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "differential"
+                    },
+                    "baseline": {
+                      "default": "last-release",
+                      "type": "string"
+                    },
+                    "noWorseThan": {
+                      "default": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "baseline",
+                    "noWorseThan"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "prompt",
+          "samples",
+          "assert"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "component",
+    "harnesses",
+    "cases"
+  ],
+  "additionalProperties": false
+}

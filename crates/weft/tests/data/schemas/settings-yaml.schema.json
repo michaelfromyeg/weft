@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "permissions": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "accept-edits",
+            "auto",
+            "bypass"
+          ]
+        },
+        "allow": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "shell": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_./:@=+-]+( [A-Za-z0-9_./:@=+-]+)*$"
+                  }
+                },
+                "required": [
+                  "shell"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "read": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "read"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "edit": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "edit"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "fetch": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+$"
+                  }
+                },
+                "required": [
+                  "fetch"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mcp": {
+                    "type": "string",
+                    "pattern": "^[^/\\s]+\\/[^/\\s]+$"
+                  }
+                },
+                "required": [
+                  "mcp"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "ask": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "shell": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_./:@=+-]+( [A-Za-z0-9_./:@=+-]+)*$"
+                  }
+                },
+                "required": [
+                  "shell"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "read": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "read"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "edit": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "edit"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "fetch": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+$"
+                  }
+                },
+                "required": [
+                  "fetch"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mcp": {
+                    "type": "string",
+                    "pattern": "^[^/\\s]+\\/[^/\\s]+$"
+                  }
+                },
+                "required": [
+                  "mcp"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "deny": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "shell": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_./:@=+-]+( [A-Za-z0-9_./:@=+-]+)*$"
+                  }
+                },
+                "required": [
+                  "shell"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "read": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "read"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "edit": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "edit"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "fetch": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+$"
+                  }
+                },
+                "required": [
+                  "fetch"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mcp": {
+                    "type": "string",
+                    "pattern": "^[^/\\s]+\\/[^/\\s]+$"
+                  }
+                },
+                "required": [
+                  "mcp"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "model": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "cursor",
+          "copilot",
+          "opencode",
+          "zed",
+          "gemini",
+          "amp",
+          "aider",
+          "pi",
+          "omp",
+          "antigravity",
+          "claude-desktop"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "effort": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    "env": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "attribution": {
+      "type": "boolean",
+      "const": false
+    },
+    "passthrough": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "cursor",
+          "copilot",
+          "opencode",
+          "zed",
+          "gemini",
+          "amp",
+          "aider",
+          "pi",
+          "omp",
+          "antigravity",
+          "claude-desktop"
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      }
+    }
+  },
+  "additionalProperties": false
+}

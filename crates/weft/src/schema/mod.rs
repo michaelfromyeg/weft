@@ -3,6 +3,7 @@
 //! zod's semantics.
 
 pub mod defs;
+pub mod jsonschema;
 pub mod zod;
 
 use serde::{Deserialize, Serialize};
