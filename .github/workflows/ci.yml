@@ -52,7 +52,12 @@ jobs:
         run: |
           bash packaging/homebrew/build-binaries.sh ci "${RUNNER_TEMP}/dist" linux-x64
           tar -xzf "${RUNNER_TEMP}/dist/weft-ci-linux-x64.tar.gz" -C "${RUNNER_TEMP}"
-          "${RUNNER_TEMP}/weft" --version
+          expected="$(node -p "require('./packages/cli/package.json').version")"
+          actual="$("${RUNNER_TEMP}/weft" --version)"
+          if [ "${actual}" != "${expected}" ]; then
+            echo "::error::weft --version printed '${actual}', expected '${expected}'"
+            exit 1
+          fi
 
       # Dogfood: this repo's agent config (AGENTS.md, CLAUDE.md, the Claude hook) is
       # applied from weft.yaml. Fails if it was edited by hand or not re-applied.
