@@ -1,10 +1,16 @@
 name: Release
 
-# Publishes every @michaelfromyeg/weft-* package to npm and cuts a GitHub Release.
-# Trigger by pushing a version tag (git tag v0.2.0 && git push origin v0.2.0), or
-# run manually for a re-publish. Requires an NPM_TOKEN repo secret (an npm
-# automation / granular token with "bypass 2FA" enabled). Idempotent: pnpm skips
-# versions already on the registry, and the release step skips an existing tag.
+# Publishes every @michaelfromyeg/weft-* package to npm, cuts a GitHub Release with
+# standalone `weft` binaries attached, and updates the Homebrew formula in
+# michaelfromyeg/homebrew-tap. Trigger by pushing a version tag (git tag v0.2.0 &&
+# git push origin v0.2.0), or run manually for a re-publish (npm only; the binary and
+# Homebrew jobs need a tag). Requires two repo secrets:
+#   NPM_TOKEN: an npm automation / granular token with "bypass 2FA" enabled.
+#   HOMEBREW_TAP_TOKEN: a fine-grained PAT with Contents read/write on
+#     michaelfromyeg/homebrew-tap only.
+# Idempotent: pnpm skips versions already on the registry, the release step skips an
+# existing tag, binaries are re-uploaded with --clobber, and the tap commit is skipped
+# when the formula is unchanged.
 on:
   push:
     tags:
@@ -42,3 +48,79 @@ jobs:
           else
             gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --generate-notes
           fi
+
+  binaries:
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: pnpm install --frozen-lockfile
+      - name: Compile binaries for every platform
+        run: bash packaging/homebrew/build-binaries.sh "${GITHUB_REF_NAME#v}" dist
+      - name: Check the binary reports the tagged version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          tar -xzf "dist/weft-${version}-linux-x64.tar.gz" -C "${RUNNER_TEMP}"
+          actual="$("${RUNNER_TEMP}/weft" --version)"
+          if [ "${actual}" != "${version}" ]; then
+            echo "::error::weft --version printed ${actual}, but the tag is ${GITHUB_REF_NAME}. Bump WEFT_VERSION in packages/core/src/version.ts."
+            exit 1
+          fi
+      - name: Upload binaries to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${GITHUB_REF_NAME}" dist/*.tar.gz --clobber
+
+  homebrew:
+    needs: binaries
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Require HOMEBREW_TAP_TOKEN
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "${HOMEBREW_TAP_TOKEN}" ]; then
+            echo "::error::The HOMEBREW_TAP_TOKEN secret is not set, so the Homebrew formula cannot be updated. Add a fine-grained PAT with Contents read/write on michaelfromyeg/homebrew-tap, then re-run this job."
+            exit 1
+          fi
+      # Render from the assets as published, so the sha256s match what brew downloads.
+      - name: Download the release binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${GITHUB_REF_NAME}" --pattern "weft-*.tar.gz" --dir dist
+      - name: Render the formula
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          bash packaging/homebrew/render-formula.sh "${version}" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}" \
+            dist > "${RUNNER_TEMP}/weft.rb"
+          ruby -c "${RUNNER_TEMP}/weft.rb"
+      - name: Push the formula to michaelfromyeg/homebrew-tap
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          tap="${RUNNER_TEMP}/homebrew-tap"
+          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/michaelfromyeg/homebrew-tap.git" "${tap}"
+          mkdir -p "${tap}/Formula"
+          cp "${RUNNER_TEMP}/weft.rb" "${tap}/Formula/weft.rb"
+          cd "${tap}"
+          git add Formula/weft.rb
+          if git diff --cached --quiet; then
+            echo "Formula/weft.rb is already at ${GITHUB_REF_NAME}; nothing to push."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "weft ${GITHUB_REF_NAME#v}"
+          git push origin HEAD

@@ -1078,4 +1078,10 @@ const main = defineCommand({
   },
 });
 
-runMain(main);
+// citty prints --version through consola, which prefixes "[log] " under CI. Scripts and
+// the Homebrew formula test compare this output exactly, so print the bare version.
+if (process.argv.length === 3 && process.argv[2] === "--version") {
+  log.info(WEFT_VERSION);
+} else {
+  runMain(main);
+}
