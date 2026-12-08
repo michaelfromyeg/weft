@@ -36,3 +36,40 @@
     - sh: mkdir empty
     - weft: import empty
     - weft: import empty --from nowhere
+
+- name: loosely-typed-manifests
+  files:
+    work/native/.claude-plugin/marketplace.json: |
+      {
+        "name": "messy",
+        "owner": { "name": 42, "email": 7 },
+        "description": { "text": "not a string" },
+        "plugins": [
+          { "name": "tools", "source": "./plugins/tools", "version": 1, "tags": ["a", 2, {}] },
+          { "name": "nowhere", "source": { "source": "npm" } },
+          { "name": "odd", "source": { "source": "svn", "url": "svn://x" } },
+          { "name": "bare" }
+        ]
+      }
+    work/native/plugins/tools/.claude-plugin/plugin.json: |
+      { "name": "tools", "version": 2, "author": { "name": 1999 }, "description": ["not", "text"] }
+    work/native/plugins/tools/skills/hello/SKILL.md: |
+      ---
+      name: hello
+      description: Say hello.
+      ---
+      Say hello.
+  steps:
+    - weft: import native --out imported
+    - weft: build imported --target claude --out again --no-harness-check
+
+- name: remote-plugin
+  files:
+    work/native/.claude-plugin/marketplace.json: |
+      {
+        "name": "far",
+        "owner": { "name": "Acme" },
+        "plugins": [{ "name": "far", "source": { "source": "github", "repo": "acme/far" } }]
+      }
+  steps:
+    - weft: import native --out imported

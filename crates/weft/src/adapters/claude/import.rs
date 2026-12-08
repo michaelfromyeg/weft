@@ -6,8 +6,8 @@ use crate::core::diagnostics::Result;
 use crate::js;
 use crate::kit::ArtifactKind;
 use crate::kit::import::{
-    Components, ImportOptions, ImportResult, catalog_entry, description, local_server, map_plugins,
-    marketplace, null_property, owner, plugin_source, read_json, server_base,
+    Components, ImportOptions, ImportResult, description, dir_name, local_server, marketplace,
+    null_property, owner, plugin_source, read_json, scalar_string, server_base,
 };
 use crate::path;
 
@@ -46,21 +46,18 @@ fn import_plugin(dir: &str, manifest: &Value, namespace: &str) -> Result<ImportR
         parts.add_mcp_server(&server_name, &server);
     }
 
-    let name = js::to_string_or_undefined(js::prop(Some(manifest), "name"));
-    let version = js::non_nullish(js::prop(Some(manifest), "version"))
-        .map_or_else(|| "0.1.0".into(), js::to_string);
+    let name = scalar_string(js::prop(Some(manifest), "name")).unwrap_or_else(|| dir_name(dir));
+    let version =
+        scalar_string(js::prop(Some(manifest), "version")).unwrap_or_else(|| "0.1.0".into());
     let owner = owner(js::prop(Some(manifest), "author"), &name, namespace);
     Ok(parts.into_plugin(&name, version, owner, description(Some(manifest))))
 }
 
-fn import_marketplace(manifest: &Value, namespace: &str) -> Result<ImportResult> {
-    let plugins = map_plugins(manifest, |p| {
-        Ok(catalog_entry(p, plugin_source(js::prop(Some(p), "source"))))
-    })?;
-    let name = js::to_string_or_undefined(js::prop(Some(manifest), "name"));
+fn import_marketplace(dir: &str, manifest: &Value, namespace: &str) -> Result<ImportResult> {
+    let name = scalar_string(js::prop(Some(manifest), "name")).unwrap_or_else(|| dir_name(dir));
     let owner = owner(js::prop(Some(manifest), "owner"), &name, namespace);
-    let description = description(Some(manifest)).map(Value::String);
-    Ok(marketplace(name, owner, description.as_ref(), plugins))
+    let description = description(Some(manifest));
+    marketplace(name, owner, description, manifest, plugin_source)
 }
 
 /// Reverse-compile a Claude plugin or marketplace directory.
@@ -70,7 +67,7 @@ pub fn import_claude(dir: &str, opts: &ImportOptions) -> Result<Option<ImportRes
     if !opts.plugin_only
         && let Some(catalog) = catalog.filter(|c| js::truthy(Some(c)))
     {
-        return import_marketplace(&catalog, namespace).map(Some);
+        return import_marketplace(dir, &catalog, namespace).map(Some);
     }
 
     let manifest = read_json(&path::join(&[dir, ".claude-plugin", "plugin.json"]))

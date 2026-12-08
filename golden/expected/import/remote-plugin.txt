@@ -1,0 +1,15 @@
+# import/remote-plugin
+
+$ weft import native --out imported
+exit 0
+-- stdout
+| Imported marketplace "far" -> imported/marketplace.yaml
+|   plugin github:acme/far is remote: kept as a reference, not imported
+|   next: weft build imported
++ work/imported/marketplace.yaml
+| name: far
+| owner:
+|   name: Acme
+|   namespace: com.imported
+| plugins:
+|   - plugin: github:acme/far

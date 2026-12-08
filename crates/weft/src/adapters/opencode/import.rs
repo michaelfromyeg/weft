@@ -7,8 +7,8 @@ use crate::core::diagnostics::Result;
 use crate::core::fsx;
 use crate::js;
 use crate::kit::import::{
-    Components, ImportOptions, ImportResult, catalog_entry, description, header_list, map_plugins,
-    marketplace, npx_package, null_property, owner, plugin_source, read_file, read_json,
+    Components, ImportOptions, ImportResult, description, dir_name, header_list, marketplace,
+    npx_package, null_property, owner, plugin_source, read_file, read_json, scalar_string,
     server_base, subdirs_with,
 };
 use crate::kit::{Artifact, ArtifactKind};
@@ -101,24 +101,16 @@ fn import_plugin(dir: &str, namespace: &str) -> Result<ImportResult> {
 
     // OpenCode has no plugin manifest: the name is opencode.json's "name", else the
     // directory's basename.
-    let config_name = js::prop(config.as_ref(), "name");
-    let name = if js::truthy(config_name) {
-        js::to_string_or_undefined(config_name)
-    } else {
-        path::basename(dir)
-    };
+    let name = scalar_string(js::prop(config.as_ref(), "name")).unwrap_or_else(|| dir_name(dir));
     let owner = json!({ "name": name, "namespace": namespace });
     Ok(parts.into_plugin(&name, "0.1.0".into(), owner, None))
 }
 
-fn import_marketplace(manifest: &Value, namespace: &str) -> Result<ImportResult> {
-    let plugins = map_plugins(manifest, |p| {
-        Ok(catalog_entry(p, plugin_source(js::prop(Some(p), "source"))))
-    })?;
-    let name = js::to_string_or_undefined(js::prop(Some(manifest), "name"));
+fn import_marketplace(dir: &str, manifest: &Value, namespace: &str) -> Result<ImportResult> {
+    let name = scalar_string(js::prop(Some(manifest), "name")).unwrap_or_else(|| dir_name(dir));
     let owner = owner(js::prop(Some(manifest), "owner"), &name, namespace);
-    let description = description(Some(manifest)).map(Value::String);
-    Ok(marketplace(name, owner, description.as_ref(), plugins))
+    let description = description(Some(manifest));
+    marketplace(name, owner, description, manifest, plugin_source)
 }
 
 /// Reverse-compile an OpenCode plugin directory or weft's OpenCode catalog.
@@ -130,7 +122,7 @@ pub fn import_opencode(dir: &str, opts: &ImportOptions) -> Result<Option<ImportR
     if !opts.plugin_only
         && let Some(catalog) = catalog.filter(|c| js::truthy(Some(c)))
     {
-        return import_marketplace(&catalog, namespace).map(Some);
+        return import_marketplace(dir, &catalog, namespace).map(Some);
     }
 
     // Any plural component dir (or opencode.json) makes this an importable plugin.

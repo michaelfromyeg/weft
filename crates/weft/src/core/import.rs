@@ -140,7 +140,7 @@ fn import_marketplace(
 ) -> Result<ImportOutput> {
     let mut plugins = Vec::new();
     let mut remote = Vec::new();
-    let mut warnings = Vec::new();
+    let mut warnings = imported.warnings;
     let mut entries = Vec::new();
     for entry in imported.plugins {
         let reference = match &entry.source {

@@ -1,0 +1,75 @@
+# import/loosely-typed-manifests
+
+$ weft import native --out imported
+exit 0
+-- stdout
+| Imported marketplace "messy" -> imported/marketplace.yaml
+|   plugin "tools" -> imported/plugins/tools (1 component file(s))
+|   next: weft build imported
+-- stderr
+| ! skipped plugin "nowhere": unrecognized source {"source":"npm"}
+| ! skipped plugin "odd": unrecognized source {"source":"svn","url":"svn://x"}
+| ! skipped plugin "bare": it has no source
++ work/imported/marketplace.yaml
+| name: messy
+| owner:
+|   name: "42"
+|   namespace: com.imported
+| plugins:
+|   - plugin: ./plugins/tools
+|     version: "1"
+|     tags:
+|       - a
+|       - "2"
++ work/imported/plugins/tools/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: Say hello.
+| ---
+| Say hello.
++ work/imported/plugins/tools/weft.yaml
+| name: tools
+| version: "2"
+| owner:
+|   name: "1999"
+|   namespace: com.imported
+| components:
+|   - skill: skills/hello
+
+$ weft build imported --target claude --out again --no-harness-check
+exit 0
+-- stdout
+| Built marketplace messy (1 plugins) -> again/
+|   claude: 3 files
++ work/again/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "messy",
+|   "owner": {
+|     "name": "42"
+|   },
+|   "plugins": [
+|     {
+|       "name": "tools",
+|       "source": "./plugins/tools",
+|       "version": "1",
+|       "tags": [
+|         "a",
+|         "2"
+|       ]
+|     }
+|   ]
+| }
++ work/again/claude/plugins/tools/.claude-plugin/plugin.json
+| {
+|   "name": "tools",
+|   "version": "1",
+|   "author": {
+|     "name": "1999"
+|   }
+| }
++ work/again/claude/plugins/tools/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: Say hello.
+| ---
+| Say hello.

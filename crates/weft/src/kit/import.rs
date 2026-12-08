@@ -1,9 +1,9 @@
 //! Reverse-compiling a native plugin or marketplace into weft's model (`weft import`):
 //! what an adapter's importer returns, and the scans and readings importers share.
 //!
-//! Importers read untyped JSON the way the TypeScript did, so values keep JavaScript's
-//! semantics: `??` and truthiness checks, `String(x)` conversions, and values copied
-//! through as-is where TypeScript copied them (a numeric `author.name` stays a number).
+//! Native manifests are untyped JSON; importers take a field only when it has a type
+//! the weft manifest accepts (a scalar name is stringified), so what they write
+//! validates.
 
 use std::fs;
 
@@ -53,12 +53,14 @@ pub struct ImportedMarketplace {
     /// `marketplace.yaml` without its `plugins`: `name, owner, description?`.
     pub header: Map<String, Value>,
     pub plugins: Vec<CatalogEntry>,
+    /// Entries left out because their source couldn't be determined.
+    pub warnings: Vec<String>,
 }
 
 /// One plugin listed in a native marketplace.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CatalogEntry {
-    /// The entry's `name`, for messages.
+    /// The entry's `name` (or `#<position>` without one), for messages.
     pub name: String,
     pub source: PluginSource,
     /// The entry's other `marketplace.yaml` fields (`version`, `category`, `tags`).
@@ -262,82 +264,105 @@ impl Components {
     }
 }
 
-/// `{ name: author?.name ?? fallback, namespace, email? }`.
+/// A scalar as text: a non-empty string as-is, a number or boolean stringified. Other
+/// values have no sensible text.
+pub fn scalar_string(value: Option<&Value>) -> Option<String> {
+    match value? {
+        Value::String(s) if !s.is_empty() => Some(s.clone()),
+        v @ (Value::Number(_) | Value::Bool(_)) => Some(js::to_string(v)),
+        _ => None,
+    }
+}
+
+/// A directory's own name, for a plugin or marketplace that doesn't declare one.
+pub fn dir_name(dir: &str) -> String {
+    match path::basename(&path::resolve1(dir)) {
+        name if name.is_empty() => "imported-plugin".into(),
+        name => name,
+    }
+}
+
+/// `{ name, namespace, email? }`: the author's name, else `fallback`.
 pub fn owner(author: Option<&Value>, fallback: &str, namespace: &str) -> Value {
     let mut owner = Map::new();
-    let name = js::non_nullish(js::prop(author, "name"))
-        .cloned()
-        .unwrap_or_else(|| fallback.into());
-    owner.insert("name".into(), name);
+    let name = scalar_string(js::prop(author, "name")).unwrap_or_else(|| fallback.into());
+    owner.insert("name".into(), name.into());
     owner.insert("namespace".into(), namespace.into());
-    let email = js::prop(author, "email");
-    if js::truthy(email) {
-        owner.insert("email".into(), email.cloned().unwrap_or(Value::Null));
+    if let Some(Value::String(email)) = js::prop(author, "email")
+        && !email.is_empty()
+    {
+        owner.insert("email".into(), email.clone().into());
     }
     Value::Object(owner)
 }
 
-/// `String(manifest.description)` when it is truthy.
+/// The manifest's `description`, when it is a scalar.
 pub fn description(manifest: Option<&Value>) -> Option<String> {
-    let d = js::prop(manifest, "description");
-    js::truthy(d).then(|| js::to_string_or_undefined(d))
+    scalar_string(js::prop(manifest, "description"))
 }
 
-/// The imported marketplace: `name, owner, description?` and its plugins. The
-/// description is written as-is when truthy.
+/// The imported marketplace: `name, owner, description?` and the entries of the
+/// native catalog's `plugins`, each located by `source_of` (`None` when the entry's
+/// source can't be determined, which skips it with a warning).
 pub fn marketplace(
     name: String,
     owner: Value,
-    description: Option<&Value>,
-    plugins: Vec<CatalogEntry>,
-) -> ImportResult {
+    description: Option<String>,
+    manifest: &Value,
+    source_of: impl Fn(Option<&Value>) -> Option<PluginSource>,
+) -> Result<ImportResult> {
     let mut header = Map::new();
     header.insert("name".into(), name.into());
     header.insert("owner".into(), owner);
-    if js::truthy(description) {
-        header.insert(
-            "description".into(),
-            description.cloned().unwrap_or(Value::Null),
-        );
+    if let Some(d) = description {
+        header.insert("description".into(), d.into());
     }
-    ImportResult::Marketplace(ImportedMarketplace { header, plugins })
-}
-
-/// `(manifest.plugins ?? []).map(entry)`.
-pub fn map_plugins(
-    manifest: &Value,
-    entry: impl Fn(&Value) -> Result<CatalogEntry>,
-) -> Result<Vec<CatalogEntry>> {
-    match js::non_nullish(js::prop(Some(manifest), "plugins")) {
-        None => Ok(Vec::new()),
-        Some(Value::Array(items)) => items
-            .iter()
-            .map(|p| {
-                if p.is_null() {
-                    return Err(null_property("p.source"));
-                }
-                entry(p)
-            })
-            .collect(),
-        Some(_) => Err(Error::msg("(manifest.plugins ?? []).map is not a function")),
-    }
-}
-
-/// A marketplace entry in the common shape: `version`, `category` (each `String(...)`
-/// when truthy) and `tags` (when an array).
-pub fn catalog_entry(p: &Value, source: PluginSource) -> CatalogEntry {
-    let mut fields = Map::new();
-    for key in ["version", "category"] {
-        let v = js::prop(Some(p), key);
-        if js::truthy(v) {
-            fields.insert(key.into(), js::to_string_or_undefined(v).into());
+    let items = match js::prop(Some(manifest), "plugins") {
+        None | Some(Value::Null) => &[][..],
+        Some(Value::Array(items)) => items.as_slice(),
+        Some(_) => {
+            return Err(Error::msg("the marketplace's \"plugins\" must be an array"));
+        }
+    };
+    let mut plugins = Vec::new();
+    let mut warnings = Vec::new();
+    for (i, p) in items.iter().enumerate() {
+        let name =
+            scalar_string(js::prop(Some(p), "name")).unwrap_or_else(|| format!("#{}", i + 1));
+        let source = js::prop(Some(p), "source");
+        match source_of(source) {
+            Some(source) => plugins.push(catalog_entry(p, name, source)),
+            None => warnings.push(match source {
+                None | Some(Value::Null) => format!("skipped plugin \"{name}\": it has no source"),
+                Some(other) => format!(
+                    "skipped plugin \"{name}\": unrecognized source {}",
+                    crate::json::to_js_string(other)
+                ),
+            }),
         }
     }
-    if let Some(tags @ Value::Array(_)) = js::prop(Some(p), "tags") {
-        fields.insert("tags".into(), tags.clone());
+    Ok(ImportResult::Marketplace(ImportedMarketplace {
+        header,
+        plugins,
+        warnings,
+    }))
+}
+
+/// A marketplace entry's `version` and `category` (when scalars) and `tags` (the
+/// scalar ones).
+fn catalog_entry(p: &Value, name: String, source: PluginSource) -> CatalogEntry {
+    let mut fields = Map::new();
+    for key in ["version", "category"] {
+        if let Some(v) = scalar_string(js::prop(Some(p), key)) {
+            fields.insert(key.into(), v.into());
+        }
+    }
+    if let Some(Value::Array(tags)) = js::prop(Some(p), "tags") {
+        let tags: Vec<String> = tags.iter().filter_map(|t| scalar_string(Some(t))).collect();
+        fields.insert("tags".into(), tags.into());
     }
     CatalogEntry {
-        name: js::to_string_or_undefined(js::prop(Some(p), "name")),
+        name,
         source,
         fields,
     }
@@ -345,29 +370,31 @@ pub fn catalog_entry(p: &Value, source: PluginSource) -> CatalogEntry {
 
 /// A Claude-style marketplace `source`: a string is a path from the marketplace root,
 /// an object (discriminated by `source`) a remote.
-pub fn plugin_source(source: Option<&Value>) -> PluginSource {
-    match source {
-        Some(Value::String(s)) => PluginSource::Local(s.clone()),
-        other => PluginSource::Remote(source_to_string(other)),
+pub fn plugin_source(source: Option<&Value>) -> Option<PluginSource> {
+    match source? {
+        Value::String(s) if !s.is_empty() => Some(PluginSource::Local(s.clone())),
+        other @ Value::Object(_) => remote_source(other).map(PluginSource::Remote),
+        _ => None,
     }
 }
 
-/// A weft source string from a Claude-style remote `source` object.
-fn source_to_string(source: Option<&Value>) -> String {
-    let field = |key| js::prop(source, key);
-    let str_of = |key| js::to_string_or_undefined(field(key));
-    let suffix = |key, sep: &str| {
-        if js::truthy(field(key)) {
-            format!("{sep}{}", str_of(key))
-        } else {
-            String::new()
-        }
+/// A weft source string from a Claude-style remote `source` object, `None` when a
+/// field it needs is missing.
+fn remote_source(source: &Value) -> Option<String> {
+    let text = |key| match js::prop(Some(source), key) {
+        Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+        _ => None,
     };
-    match field("source").and_then(Value::as_str) {
-        Some("github") => format!("github:{}{}", str_of("repo"), suffix("ref", "#")),
-        Some("url" | "git-subdir") => str_of("url"),
-        Some("npm") => format!("npm:{}{}", str_of("package"), suffix("version", "@")),
-        _ => js::to_string_or_undefined(source),
+    let suffix = |key, sep: &str| text(key).map(|v| format!("{sep}{v}")).unwrap_or_default();
+    match text("source")?.as_str() {
+        "github" => Some(format!("github:{}{}", text("repo")?, suffix("ref", "#"))),
+        "url" | "git-subdir" => text("url"),
+        "npm" => Some(format!(
+            "npm:{}{}",
+            text("package")?,
+            suffix("version", "@")
+        )),
+        _ => None,
     }
 }
 
@@ -510,35 +537,46 @@ mod tests {
     }
 
     #[test]
-    fn source_to_string_formats_a_github_source_with_its_ref() {
+    fn a_github_source_keeps_its_ref() {
         let source = json!({ "source": "github", "repo": "acme/tools", "ref": "v1" });
-        assert_eq!(source_to_string(Some(&source)), "github:acme/tools#v1");
-    }
-
-    #[test]
-    fn source_to_string_prints_undefined_fields_as_javascript_does() {
-        let source = json!({ "source": "npm" });
-        assert_eq!(source_to_string(Some(&source)), "npm:undefined");
-    }
-
-    #[test]
-    fn source_to_string_of_an_unknown_object_is_object_object() {
-        let source = json!({ "source": "svn" });
-        assert_eq!(source_to_string(Some(&source)), "[object Object]");
-    }
-
-    #[test]
-    fn owner_copies_a_non_string_author_name_as_is() {
-        let author = json!({ "name": 7 });
         assert_eq!(
-            owner(Some(&author), "fallback", "com.x"),
-            json!({ "name": 7, "namespace": "com.x" })
+            plugin_source(Some(&source)),
+            Some(PluginSource::Remote("github:acme/tools#v1".into()))
         );
     }
 
     #[test]
-    fn owner_falls_back_when_the_author_name_is_null() {
-        let author = json!({ "name": null, "email": "a@b.c" });
+    fn an_npm_source_without_a_package_is_undetermined() {
+        let source = json!({ "source": "npm" });
+        assert_eq!(plugin_source(Some(&source)), None);
+    }
+
+    #[test]
+    fn an_unknown_source_kind_is_undetermined() {
+        let source = json!({ "source": "svn" });
+        assert_eq!(plugin_source(Some(&source)), None);
+    }
+
+    #[test]
+    fn a_string_source_is_a_local_path() {
+        assert_eq!(
+            plugin_source(Some(&json!("./plugins/x"))),
+            Some(PluginSource::Local("./plugins/x".into()))
+        );
+    }
+
+    #[test]
+    fn owner_stringifies_a_numeric_author_name() {
+        let author = json!({ "name": 7 });
+        assert_eq!(
+            owner(Some(&author), "fallback", "com.x"),
+            json!({ "name": "7", "namespace": "com.x" })
+        );
+    }
+
+    #[test]
+    fn owner_falls_back_when_the_author_name_is_an_object() {
+        let author = json!({ "name": { "first": "A" }, "email": "a@b.c" });
         assert_eq!(
             owner(Some(&author), "fallback", "com.x"),
             json!({ "name": "fallback", "namespace": "com.x", "email": "a@b.c" })
@@ -546,14 +584,72 @@ mod tests {
     }
 
     #[test]
-    fn map_plugins_rejects_a_non_array_like_javascript() {
+    fn owner_drops_a_non_string_email() {
+        let author = json!({ "name": "A", "email": 5 });
+        assert_eq!(
+            owner(Some(&author), "fallback", "com.x"),
+            json!({ "name": "A", "namespace": "com.x" })
+        );
+    }
+
+    fn header_only(manifest: &Value) -> Result<ImportResult> {
+        marketplace("m".into(), json!({}), None, manifest, plugin_source)
+    }
+
+    #[test]
+    fn marketplace_rejects_plugins_that_are_not_an_array() {
         let manifest = json!({ "plugins": "nope" });
-        assert!(
-            map_plugins(&manifest, |p| Ok(catalog_entry(
-                p,
-                PluginSource::Local(String::new())
-            )))
-            .is_err()
+        assert_eq!(
+            header_only(&manifest).unwrap_err().to_string(),
+            "the marketplace's \"plugins\" must be an array"
+        );
+    }
+
+    #[test]
+    fn marketplace_skips_an_entry_without_a_source_with_a_warning() {
+        let manifest = json!({ "plugins": [{ "name": "a" }, { "name": "b", "source": "./b" }] });
+        let ImportResult::Marketplace(m) = header_only(&manifest).unwrap() else {
+            panic!("expected a marketplace");
+        };
+        assert_eq!(
+            (m.plugins.len(), m.warnings),
+            (
+                1,
+                vec!["skipped plugin \"a\": it has no source".to_string()]
+            )
+        );
+    }
+
+    #[test]
+    fn marketplace_names_an_unnamed_entry_by_position_in_a_warning() {
+        let manifest = json!({ "plugins": [null, { "source": { "source": "npm" } }] });
+        let ImportResult::Marketplace(m) = header_only(&manifest).unwrap() else {
+            panic!("expected a marketplace");
+        };
+        assert_eq!(
+            m.warnings,
+            vec![
+                "skipped plugin \"#1\": it has no source".to_string(),
+                "skipped plugin \"#2\": unrecognized source {\"source\":\"npm\"}".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn marketplace_entries_keep_only_scalar_fields() {
+        let manifest = json!({ "plugins": [{
+            "name": "a",
+            "source": "./a",
+            "version": 2,
+            "category": { "x": 1 },
+            "tags": ["t", 3, null],
+        }] });
+        let ImportResult::Marketplace(m) = header_only(&manifest).unwrap() else {
+            panic!("expected a marketplace");
+        };
+        assert_eq!(
+            Value::Object(m.plugins[0].fields.clone()),
+            json!({ "version": "2", "tags": ["t", "3"] })
         );
     }
 }
