@@ -1,0 +1,120 @@
+# import/claude-mcp-config-file
+
+$ weft import native --out imported
+exit 0
+-- stdout
+| Imported plugin "servers" -> imported/weft.yaml
+|   2 component file(s)
+|   next: weft build imported
++ work/imported/mcp/api/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.imported/api",
+|   "description": "Imported api MCP server.",
+|   "version": "0.0.0",
+|   "remotes": [
+|     {
+|       "type": "streamable-http",
+|       "url": "https://api.example/mcp",
+|       "headers": [
+|         {
+|           "name": "X-Key",
+|           "value": "k"
+|         }
+|       ]
+|     }
+|   ]
+| }
++ work/imported/mcp/local/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.imported/local",
+|   "description": "Imported local MCP server.",
+|   "version": "0.0.0",
+|   "command": "node",
+|   "args": [
+|     "server.js"
+|   ]
+| }
++ work/imported/weft.yaml
+| name: servers
+| version: 0.1.0
+| owner:
+|   name: servers
+|   namespace: com.imported
+| components:
+|   - mcp: mcp/api
+|   - mcp: mcp/local
+
+$ weft build imported --target claude --out again --no-harness-check
+exit 0
+-- stdout
+| Built com.imported/servers -> again/
+|   claude: 4 files (catalog at again/claude)
++ work/again/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "servers",
+|   "owner": {
+|     "name": "servers"
+|   },
+|   "plugins": [
+|     {
+|       "name": "servers",
+|       "source": "./plugins/servers",
+|       "version": "0.1.0"
+|     }
+|   ]
+| }
++ work/again/claude/plugins/servers/.claude-plugin/plugin.json
+| {
+|   "name": "servers",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "servers"
+|   },
+|   "mcpServers": {
+|     "api": {
+|       "type": "http",
+|       "url": "https://api.example/mcp",
+|       "headers": {
+|         "X-Key": "k"
+|       }
+|     },
+|     "local": {
+|       "command": "node",
+|       "args": [
+|         "server.js"
+|       ]
+|     }
+|   }
+| }
++ work/again/claude/plugins/servers/mcp/api/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.imported/api",
+|   "description": "Imported api MCP server.",
+|   "version": "0.0.0",
+|   "remotes": [
+|     {
+|       "type": "streamable-http",
+|       "url": "https://api.example/mcp",
+|       "headers": [
+|         {
+|           "name": "X-Key",
+|           "value": "k"
+|         }
+|       ]
+|     }
+|   ]
+| }
++ work/again/claude/plugins/servers/mcp/local/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.imported/local",
+|   "description": "Imported local MCP server.",
+|   "version": "0.0.0",
+|   "command": "node",
+|   "args": [
+|     "server.js"
+|   ]
+| }

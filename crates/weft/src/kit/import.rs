@@ -84,11 +84,6 @@ fn io(e: std::io::Error) -> Error {
     Error::msg(e.to_string())
 }
 
-/// The error JavaScript throws reading a property of `null`.
-pub fn null_property(expr: &str) -> Error {
-    Error::msg(format!("null is not an object (evaluating '{expr}')"))
-}
-
 /// `JSON.parse(readFileSync(path, "utf8"))`, or `None` when it can't be read or
 /// parsed, or is `null`.
 pub fn read_json(path: &str) -> Option<Value> {
@@ -216,12 +211,16 @@ impl Components {
     ) -> Result<()> {
         let sub_dir = path::join2(dir, sub);
         for f in files_with_ext(&sub_dir, ext)? {
-            let rel = format!("{sub}/{f}");
-            self.components.push(json!({ key: rel }));
             let contents = read_file(&path::join2(&sub_dir, &f))?;
-            self.files.push(Artifact::new(rel, contents, kind));
+            self.add_file(key, format!("{sub}/{f}"), contents, kind);
         }
         Ok(())
+    }
+
+    /// One single-file component under `key`, written at `rel`.
+    pub fn add_file(&mut self, key: &str, rel: String, contents: Vec<u8>, kind: ArtifactKind) {
+        self.components.push(json!({ key: rel }));
+        self.files.push(Artifact::new(rel, contents, kind));
     }
 
     /// An `mcp/<leaf>` component and its files.
@@ -379,21 +378,24 @@ pub fn plugin_source(source: Option<&Value>) -> Option<PluginSource> {
 }
 
 /// A weft source string from a Claude-style remote `source` object, `None` when a
-/// field it needs is missing.
+/// field it needs is missing. A repository's `path` becomes weft's `//subdir` and its
+/// `ref` a `#ref`.
 fn remote_source(source: &Value) -> Option<String> {
     let text = |key| match js::prop(Some(source), key) {
-        Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+        Some(Value::String(s)) if !s.is_empty() => Some(s.as_str()),
         _ => None,
     };
-    let suffix = |key, sep: &str| text(key).map(|v| format!("{sep}{v}")).unwrap_or_default();
-    match text("source")?.as_str() {
-        "github" => Some(format!("github:{}{}", text("repo")?, suffix("ref", "#"))),
-        "url" | "git-subdir" => text("url"),
-        "npm" => Some(format!(
-            "npm:{}{}",
-            text("package")?,
-            suffix("version", "@")
-        )),
+    let subdir = text("path")
+        .map(|p| format!("//{}", p.strip_prefix("./").unwrap_or(p)))
+        .unwrap_or_default();
+    let reference = text("ref").map(|r| format!("#{r}")).unwrap_or_default();
+    match text("source")? {
+        "github" => Some(format!("github:{}{subdir}{reference}", text("repo")?)),
+        "url" | "git-subdir" => Some(format!("{}{subdir}{reference}", text("url")?)),
+        "npm" => {
+            let version = text("version").map(|v| format!("@{v}")).unwrap_or_default();
+            Some(format!("npm:{}{version}", text("package")?))
+        }
         _ => None,
     }
 }
@@ -411,37 +413,94 @@ pub fn server_base(namespace: &str, name: &str) -> Map<String, Value> {
     base
 }
 
-/// A remote's `headers` object as `[{ name, value }]`.
-pub fn header_list(headers: &Value) -> Vec<Value> {
-    js::entries(headers)
-        .into_iter()
+/// A `server.json` reconstructed (lossily) from a native `mcpServers` run config: a
+/// remote when it has a `url` (`type` sse or else streamable-http, with its
+/// `headers`), else a local command.
+pub fn run_config_server(namespace: &str, name: &str, cfg: &Value) -> Value {
+    let base = server_base(namespace, name);
+    let Some(url @ Value::String(u)) = js::prop(Some(cfg), "url") else {
+        return local_server(base, cfg);
+    };
+    if u.is_empty() {
+        return local_server(base, cfg);
+    }
+    let mut remote = Map::new();
+    remote.insert("type".into(), remote_type(cfg).into());
+    remote.insert("url".into(), url.clone());
+    let headers = header_list(js::prop(Some(cfg), "headers"));
+    if !headers.is_empty() {
+        remote.insert("headers".into(), headers.into());
+    }
+    let mut server = base;
+    server.insert("remotes".into(), json!([remote]));
+    Value::Object(server)
+}
+
+/// A remote's `headers` object as `[{ name, value }]`; empty unless it is an object.
+pub fn header_list(headers: Option<&Value>) -> Vec<Value> {
+    let Some(Value::Object(headers)) = headers else {
+        return Vec::new();
+    };
+    headers
+        .iter()
         .map(|(name, value)| json!({ "name": name, "value": value }))
         .collect()
 }
 
+/// A `server.json` remote's transport from a native config's `type`: `sse` stays, and
+/// everything else (`http`, `streamable-http`, none) is the standard's
+/// `streamable-http`.
+pub fn remote_type(cfg: &Value) -> &'static str {
+    match js::prop(Some(cfg), "type") {
+        Some(Value::String(t)) if t == "sse" => "sse",
+        _ => "streamable-http",
+    }
+}
+
+/// A plugin's MCP run configs by server name: the manifest's `mcpServers`, which is
+/// the map itself or a path (or paths) to config files holding one, else
+/// `default_file`'s. Configs that aren't objects are skipped.
+pub fn mcp_servers(
+    dir: &str,
+    manifest: Option<&Value>,
+    default_file: &str,
+) -> Vec<(String, Value)> {
+    let from_file = |rel: &str| {
+        let config = read_json(&path::join2(dir, rel));
+        match js::prop(config.as_ref(), "mcpServers") {
+            Some(Value::Object(servers)) => servers.clone(),
+            _ => Map::new(),
+        }
+    };
+    let servers = match js::prop(manifest, "mcpServers") {
+        Some(Value::Object(servers)) => servers.clone(),
+        Some(Value::String(rel)) => from_file(rel),
+        Some(Value::Array(rels)) => rels
+            .iter()
+            .filter_map(Value::as_str)
+            .flat_map(from_file)
+            .collect(),
+        _ => from_file(default_file),
+    };
+    servers
+        .into_iter()
+        .filter(|(_, cfg)| cfg.is_object())
+        .collect()
+}
+
 /// An `npx` run config's package: the first argument that isn't a flag, split into
-/// `identifier@version`. `None` when that argument is empty or there is none.
-pub fn npx_package(base: &Map<String, Value>, args: &[Value]) -> Result<Option<Value>> {
+/// `identifier@version`. `None` when that argument is empty or there is none, or an
+/// argument before it isn't a string.
+pub fn npx_package(base: &Map<String, Value>, args: &[Value]) -> Option<Value> {
     let mut ident = None;
     for a in args {
-        match a {
-            Value::String(s) if s == "-y" => {}
-            Value::String(s) if !s.starts_with('-') => {
-                ident = Some(s.as_str());
-                break;
-            }
-            Value::String(_) => {}
-            Value::Null => return Err(null_property("a.startsWith")),
-            _ => {
-                return Err(Error::msg(
-                    "a.startsWith is not a function. (In 'a.startsWith(\"-\")', 'a.startsWith' is undefined)",
-                ));
-            }
+        let a = a.as_str()?;
+        if a != "-y" && !a.starts_with('-') {
+            ident = Some(a);
+            break;
         }
     }
-    let Some(ident) = ident.filter(|i| !i.is_empty()) else {
-        return Ok(None);
-    };
+    let ident = ident.filter(|i| !i.is_empty())?;
     let (id, version) = match ident.rfind('@') {
         Some(at) if at > 0 => (&ident[..at], &ident[at + 1..]),
         _ => (ident, ""),
@@ -455,26 +514,33 @@ pub fn npx_package(base: &Map<String, Value>, args: &[Value]) -> Result<Option<V
     package.insert("transport".into(), json!({ "type": "stdio" }));
     let mut server = base.clone();
     server.insert("packages".into(), json!([package]));
-    Ok(Some(Value::Object(server)))
+    Some(Value::Object(server))
 }
 
 /// A `server.json` from a `{ command, args, env }` run config: an npm package when it
-/// runs through `npx`, else the command itself (each field copied when truthy).
-pub fn local_server(base: Map<String, Value>, cfg: &Value) -> Result<Value> {
+/// runs through `npx`, else the command itself (each field copied when it has the type
+/// `server.json` expects).
+fn local_server(base: Map<String, Value>, cfg: &Value) -> Value {
     let field = |key| js::prop(Some(cfg), key);
     if field("command").and_then(Value::as_str) == Some("npx")
         && let Some(Value::Array(args)) = field("args")
-        && let Some(server) = npx_package(&base, args)?
+        && let Some(server) = npx_package(&base, args)
     {
-        return Ok(server);
+        return server;
     }
     let mut server = base;
-    for key in ["command", "args", "env"] {
-        if let Some(v) = field(key).filter(|v| js::truthy(Some(v))) {
-            server.insert(key.into(), v.clone());
-        }
+    if let Some(command @ Value::String(c)) = field("command")
+        && !c.is_empty()
+    {
+        server.insert("command".into(), command.clone());
     }
-    Ok(Value::Object(server))
+    if let Some(args @ Value::Array(_)) = field("args") {
+        server.insert("args".into(), args.clone());
+    }
+    if let Some(env @ Value::Object(_)) = field("env") {
+        server.insert("env".into(), env.clone());
+    }
+    Value::Object(server)
 }
 
 #[cfg(test)]
@@ -487,9 +553,7 @@ mod tests {
 
     #[test]
     fn npx_package_splits_a_scoped_identifier_at_its_last_at() {
-        let server = npx_package(&base(), &[json!("-y"), json!("@acme/weather@1.2.0")])
-            .unwrap()
-            .unwrap();
+        let server = npx_package(&base(), &[json!("-y"), json!("@acme/weather@1.2.0")]).unwrap();
         assert_eq!(
             server["packages"],
             json!([{ "registryType": "npm", "identifier": "@acme/weather", "version": "1.2.0", "transport": { "type": "stdio" } }])
@@ -498,9 +562,7 @@ mod tests {
 
     #[test]
     fn npx_package_without_a_version_omits_it() {
-        let server = npx_package(&base(), &[json!("@acme/weather")])
-            .unwrap()
-            .unwrap();
+        let server = npx_package(&base(), &[json!("@acme/weather")]).unwrap();
         assert_eq!(
             server["packages"],
             json!([{ "registryType": "npm", "identifier": "@acme/weather", "transport": { "type": "stdio" } }])
@@ -509,17 +571,65 @@ mod tests {
 
     #[test]
     fn npx_package_stops_at_an_empty_argument() {
+        assert_eq!(npx_package(&base(), &[json!(""), json!("pkg")]), None);
+    }
+
+    #[test]
+    fn npx_package_is_none_after_a_non_string_argument() {
+        assert_eq!(npx_package(&base(), &[json!(1), json!("pkg")]), None);
+    }
+
+    #[test]
+    fn local_server_drops_fields_of_the_wrong_type() {
+        let server = local_server(
+            base(),
+            &json!({ "command": ["node"], "args": "s.js", "env": "K=v" }),
+        );
         assert_eq!(
-            npx_package(&base(), &[json!(""), json!("pkg")]).unwrap(),
-            None
+            crate::json::to_js_string(&server),
+            "{\"$schema\":\"https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json\",\"name\":\"com.example/weather\",\"description\":\"Imported weather MCP server.\",\"version\":\"0.0.0\"}"
         );
     }
 
     #[test]
-    fn npx_package_rejects_a_non_string_argument_like_javascript() {
+    fn header_list_of_a_string_is_empty() {
+        assert_eq!(header_list(Some(&json!("K: v"))), Vec::<Value>::new());
+    }
+
+    #[test]
+    fn remote_type_maps_http_to_streamable_http() {
+        assert_eq!(remote_type(&json!({ "type": "http" })), "streamable-http");
+    }
+
+    #[test]
+    fn remote_type_keeps_sse() {
+        assert_eq!(remote_type(&json!({ "type": "sse" })), "sse");
+    }
+
+    fn temp_dir() -> String {
+        crate::core::fsx::mkdtemp(&path::join2(
+            &crate::core::fsx::tmpdir(),
+            "weft-kit-import-",
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn mcp_servers_reads_a_manifest_path_to_a_config_file() {
+        let dir = temp_dir();
+        crate::core::fsx::write(
+            &path::join2(&dir, "servers.json"),
+            br#"{"mcpServers":{"w":{"command":"node"},"bad":null}}"#,
+        )
+        .unwrap();
+        let manifest = json!({ "mcpServers": "./servers.json" });
+
+        let servers = mcp_servers(&dir, Some(&manifest), ".mcp.json");
+        fs::remove_dir_all(&dir).unwrap();
+
         assert_eq!(
-            npx_package(&base(), &[json!(1)]).unwrap_err().to_string(),
-            "a.startsWith is not a function. (In 'a.startsWith(\"-\")', 'a.startsWith' is undefined)"
+            servers,
+            vec![("w".to_string(), json!({ "command": "node" }))]
         );
     }
 
@@ -528,8 +638,7 @@ mod tests {
         let server = local_server(
             base(),
             &json!({ "command": "node", "args": ["s.js"], "env": {} }),
-        )
-        .unwrap();
+        );
         assert_eq!(
             crate::json::to_js_string(&server),
             "{\"$schema\":\"https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json\",\"name\":\"com.example/weather\",\"description\":\"Imported weather MCP server.\",\"version\":\"0.0.0\",\"command\":\"node\",\"args\":[\"s.js\"],\"env\":{}}"
@@ -542,6 +651,40 @@ mod tests {
         assert_eq!(
             plugin_source(Some(&source)),
             Some(PluginSource::Remote("github:acme/tools#v1".into()))
+        );
+    }
+
+    #[test]
+    fn a_github_source_keeps_its_path_as_a_subdir() {
+        let source = json!({ "source": "github", "repo": "acme/tools", "path": "./plugins/x" });
+        assert_eq!(
+            plugin_source(Some(&source)),
+            Some(PluginSource::Remote("github:acme/tools//plugins/x".into()))
+        );
+    }
+
+    #[test]
+    fn a_git_subdir_source_keeps_its_path_and_ref() {
+        let source = json!({
+            "source": "git-subdir",
+            "url": "https://git.example/tools.git",
+            "path": "plugins/x",
+            "ref": "v1",
+        });
+        assert_eq!(
+            plugin_source(Some(&source)),
+            Some(PluginSource::Remote(
+                "https://git.example/tools.git//plugins/x#v1".into()
+            ))
+        );
+    }
+
+    #[test]
+    fn an_npm_source_keeps_its_version() {
+        let source = json!({ "source": "npm", "package": "@acme/tools", "version": "1.2.0" });
+        assert_eq!(
+            plugin_source(Some(&source)),
+            Some(PluginSource::Remote("npm:@acme/tools@1.2.0".into()))
         );
     }
 

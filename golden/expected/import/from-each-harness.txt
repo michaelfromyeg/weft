@@ -428,12 +428,12 @@ exit 0
 | plugins:
 |   - plugin: ./plugins/dots
 |     category: Productivity
-+ work/from-codex/plugins/dots/agents/reviewer.toml
-| name = "reviewer"
-| description = "Reviews a diff for correctness bugs before it is committed."
-| developer_instructions = """
++ work/from-codex/plugins/dots/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| ---
 | You review diffs. Report only high-confidence bugs, each with a file and line.
-| """
 + work/from-codex/plugins/dots/mcp/tldraw/server.json
 | {
 |   "name": "com.tldraw/tldraw",
@@ -482,7 +482,7 @@ exit 0
 | description: My agent config, applied to every harness.
 | components:
 |   - skill: skills/greet
-|   - agent: agents/reviewer.toml
+|   - agent: agents/reviewer.md
 |   - mcp: mcp/tldraw
 |   - mcp: mcp/weather
 
@@ -708,11 +708,104 @@ exit 0
 |   - mcp: mcp/weather
 
 $ weft build from-codex --target codex --out again-codex --no-harness-check
-exit 1
--- stderr
-|
-| plugin "com.imported/dots" failed:
-|   error components[1].agent: missing `description` (required for discovery + the tested badge)
+exit 0
+-- stdout
+| Built marketplace dots (1 plugins) -> again-codex/
+|   codex: 9 files
++ work/again-codex/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "dots",
+|   "interface": {
+|     "displayName": "dots"
+|   },
+|   "plugins": [
+|     {
+|       "name": "dots",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/dots"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/again-codex/codex/plugins/dots/.codex-plugin/plugin.json
+| {
+|   "name": "dots",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "description": "My agent config, applied to every harness.",
+|   "skills": "./skills/",
+|   "mcpServers": "./.mcp.json",
+|   "interface": {
+|     "displayName": "dots",
+|     "shortDescription": "My agent config, applied to every harness."
+|   }
+| }
++ work/again-codex/codex/plugins/dots/.mcp.json
+| {
+|   "tldraw": {
+|     "url": "https://tldraw.example/mcp"
+|   },
+|   "weather": {
+|     "command": "npx",
+|     "args": [
+|       "-y",
+|       "@acme/weather-mcp@1.2.0"
+|     ]
+|   }
+| }
++ work/again-codex/codex/plugins/dots/agents/reviewer.toml
+| name = "reviewer"
+| description = "Reviews a diff for correctness bugs before it is committed."
+| developer_instructions = """
+| You review diffs. Report only high-confidence bugs, each with a file and line.
+| """
++ work/again-codex/codex/plugins/dots/mcp/tldraw/server.json
+| {
+|   "name": "com.tldraw/tldraw",
+|   "description": "Draw on a tldraw canvas from the agent.",
+|   "version": "1.0.0",
+|   "remotes": [{ "type": "streamable-http", "url": "https://tldraw.example/mcp" }]
+| }
++ work/again-codex/codex/plugins/dots/mcp/weather/server.json
+| {
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup: current conditions and forecasts.",
+|   "version": "1.2.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.2.0",
+|       "transport": { "type": "stdio" },
+|       "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+|     }
+|   ]
+| }
++ work/again-codex/codex/plugins/dots/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ work/again-codex/codex/plugins/dots/skills/greet/agents/openai.yaml
+| interface:
+|   display_name: "greet"
+|   short_description: "Greets the user warmly by name when they say hello."
+| policy:
+|   allow_implicit_invocation: true
+| dependencies:
+|   tools: []
++ work/again-codex/codex/plugins/dots/skills/greet/scripts/wave.sh
+| #!/bin/sh
+| echo wave
 
 $ weft build from-cursor --target cursor --out again-cursor --no-harness-check
 exit 0

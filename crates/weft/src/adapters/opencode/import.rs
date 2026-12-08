@@ -8,8 +8,8 @@ use crate::core::fsx;
 use crate::js;
 use crate::kit::import::{
     Components, ImportOptions, ImportResult, description, dir_name, header_list, marketplace,
-    npx_package, null_property, owner, plugin_source, read_file, read_json, scalar_string,
-    server_base, subdirs_with,
+    npx_package, owner, plugin_source, read_file, read_json, scalar_string, server_base,
+    subdirs_with,
 };
 use crate::kit::{Artifact, ArtifactKind};
 use crate::path;
@@ -61,10 +61,7 @@ fn command_argv(command: Option<&Value>) -> Vec<Value> {
 
 /// A `server.json` reconstructed from OpenCode's runnable `mcp` entry (lossy). A local
 /// `command` is an argv array and the env key is `environment`.
-fn synthesize_server_json(namespace: &str, name: &str, cfg: &Value) -> Result<Value> {
-    if cfg.is_null() {
-        return Err(null_property("cfg.type"));
-    }
+fn synthesize_server_json(namespace: &str, name: &str, cfg: &Value) -> Value {
     let field = |key| js::prop(Some(cfg), key);
     let mut server = server_base(namespace, name);
     if field("type").and_then(Value::as_str) == Some("remote") {
@@ -73,29 +70,29 @@ fn synthesize_server_json(namespace: &str, name: &str, cfg: &Value) -> Result<Va
         if let Some(url) = field("url") {
             remote.insert("url".into(), url.clone());
         }
-        let headers = field("headers").filter(|h| js::truthy(Some(h)));
-        if let Some(headers) = headers.map(header_list).filter(|h| !h.is_empty()) {
+        let headers = header_list(field("headers"));
+        if !headers.is_empty() {
             remote.insert("headers".into(), headers.into());
         }
         server.insert("remotes".into(), json!([remote]));
-        return Ok(Value::Object(server));
+        return Value::Object(server);
     }
     let argv = command_argv(field("command"));
     // npm-style: ["npx", "-y", "<ident>"] -> an npm package.
     if argv.first().and_then(Value::as_str) == Some("npx")
-        && let Some(package) = npx_package(&server, &argv[1..])?
+        && let Some(package) = npx_package(&server, &argv[1..])
     {
-        return Ok(package);
+        return package;
     }
     // Bare command: the first element is the executable, the rest its args.
     if let Some((exe, args)) = argv.split_first() {
         server.insert("command".into(), exe.clone());
         server.insert("args".into(), args.to_vec().into());
     }
-    if let Some(env) = field("environment").filter(|e| js::truthy(Some(e))) {
+    if let Some(env @ Value::Object(_)) = field("environment") {
         server.insert("env".into(), env.clone());
     }
-    Ok(Value::Object(server))
+    Value::Object(server)
 }
 
 fn import_plugin(dir: &str, namespace: &str) -> Result<ImportResult> {
@@ -120,9 +117,12 @@ fn import_plugin(dir: &str, namespace: &str) -> Result<ImportResult> {
             parts.add_mcp(&leaf, vec![file]);
         }
     } else {
-        let servers = js::non_nullish(js::prop(config.as_ref(), "mcp"));
-        for (server_name, cfg) in servers.map(js::entries).unwrap_or_default() {
-            let server = synthesize_server_json(namespace, &server_name, &cfg)?;
+        let servers = match js::prop(config.as_ref(), "mcp") {
+            Some(Value::Object(servers)) => servers.clone(),
+            _ => Map::new(),
+        };
+        for (server_name, cfg) in servers.into_iter().filter(|(_, cfg)| cfg.is_object()) {
+            let server = synthesize_server_json(namespace, &server_name, &cfg);
             parts.add_mcp_server(&server_name, &server);
         }
     }
@@ -148,7 +148,7 @@ pub fn import_opencode(dir: &str, opts: &ImportOptions) -> Result<Option<ImportR
     // OpenCode has no native marketplace; the adapter emits a weft-only catalog.
     let catalog = read_json(&path::join2(dir, "weft-marketplace.json"));
     if !opts.plugin_only
-        && let Some(catalog) = catalog.filter(|c| js::truthy(Some(c)))
+        && let Some(catalog) = catalog.filter(Value::is_object)
     {
         return import_marketplace(dir, &catalog, namespace).map(Some);
     }
@@ -168,7 +168,7 @@ mod tests {
     #[test]
     fn a_local_argv_splits_into_command_and_args() {
         let cfg = json!({ "type": "local", "command": ["node", "server.js"], "environment": { "K": "v" } });
-        let server = synthesize_server_json("com.x", "s", &cfg).unwrap();
+        let server = synthesize_server_json("com.x", "s", &cfg);
         assert_eq!(
             (&server["command"], &server["args"], &server["env"]),
             (&json!("node"), &json!(["server.js"]), &json!({ "K": "v" }))
@@ -178,14 +178,14 @@ mod tests {
     #[test]
     fn a_remote_without_a_url_omits_it() {
         let cfg = json!({ "type": "remote" });
-        let server = synthesize_server_json("com.x", "s", &cfg).unwrap();
+        let server = synthesize_server_json("com.x", "s", &cfg);
         assert_eq!(server["remotes"], json!([{ "type": "streamable-http" }]));
     }
 
     #[test]
     fn a_string_command_is_a_command_line() {
         let cfg = json!({ "command": "node server.js --port 3000" });
-        let server = synthesize_server_json("com.x", "s", &cfg).unwrap();
+        let server = synthesize_server_json("com.x", "s", &cfg);
         assert_eq!(
             (&server["command"], &server["args"]),
             (&json!("node"), &json!(["server.js", "--port", "3000"]))
@@ -195,7 +195,7 @@ mod tests {
     #[test]
     fn a_single_word_string_command_has_no_args() {
         let cfg = json!({ "command": "node" });
-        let server = synthesize_server_json("com.x", "s", &cfg).unwrap();
+        let server = synthesize_server_json("com.x", "s", &cfg);
         assert_eq!(
             (&server["command"], &server["args"]),
             (&json!("node"), &json!([]))
@@ -218,7 +218,7 @@ mod tests {
     #[test]
     fn a_string_npx_command_line_is_an_npm_package() {
         let cfg = json!({ "command": "npx -y @acme/weather@1.2.0" });
-        let server = synthesize_server_json("com.x", "s", &cfg).unwrap();
+        let server = synthesize_server_json("com.x", "s", &cfg);
         assert_eq!(
             server["packages"],
             json!([{ "registryType": "npm", "identifier": "@acme/weather", "version": "1.2.0", "transport": { "type": "stdio" } }])

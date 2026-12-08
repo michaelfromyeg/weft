@@ -73,3 +73,19 @@
       }
   steps:
     - weft: import native --out imported
+
+- name: claude-mcp-config-file
+  files:
+    work/native/.claude-plugin/plugin.json: |
+      { "name": "servers", "mcpServers": "./servers.json" }
+    work/native/servers.json: |
+      {
+        "mcpServers": {
+          "api": { "type": "http", "url": "https://api.example/mcp", "headers": { "X-Key": "k" } },
+          "local": { "command": "node", "args": ["server.js"], "env": "not-an-object" },
+          "broken": null
+        }
+      }
+  steps:
+    - weft: import native --out imported
+    - weft: build imported --target claude --out again --no-harness-check

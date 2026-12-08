@@ -5,16 +5,16 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
-use crate::core::diagnostics::Result;
+use crate::core::diagnostics::{Error, Result};
 use crate::core::fsx;
 use crate::js;
 use crate::kit::Artifact;
-use crate::kit::ArtifactKind;
 use crate::kit::import::{
-    Components, ImportOptions, ImportResult, PluginSource, description, dir_name, is_dir,
-    local_server, marketplace, owner, read_file, read_json, scalar_string, server_base,
+    Components, ImportOptions, ImportResult, PluginSource, description, dir_name, files_with_ext,
+    is_dir, marketplace, owner, read_file, read_json, run_config_server, scalar_string,
     subdirs_with,
 };
+use crate::kit::{ArtifactKind, frontmatter};
 use crate::path;
 
 /// JavaScript's `.` excludes every line terminator, not just `\n`.
@@ -33,12 +33,13 @@ fn plugin_source(source: Option<&Value>) -> Option<PluginSource> {
         "local" => Some(PluginSource::Local(text("path")?.to_string())),
         "git-subdir" => {
             let url = text("url")?;
-            let Some(gh) = GITHUB_URL.captures(url) else {
-                return Some(PluginSource::Remote(url.to_string()));
+            let mut out = match GITHUB_URL.captures(url) {
+                Some(gh) => format!("github:{}/{}", &gh[1], &gh[2]),
+                None => url.to_string(),
             };
-            let mut out = format!("github:{}/{}", &gh[1], &gh[2]);
+            // weft marks a repository's subdirectory with `//`.
             if let Some(sub) = text("path") {
-                out.push_str(&format!("/{}", sub.strip_prefix("./").unwrap_or(sub)));
+                out.push_str(&format!("//{}", sub.strip_prefix("./").unwrap_or(sub)));
             }
             if let Some(reference) = text("ref") {
                 out.push_str(&format!("#{reference}"));
@@ -49,43 +50,44 @@ fn plugin_source(source: Option<&Value>) -> Option<PluginSource> {
     }
 }
 
-/// A `server.json` reconstructed from a Codex run config (lossy).
-fn synthesize_server_json(namespace: &str, name: &str, cfg: &Value) -> Result<Value> {
-    let base = server_base(namespace, name);
-    let url = js::prop(Some(cfg), "url");
-    if js::truthy(url) {
-        let kind = js::non_nullish(js::prop(Some(cfg), "type"))
-            .cloned()
-            .unwrap_or_else(|| "streamable-http".into());
-        let mut server = base;
-        server.insert(
-            "remotes".into(),
-            json!([{ "type": kind, "url": url.cloned() }]),
-        );
-        return Ok(Value::Object(server));
-    }
-    local_server(base, cfg)
-}
-
 /// A plugin's `.mcp.json` server map, in the direct `{ "<name>": {...} }` form weft
 /// emits or the wrapped `{ "mcp_servers": {...} }` form Codex also documents. Entries
 /// that aren't objects are skipped.
 fn read_mcp_json(file: &str) -> Vec<(String, Value)> {
-    let Some(parsed) = read_json(file).filter(|p| js::truthy(Some(p))) else {
+    let parsed = read_json(file);
+    let map = match js::prop(parsed.as_ref(), "mcp_servers") {
+        Some(wrapped @ Value::Object(_)) => Some(wrapped),
+        _ => parsed.as_ref(),
+    };
+    let Some(Value::Object(map)) = map else {
         return Vec::new();
     };
-    let wrapped = js::prop(Some(&parsed), "mcp_servers")
-        .filter(|m| js::truthy(Some(m)) && (m.is_object() || m.is_array()));
-    let map = wrapped.unwrap_or(&parsed);
-    // Collected through an object, as the TypeScript did, so a repeated key keeps its
-    // first position.
-    let mut servers = Map::new();
-    for (name, cfg) in js::entries(map) {
-        if js::truthy(Some(&cfg)) && (cfg.is_object() || cfg.is_array()) {
-            servers.insert(name, cfg);
-        }
+    map.iter()
+        .filter(|(_, cfg)| cfg.is_object())
+        .map(|(name, cfg)| (name.clone(), cfg.clone()))
+        .collect()
+}
+
+/// A Codex subagent TOML (`name`, `description`, `developer_instructions`) as a weft
+/// agent: Markdown with the name and description as frontmatter and the instructions
+/// as its body.
+fn agent_markdown(file: &str, toml_text: &str) -> Result<String> {
+    let agent: toml::Table = toml::from_str(toml_text)
+        .map_err(|e| Error::msg(format!("{file}: invalid TOML: {}", e.message())))?;
+    let text = |key| agent.get(key).and_then(toml::Value::as_str);
+    let mut data = Map::new();
+    let stem = path::basename(file).trim_end_matches(".toml").to_string();
+    data.insert("name".into(), text("name").unwrap_or(&stem).into());
+    if let Some(description) = text("description") {
+        data.insert("description".into(), description.into());
     }
-    servers.into_iter().collect()
+    let body = text("developer_instructions")
+        .map(js::trim)
+        .unwrap_or_default();
+    Ok(frontmatter::render(
+        &Value::Object(data),
+        &format!("{body}\n"),
+    ))
 }
 
 fn import_plugin(
@@ -98,7 +100,14 @@ fn import_plugin(
     // The per-skill agents/openai.yaml sidecar is harness metadata: it comes along as a
     // skill file but is never wired as an agent.
     parts.add_skills(dir)?;
-    parts.add_files(dir, "agents", ".toml", "agent", ArtifactKind::Agent)?;
+    let agents_dir = path::join2(dir, "agents");
+    for f in files_with_ext(&agents_dir, ".toml")? {
+        let toml_file = path::join2(&agents_dir, &f);
+        let text = String::from_utf8_lossy(&read_file(&toml_file)?).into_owned();
+        let markdown = agent_markdown(&toml_file, &text)?;
+        let rel = format!("agents/{}.md", f.trim_end_matches(".toml"));
+        parts.add_file("agent", rel, markdown.into_bytes(), ArtifactKind::Agent);
+    }
 
     // Prefer the verbatim server.json copies a weft build leaves under mcp/; only
     // without an mcp/ dir is it reconstructed from .mcp.json.
@@ -116,7 +125,7 @@ fn import_plugin(
         }
     } else if fsx::exists(&mcp_json) {
         for (server_name, cfg) in read_mcp_json(&mcp_json) {
-            let server = synthesize_server_json(namespace, &server_name, &cfg)?;
+            let server = run_config_server(namespace, &server_name, &cfg);
             parts.add_mcp_server(&server_name, &server);
         }
     }
@@ -147,7 +156,7 @@ pub fn import_codex(dir: &str, opts: &ImportOptions) -> Result<Option<ImportResu
         "marketplace.json",
     ]));
     if !opts.plugin_only
-        && let Some(catalog) = catalog.filter(|c| js::truthy(Some(c)))
+        && let Some(catalog) = catalog.filter(Value::is_object)
     {
         return import_marketplace(dir, &catalog, namespace).map(Some);
     }
@@ -156,7 +165,7 @@ pub fn import_codex(dir: &str, opts: &ImportOptions) -> Result<Option<ImportResu
     let name = scalar_string(js::prop(manifest.as_ref(), "name")).unwrap_or_else(|| dir_name(dir));
 
     // A plugin is anything with the Codex component layout (manifest is best-effort).
-    if js::truthy(manifest.as_ref())
+    if manifest.as_ref().is_some_and(Value::is_object)
         || fsx::exists(&path::join2(dir, "skills"))
         || fsx::exists(&path::join2(dir, "agents"))
     {
@@ -180,7 +189,7 @@ mod tests {
         assert_eq!(
             plugin_source(Some(&source)),
             Some(PluginSource::Remote(
-                "github:acme/tools/plugins/lint#v2".into()
+                "github:acme/tools//plugins/lint#v2".into()
             ))
         );
     }
@@ -191,6 +200,64 @@ mod tests {
         assert_eq!(
             plugin_source(Some(&source)),
             Some(PluginSource::Remote("https://git.example/tools.git".into()))
+        );
+    }
+
+    #[test]
+    fn a_non_github_git_subdir_source_keeps_its_path_and_ref() {
+        let source = json!({
+            "source": "git-subdir",
+            "url": "https://git.example/tools.git",
+            "path": "plugins/lint",
+            "ref": "v2",
+        });
+        assert_eq!(
+            plugin_source(Some(&source)),
+            Some(PluginSource::Remote(
+                "https://git.example/tools.git//plugins/lint#v2".into()
+            ))
+        );
+    }
+
+    #[test]
+    fn an_agent_toml_becomes_markdown_with_frontmatter() {
+        let toml = "name = \"reviewer\"\ndescription = \"Reviews diffs.\"\ndeveloper_instructions = \"\"\"\nReview the diff.\n\"\"\"\n";
+        assert_eq!(
+            agent_markdown("agents/reviewer.toml", toml).unwrap(),
+            "---\nname: reviewer\ndescription: Reviews diffs.\n---\nReview the diff.\n"
+        );
+    }
+
+    #[test]
+    fn an_agent_toml_without_a_name_is_named_after_its_file() {
+        assert_eq!(
+            agent_markdown("agents/helper.toml", "").unwrap(),
+            "---\nname: helper\n---\n"
+        );
+    }
+
+    #[test]
+    fn an_invalid_agent_toml_is_an_error_naming_the_file() {
+        let err = agent_markdown("agents/x.toml", "name = ").unwrap_err();
+        assert!(err.to_string().starts_with("agents/x.toml: invalid TOML: "));
+    }
+
+    #[test]
+    fn mcp_json_entries_that_are_arrays_are_skipped() {
+        let dir = crate::core::fsx::mkdtemp(&path::join2(
+            &crate::core::fsx::tmpdir(),
+            "weft-codex-import-",
+        ))
+        .unwrap();
+        let file = path::join2(&dir, ".mcp.json");
+        crate::core::fsx::write(&file, br#"{"a":["node"],"b":{"command":"node"}}"#).unwrap();
+
+        let servers = read_mcp_json(&file);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        assert_eq!(
+            servers,
+            vec![("b".to_string(), json!({ "command": "node" }))]
         );
     }
 

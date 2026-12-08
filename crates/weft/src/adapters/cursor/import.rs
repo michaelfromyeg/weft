@@ -1,40 +1,16 @@
 //! `weft import --from cursor`: a Cursor plugin or marketplace back into weft's model.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::core::diagnostics::Result;
 use crate::core::fsx;
 use crate::js;
 use crate::kit::ArtifactKind;
 use crate::kit::import::{
-    Components, ImportOptions, ImportResult, copy_tree, description, dir_name, header_list,
-    local_server, marketplace, null_property, owner, plugin_source, read_json, scalar_string,
-    server_base, subdirs_with,
+    Components, ImportOptions, ImportResult, copy_tree, description, dir_name, marketplace,
+    mcp_servers, owner, plugin_source, read_json, run_config_server, scalar_string, subdirs_with,
 };
 use crate::path;
-
-/// A `server.json` reconstructed from a Cursor `mcpServers` run config (lossy). Cursor
-/// has no `type` on a remote entry (transport follows from `url` vs `command`), so a
-/// reconstructed remote is `streamable-http`.
-fn synthesize_server_json(namespace: &str, name: &str, cfg: &Value) -> Result<Value> {
-    if cfg.is_null() {
-        return Err(null_property("cfg.url"));
-    }
-    let base = server_base(namespace, name);
-    let url = js::prop(Some(cfg), "url");
-    if js::truthy(url) {
-        let mut remote = Map::new();
-        remote.insert("type".into(), "streamable-http".into());
-        remote.insert("url".into(), url.cloned().unwrap_or(Value::Null));
-        if let Some(headers) = js::prop(Some(cfg), "headers").filter(|h| js::truthy(Some(h))) {
-            remote.insert("headers".into(), header_list(headers).into());
-        }
-        let mut server = base;
-        server.insert("remotes".into(), json!([remote]));
-        return Ok(Value::Object(server));
-    }
-    local_server(base, cfg)
-}
 
 fn import_plugin(dir: &str, manifest: &Value, namespace: &str) -> Result<ImportResult> {
     let mut parts = Components::default();
@@ -56,11 +32,8 @@ fn import_plugin(dir: &str, manifest: &Value, namespace: &str) -> Result<ImportR
             parts.add_mcp(&leaf, files);
         }
     } else {
-        let from_mcp_json = read_json(&path::join2(dir, "mcp.json"));
-        let servers = js::non_nullish(js::prop(Some(manifest), "mcpServers"))
-            .or_else(|| js::non_nullish(js::prop(from_mcp_json.as_ref(), "mcpServers")));
-        for (server_name, cfg) in servers.map(js::entries).unwrap_or_default() {
-            let server = synthesize_server_json(namespace, &server_name, &cfg)?;
+        for (server_name, cfg) in mcp_servers(dir, Some(manifest), "mcp.json") {
+            let server = run_config_server(namespace, &server_name, &cfg);
             parts.add_mcp_server(&server_name, &server);
         }
     }
@@ -86,14 +59,14 @@ pub fn import_cursor(dir: &str, opts: &ImportOptions) -> Result<Option<ImportRes
     let namespace = opts.namespace();
     let catalog = read_json(&path::join(&[dir, ".cursor-plugin", "marketplace.json"]));
     if !opts.plugin_only
-        && let Some(catalog) = catalog.filter(|c| js::truthy(Some(c)))
+        && let Some(catalog) = catalog.filter(Value::is_object)
     {
         return import_marketplace(dir, &catalog, namespace).map(Some);
     }
 
     let manifest = read_json(&path::join(&[dir, ".cursor-plugin", "plugin.json"]))
         .or_else(|| read_json(&path::join2(dir, "plugin.json")));
-    if let Some(manifest) = manifest.filter(|m| js::truthy(Some(m))) {
+    if let Some(manifest) = manifest.filter(Value::is_object) {
         return import_plugin(dir, &manifest, namespace).map(Some);
     }
 
