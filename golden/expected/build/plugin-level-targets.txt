@@ -1,0 +1,151 @@
+# build/plugin-level-targets
+
+$ weft build plugin --no-harness-check
+exit 0
+-- stdout
+| Built com.me/targeted -> .weft-out/
+|   claude: 3 files (catalog at .weft-out/claude)
+|   codex: 4 files (catalog at .weft-out/codex)
+|   cursor: 3 files (catalog at .weft-out/cursor)
+|   copilot: 2 files (catalog at .weft-out/copilot)
+|   opencode: 1 files (catalog at .weft-out/opencode)
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "targeted",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "targeted",
+|       "source": "./plugins/targeted",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/claude/plugins/targeted/.claude-plugin/plugin.json
+| {
+|   "name": "targeted",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.weft-out/claude/plugins/targeted/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: Says hello to the user when they greet the agent.
+| ---
+| Say hello.
++ work/.weft-out/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "targeted",
+|   "interface": {
+|     "displayName": "targeted"
+|   },
+|   "plugins": [
+|     {
+|       "name": "targeted",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/targeted"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/.weft-out/codex/plugins/targeted/.codex-plugin/plugin.json
+| {
+|   "name": "targeted",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "skills": "./skills/",
+|   "interface": {
+|     "displayName": "targeted"
+|   }
+| }
++ work/.weft-out/codex/plugins/targeted/skills/everywhere/SKILL.md
+| ---
+| name: everywhere
+| description: A skill that names its own targets instead of the default.
+| ---
+| Hi.
++ work/.weft-out/codex/plugins/targeted/skills/everywhere/agents/openai.yaml
+| interface:
+|   display_name: "everywhere"
+|   short_description: "A skill that names its own targets instead of the default."
+| policy:
+|   allow_implicit_invocation: true
+| dependencies:
+|   tools: []
++ work/.weft-out/copilot/.github/plugin/marketplace.json
+| {
+|   "name": "targeted",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "targeted",
+|       "source": "./plugins/targeted",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/copilot/plugins/targeted/plugin.json
+| {
+|   "name": "targeted",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.weft-out/cursor/.cursor-plugin/marketplace.json
+| {
+|   "name": "targeted",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "targeted",
+|       "source": "plugins/targeted",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/cursor/plugins/targeted/.cursor-plugin/plugin.json
+| {
+|   "name": "targeted",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.weft-out/cursor/plugins/targeted/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: Says hello to the user when they greet the agent.
+| ---
+| Say hello.
++ work/.weft-out/opencode/weft-marketplace.json
+| {
+|   "name": "targeted",
+|   "owner": {
+|     "name": "Me",
+|     "namespace": "com.me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "targeted",
+|       "source": "./plugins/targeted",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }

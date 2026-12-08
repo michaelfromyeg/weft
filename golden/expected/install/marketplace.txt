@@ -1,0 +1,371 @@
+# install/marketplace
+
+$ weft install mkt --all --target claude,codex
+exit 0
+-- stdout
+| Installed marketplace acme-tools (2 plugins, project)
+|   com.acme/code-tools@1.0.0: 5 artifacts
+|   com.acme/weather-tools@0.2.0: 5 artifacts
+|   lockfile: <SB>/work/weft.lock
++ work/.claude/plugins/code-tools/.claude-plugin/plugin.json
+| {
+|   "name": "code-tools",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Linting and review helpers."
+| }
++ work/.claude/plugins/code-tools/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/.claude/plugins/weather-tools/.claude-plugin/plugin.json
+| {
+|   "name": "weather-tools",
+|   "version": "0.2.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Weather lookup tooling.",
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.claude/plugins/weather-tools/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.codex/plugins/code-tools/.codex-plugin/plugin.json
+| {
+|   "name": "code-tools",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Linting and review helpers.",
+|   "skills": "./skills/",
+|   "interface": {
+|     "displayName": "code-tools",
+|     "shortDescription": "Linting and review helpers."
+|   }
+| }
++ work/.codex/plugins/code-tools/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/.codex/plugins/code-tools/skills/lint/agents/openai.yaml
+| interface:
+|   display_name: "lint"
+|   short_description: "Lint a file and report style and correctness issues with concrete fixes."
+| policy:
+|   allow_implicit_invocation: true
+| dependencies:
+|   tools: []
++ work/.codex/plugins/weather-tools/.codex-plugin/plugin.json
+| {
+|   "name": "weather-tools",
+|   "version": "0.2.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Weather lookup tooling.",
+|   "mcpServers": "./.mcp.json",
+|   "interface": {
+|     "displayName": "weather-tools",
+|     "shortDescription": "Weather lookup tooling."
+|   }
+| }
++ work/.codex/plugins/weather-tools/.mcp.json
+| {
+|   "weather": {
+|     "command": "npx",
+|     "args": [
+|       "-y",
+|       "@acme/weather-mcp@1.0.0"
+|     ]
+|   }
+| }
++ work/.codex/plugins/weather-tools/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/weft.lock
+| {
+|   "weftVersion": "1.6.0",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.acme/code-tools",
+|       "version": "1.0.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "lint": "com.acme/code-tools:lint"
+|       }
+|     },
+|     {
+|       "id": "com.acme/weather-tools",
+|       "version": "0.2.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "weather": "com.acme/weather-tools:weather"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools:lint",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/code-tools/skills/lint/SKILL.md",
+|       "hash": "5defab72502e554253c75f354d80d46c131ebc3b3afae1952f17c04ece926605",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/code-tools/.claude-plugin/plugin.json",
+|       "hash": "b6cb1dcd9273cdb809d92e4b1d2f3290fad25f64f18e886fb9aae7cdfb2e74bc",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools:lint",
+|       "target": "codex",
+|       "scope": "project",
+|       "path": "<SB>/work/.codex/plugins/code-tools/skills/lint/SKILL.md",
+|       "hash": "5defab72502e554253c75f354d80d46c131ebc3b3afae1952f17c04ece926605",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools:lint",
+|       "target": "codex",
+|       "scope": "project",
+|       "path": "<SB>/work/.codex/plugins/code-tools/skills/lint/agents/openai.yaml",
+|       "hash": "7f815e55b5973ff9bb3eb70c388deb083bb6cf723b3d03374e717c53cde7d549",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools",
+|       "target": "codex",
+|       "scope": "project",
+|       "path": "<SB>/work/.codex/plugins/code-tools/.codex-plugin/plugin.json",
+|       "hash": "fdcd7dbbf87a2d797d30f2d6325c7e4ee35c5fa46efd584946fc0bd07d9239e9",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/weather-tools",
+|       "component": "com.acme/weather-tools:weather",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/weather-tools/mcp/weather/server.json",
+|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/weather-tools",
+|       "component": "com.acme/weather-tools",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/weather-tools/.claude-plugin/plugin.json",
+|       "hash": "e030cef4a9725bfadb61555ca06273fee3db679565474d36db2315c36c52136c",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/weather-tools",
+|       "component": "com.acme/weather-tools:weather",
+|       "target": "codex",
+|       "scope": "project",
+|       "path": "<SB>/work/.codex/plugins/weather-tools/mcp/weather/server.json",
+|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/weather-tools",
+|       "component": "com.acme/weather-tools",
+|       "target": "codex",
+|       "scope": "project",
+|       "path": "<SB>/work/.codex/plugins/weather-tools/.codex-plugin/plugin.json",
+|       "hash": "dc92932f407e99b7c04a9b6391d5db30562bcbf439801b44ea809dde241214a7",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/weather-tools",
+|       "component": "com.acme/weather-tools",
+|       "target": "codex",
+|       "scope": "project",
+|       "path": "<SB>/work/.codex/plugins/weather-tools/.mcp.json",
+|       "hash": "9443c58423bc070c19467dce6dbee7eb4e65cf66c79072d2b4895e558a279243",
+|       "placement": "copy",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "claude": {
+|       "version": "0.1.0",
+|       "targetSchema": "claude-code-plugin/2.1",
+|       "harnessRange": ">=2.0.0 <3.0.0"
+|     },
+|     "codex": {
+|       "version": "0.1.0",
+|       "targetSchema": "codex-plugin/0.121",
+|       "harnessRange": ">=0.121.0 <0.140.0"
+|     }
+|   }
+| }
+
+$ weft uninstall --plugin weather-tools
+exit 0
+-- stdout
+| Uninstalled 1 plugin(s), 5 artifact(s)
+- work/.claude/plugins/weather-tools/.claude-plugin/plugin.json
+- work/.claude/plugins/weather-tools/mcp/weather/server.json
+- work/.codex/plugins/weather-tools/.codex-plugin/plugin.json
+- work/.codex/plugins/weather-tools/.mcp.json
+- work/.codex/plugins/weather-tools/mcp/weather/server.json
+~ work/weft.lock
+| {
+|   "weftVersion": "1.6.0",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.acme/code-tools",
+|       "version": "1.0.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "lint": "com.acme/code-tools:lint"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools:lint",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/code-tools/skills/lint/SKILL.md",
+|       "hash": "5defab72502e554253c75f354d80d46c131ebc3b3afae1952f17c04ece926605",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.claude/plugins/code-tools/.claude-plugin/plugin.json",
+|       "hash": "b6cb1dcd9273cdb809d92e4b1d2f3290fad25f64f18e886fb9aae7cdfb2e74bc",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools:lint",
+|       "target": "codex",
+|       "scope": "project",
+|       "path": "<SB>/work/.codex/plugins/code-tools/skills/lint/SKILL.md",
+|       "hash": "5defab72502e554253c75f354d80d46c131ebc3b3afae1952f17c04ece926605",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools:lint",
+|       "target": "codex",
+|       "scope": "project",
+|       "path": "<SB>/work/.codex/plugins/code-tools/skills/lint/agents/openai.yaml",
+|       "hash": "7f815e55b5973ff9bb3eb70c388deb083bb6cf723b3d03374e717c53cde7d549",
+|       "placement": "copy",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools",
+|       "target": "codex",
+|       "scope": "project",
+|       "path": "<SB>/work/.codex/plugins/code-tools/.codex-plugin/plugin.json",
+|       "hash": "fdcd7dbbf87a2d797d30f2d6325c7e4ee35c5fa46efd584946fc0bd07d9239e9",
+|       "placement": "copy",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "claude": {
+|       "version": "0.1.0",
+|       "targetSchema": "claude-code-plugin/2.1",
+|       "harnessRange": ">=2.0.0 <3.0.0"
+|     },
+|     "codex": {
+|       "version": "0.1.0",
+|       "targetSchema": "codex-plugin/0.121",
+|       "harnessRange": ">=0.121.0 <0.140.0"
+|     }
+|   }
+| }
+
+$ weft uninstall
+exit 0
+-- stdout
+| Uninstalled 1 plugin(s), 5 artifact(s)
+- work/.claude/plugins/code-tools/.claude-plugin/plugin.json
+- work/.claude/plugins/code-tools/skills/lint/SKILL.md
+- work/.codex/plugins/code-tools/.codex-plugin/plugin.json
+- work/.codex/plugins/code-tools/skills/lint/SKILL.md
+- work/.codex/plugins/code-tools/skills/lint/agents/openai.yaml
+- work/weft.lock

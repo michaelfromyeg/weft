@@ -1,0 +1,382 @@
+# build/all-kinds-all-targets
+
+$ weft build plugin --no-harness-check
+exit 0
+-- stdout
+| Built com.example/all-kinds -> .weft-out/
+|   claude: 8 files (catalog at .weft-out/claude)
+|   codex: 9 files (catalog at .weft-out/codex)
+|   cursor: 7 files (catalog at .weft-out/cursor)
+|   copilot: 7 files (catalog at .weft-out/copilot)
+|   opencode: 7 files (catalog at .weft-out/opencode)
+|   zed: 1 files (catalog at .weft-out/zed)
+|   gemini: 1 files (catalog at .weft-out/gemini)
+|   amp: 1 files (catalog at .weft-out/amp)
+|   aider: 1 files (catalog at .weft-out/aider)
++ work/.weft-out/aider/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.
++ work/.weft-out/amp/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "all-kinds",
+|   "owner": {
+|     "name": "Test"
+|   },
+|   "plugins": [
+|     {
+|       "name": "all-kinds",
+|       "source": "./plugins/all-kinds",
+|       "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "description": "One component of every kind, each declaring an eval, to prove eval coverage."
+| }
++ work/.weft-out/claude/plugins/all-kinds/.claude-plugin/plugin.json
+| {
+|   "name": "all-kinds",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Test"
+|   },
+|   "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|   "mcpServers": {
+|     "demo-mcp": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "demo-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/claude/plugins/all-kinds/agents/demo-agent.md
+| ---
+| name: demo-agent
+| description: A demo sub-agent used to prove that agent evals run end to end.
+| ---
+| You are a demo agent. Reply DONE.
++ work/.weft-out/claude/plugins/all-kinds/commands/demo-command.md
+| ---
+| name: demo-command
+| description: A demo slash command used to prove that command evals run.
+| ---
+| Print the word DEMO.
++ work/.weft-out/claude/plugins/all-kinds/hooks/demo-hook.sh
+| #!/bin/sh
+| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
+| echo "hook-ran" > "${1:-hook.marker}"
++ work/.weft-out/claude/plugins/all-kinds/hooks/demo-pass.sh
+| #!/bin/sh
+| echo "passthrough-ran" > "${1:-pass.marker}"
++ work/.weft-out/claude/plugins/all-kinds/mcp/demo-mcp/server.json
+| {
+|   "name": "com.example/demo-mcp",
+|   "description": "A demo MCP server used to prove mcp evals run.",
+|   "version": "1.0.0",
+|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
+| }
++ work/.weft-out/claude/plugins/all-kinds/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.
++ work/.weft-out/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "all-kinds",
+|   "interface": {
+|     "displayName": "all-kinds"
+|   },
+|   "plugins": [
+|     {
+|       "name": "all-kinds",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/all-kinds"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/.weft-out/codex/plugins/all-kinds/.codex-plugin/plugin.json
+| {
+|   "name": "all-kinds",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Test"
+|   },
+|   "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|   "skills": "./skills/",
+|   "mcpServers": "./.mcp.json",
+|   "interface": {
+|     "displayName": "all-kinds",
+|     "shortDescription": "One component of every kind, each declaring an eval, to prove eval coverage."
+|   }
+| }
++ work/.weft-out/codex/plugins/all-kinds/.mcp.json
+| {
+|   "demo-mcp": {
+|     "command": "npx",
+|     "args": [
+|       "-y",
+|       "demo-mcp@1.0.0"
+|     ]
+|   }
+| }
++ work/.weft-out/codex/plugins/all-kinds/agents/demo-agent.toml
+| name = "demo-agent"
+| description = "A demo sub-agent used to prove that agent evals run end to end."
+| developer_instructions = """
+| You are a demo agent. Reply DONE.
+| """
++ work/.weft-out/codex/plugins/all-kinds/commands/demo-command.md
+| ---
+| name: demo-command
+| description: A demo slash command used to prove that command evals run.
+| ---
+| Print the word DEMO.
++ work/.weft-out/codex/plugins/all-kinds/hooks/demo-hook.sh
+| #!/bin/sh
+| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
+| echo "hook-ran" > "${1:-hook.marker}"
++ work/.weft-out/codex/plugins/all-kinds/mcp/demo-mcp/server.json
+| {
+|   "name": "com.example/demo-mcp",
+|   "description": "A demo MCP server used to prove mcp evals run.",
+|   "version": "1.0.0",
+|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
+| }
++ work/.weft-out/codex/plugins/all-kinds/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.
++ work/.weft-out/codex/plugins/all-kinds/skills/demo-skill/agents/openai.yaml
+| interface:
+|   display_name: "demo-skill"
+|   short_description: "A demo skill used to prove that skill evals run end to end."
+| policy:
+|   allow_implicit_invocation: true
+| dependencies:
+|   tools: []
++ work/.weft-out/copilot/.github/plugin/marketplace.json
+| {
+|   "name": "all-kinds",
+|   "owner": {
+|     "name": "Test"
+|   },
+|   "plugins": [
+|     {
+|       "name": "all-kinds",
+|       "source": "./plugins/all-kinds",
+|       "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "metadata": {
+|     "description": "One component of every kind, each declaring an eval, to prove eval coverage."
+|   }
+| }
++ work/.weft-out/copilot/plugins/all-kinds/agents/demo-agent.agent.md
+| ---
+| name: demo-agent
+| description: A demo sub-agent used to prove that agent evals run end to end.
+| ---
+| You are a demo agent. Reply DONE.
++ work/.weft-out/copilot/plugins/all-kinds/commands/demo-command.md
+| ---
+| name: demo-command
+| description: A demo slash command used to prove that command evals run.
+| ---
+| Print the word DEMO.
++ work/.weft-out/copilot/plugins/all-kinds/hooks/demo-hook.md
+| #!/bin/sh
+| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
+| echo "hook-ran" > "${1:-hook.marker}"
++ work/.weft-out/copilot/plugins/all-kinds/mcp/demo-mcp/server.json
+| {
+|   "name": "com.example/demo-mcp",
+|   "description": "A demo MCP server used to prove mcp evals run.",
+|   "version": "1.0.0",
+|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
+| }
++ work/.weft-out/copilot/plugins/all-kinds/plugin.json
+| {
+|   "name": "all-kinds",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Test"
+|   },
+|   "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|   "mcpServers": {
+|     "demo-mcp": {
+|       "type": "local",
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "demo-mcp@1.0.0"
+|       ],
+|       "tools": [
+|         "*"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/copilot/plugins/all-kinds/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.
++ work/.weft-out/cursor/.cursor-plugin/marketplace.json
+| {
+|   "name": "all-kinds",
+|   "owner": {
+|     "name": "Test"
+|   },
+|   "plugins": [
+|     {
+|       "name": "all-kinds",
+|       "source": "plugins/all-kinds",
+|       "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "metadata": {
+|     "description": "One component of every kind, each declaring an eval, to prove eval coverage."
+|   }
+| }
++ work/.weft-out/cursor/plugins/all-kinds/.cursor-plugin/plugin.json
+| {
+|   "name": "all-kinds",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Test"
+|   },
+|   "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|   "mcpServers": {
+|     "demo-mcp": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "demo-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/cursor/plugins/all-kinds/agents/demo-agent.md
+| ---
+| name: demo-agent
+| description: A demo sub-agent used to prove that agent evals run end to end.
+| ---
+| You are a demo agent. Reply DONE.
++ work/.weft-out/cursor/plugins/all-kinds/commands/demo-command.md
+| ---
+| name: demo-command
+| description: A demo slash command used to prove that command evals run.
+| ---
+| Print the word DEMO.
++ work/.weft-out/cursor/plugins/all-kinds/hooks/demo-hook.sh
+| #!/bin/sh
+| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
+| echo "hook-ran" > "${1:-hook.marker}"
++ work/.weft-out/cursor/plugins/all-kinds/mcp/demo-mcp/server.json
+| {
+|   "name": "com.example/demo-mcp",
+|   "description": "A demo MCP server used to prove mcp evals run.",
+|   "version": "1.0.0",
+|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
+| }
++ work/.weft-out/cursor/plugins/all-kinds/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.
++ work/.weft-out/gemini/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.
++ work/.weft-out/opencode/plugins/all-kinds/agents/demo-agent.md
+| ---
+| name: demo-agent
+| description: A demo sub-agent used to prove that agent evals run end to end.
+| ---
+| You are a demo agent. Reply DONE.
++ work/.weft-out/opencode/plugins/all-kinds/commands/demo-command.md
+| ---
+| name: demo-command
+| description: A demo slash command used to prove that command evals run.
+| ---
+| Print the word DEMO.
++ work/.weft-out/opencode/plugins/all-kinds/mcp/demo-mcp/server.json
+| {
+|   "name": "com.example/demo-mcp",
+|   "description": "A demo MCP server used to prove mcp evals run.",
+|   "version": "1.0.0",
+|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
+| }
++ work/.weft-out/opencode/plugins/all-kinds/opencode.json
+| {
+|   "mcp": {
+|     "demo-mcp": {
+|       "type": "local",
+|       "command": [
+|         "npx",
+|         "-y",
+|         "demo-mcp@1.0.0"
+|       ],
+|       "enabled": true
+|     }
+|   }
+| }
++ work/.weft-out/opencode/plugins/all-kinds/plugins/demo-hook.sh
+| #!/bin/sh
+| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
+| echo "hook-ran" > "${1:-hook.marker}"
++ work/.weft-out/opencode/plugins/all-kinds/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.
++ work/.weft-out/opencode/weft-marketplace.json
+| {
+|   "name": "all-kinds",
+|   "owner": {
+|     "name": "Test",
+|     "namespace": "com.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "all-kinds",
+|       "source": "./plugins/all-kinds",
+|       "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "description": "One component of every kind, each declaring an eval, to prove eval coverage."
+| }
++ work/.weft-out/zed/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.

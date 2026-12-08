@@ -1,0 +1,8 @@
+# apply/project-instructions-source-is-agents-md
+
+$ weft apply --scope project --target claude,codex
+exit 1
+-- stderr
+|
+| placement overwrites a source file:
+|   error <SB>/work/proj/CLAUDE.md: com.me/proj:CLAUDE for claude would overwrite this plugin's own source file; move the source elsewhere (instructions belong in AGENTS.md)

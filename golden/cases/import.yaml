@@ -1,0 +1,33 @@
+- name: round-trip-claude
+  fixtures: { work/plugin: fixtures/all-kinds }
+  steps:
+    - weft: build plugin --target claude --out native --bare --no-harness-check
+    - weft: import native --from claude --out imported --namespace com.example
+    - weft: build imported --target claude --out again --no-harness-check
+
+- name: from-each-harness
+  fixtures: { work/plugin: golden/fixtures/dots }
+  steps:
+    - weft: build plugin --target codex,cursor,copilot,opencode --no-harness-check
+    - weft: import .weft-out/codex --from codex --out from-codex
+    - weft: import .weft-out/cursor --from cursor --out from-cursor
+    - weft: import .weft-out/copilot --from copilot --out from-copilot
+    - weft: import .weft-out/opencode --from opencode --out from-opencode
+
+- name: single-plugin-dir
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  steps:
+    - weft: build plugin --target claude --no-harness-check
+    - weft: import .weft-out/claude/plugins/sample-plugin --out single --json
+
+- name: marketplace
+  fixtures: { work/mkt: fixtures/sample-marketplace }
+  steps:
+    - weft: build mkt --target claude --out native --bare --no-harness-check
+    - weft: import native --out imported
+
+- name: not-native
+  steps:
+    - sh: mkdir empty
+    - weft: import empty
+    - weft: import empty --from nowhere

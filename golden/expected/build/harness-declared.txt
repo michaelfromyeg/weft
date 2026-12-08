@@ -1,0 +1,163 @@
+# build/harness-declared
+
+$ weft build plugin --target claude,codex --harness codex@0.200.0,claude@2.3
+exit 0
+-- stdout
+| Built com.acme/sample-plugin -> .weft-out/
+|   claude: 4 files (catalog at .weft-out/claude)
+|   codex: 6 files (catalog at .weft-out/codex)
+-- stderr
+| ! codex: Codex CLI 0.200.0 is outside the verified range ">=0.121.0 <0.140.0" (declared). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "sample-plugin",
+|   "owner": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "sample-plugin",
+|       "source": "./plugins/sample-plugin",
+|       "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|       "version": "0.1.0"
+|     }
+|   ],
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server."
+| }
++ work/.weft-out/claude/plugins/sample-plugin/.claude-plugin/plugin.json
+| {
+|   "name": "sample-plugin",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/claude/plugins/sample-plugin/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.weft-out/claude/plugins/sample-plugin/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
++ work/.weft-out/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "sample-plugin",
+|   "interface": {
+|     "displayName": "sample-plugin"
+|   },
+|   "plugins": [
+|     {
+|       "name": "sample-plugin",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/sample-plugin"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/.weft-out/codex/plugins/sample-plugin/.codex-plugin/plugin.json
+| {
+|   "name": "sample-plugin",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|   "skills": "./skills/",
+|   "mcpServers": "./.mcp.json",
+|   "interface": {
+|     "displayName": "sample-plugin",
+|     "shortDescription": "A sample Weft plugin with a code-review skill and a weather MCP server."
+|   }
+| }
++ work/.weft-out/codex/plugins/sample-plugin/.mcp.json
+| {
+|   "weather": {
+|     "command": "npx",
+|     "args": [
+|       "-y",
+|       "@acme/weather-mcp@1.0.0"
+|     ]
+|   }
+| }
++ work/.weft-out/codex/plugins/sample-plugin/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.weft-out/codex/plugins/sample-plugin/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
++ work/.weft-out/codex/plugins/sample-plugin/skills/code-review/agents/openai.yaml
+| interface:
+|   display_name: "code-review"
+|   short_description: "Review a code diff for correctness bugs and suggest concrete, minimal fixes."
+| policy:
+|   allow_implicit_invocation: true
+| dependencies:
+|   tools: []
+
+$ weft build plugin --target codex --harness codex@0.130.0
+exit 0
+-- stdout
+| Built com.acme/sample-plugin -> .weft-out/
+|   codex: 6 files (catalog at .weft-out/codex)

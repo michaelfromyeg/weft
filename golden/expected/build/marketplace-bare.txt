@@ -1,0 +1,67 @@
+# build/marketplace-bare
+
+$ weft build mkt --target claude --out mkt --bare --no-harness-check
+exit 0
+-- stdout
+| Built marketplace acme-tools (2 plugins) -> mkt/
+|   claude: 5 files
++ work/mkt/.claude-plugin/marketplace.json
+| {
+|   "name": "acme-tools",
+|   "owner": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "code-tools",
+|       "source": "./plugins/code-tools",
+|       "description": "Linting and review helpers.",
+|       "version": "1.0.0",
+|       "category": "review",
+|       "tags": [
+|         "code",
+|         "quality"
+|       ]
+|     },
+|     {
+|       "name": "weather-tools",
+|       "source": "./plugins/weather-tools",
+|       "description": "Weather lookup tooling.",
+|       "version": "0.2.0"
+|     }
+|   ],
+|   "description": "Acme's internal marketplace -- code and weather tooling for every harness."
+| }
++ work/mkt/plugins/code-tools/.claude-plugin/plugin.json
+| {
+|   "name": "code-tools",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Linting and review helpers."
+| }
++ work/mkt/plugins/weather-tools/.claude-plugin/plugin.json
+| {
+|   "name": "weather-tools",
+|   "version": "0.2.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Weather lookup tooling.",
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
+
+$ weft build mkt --target claude --out mkt --bare --check --no-harness-check
+exit 0
+-- stdout
+| mkt is up to date (5 files)

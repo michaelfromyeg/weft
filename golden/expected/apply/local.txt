@@ -1,0 +1,166 @@
+# apply/local
+
+$ weft apply --scope local --only postgres,format --target claude,codex,cursor,pi
+exit 0
+-- stdout
+|   add    .claude/settings.local.json hooks.PostToolUse
+|   set    <SB>/home/.claude.json projects.<SB>/work/repo.mcpServers.postgres
+|   set    .codex/config.toml mcp_servers.postgres
+| com.acme/repo: made 3 change(s)
+-- stderr
+|   skip   com.acme/repo:format for codex: .codex/hooks.json isn't git-ignored, so a per-developer change would be committed
+|   skip   com.acme/repo:postgres for cursor: .cursor/mcp.json isn't git-ignored, so a per-developer change would be committed
+|   skip   com.acme/repo:postgres for pi: .pi/mcp.json isn't git-ignored, so a per-developer change would be committed
++ home/.claude.json
+| {
+|   "projects": {
+|     "<SB>/work/repo": {
+|       "mcpServers": {
+|         "postgres": {
+|           "type": "stdio",
+|           "command": "npx",
+|           "args": [
+|             "-y",
+|             "@acme/postgres-mcp@0.3.0"
+|           ],
+|           "env": {}
+|         }
+|       }
+|     }
+|   }
+| }
++ work/repo/.claude/settings.local.json
+| {
+|   "hooks": {
+|     "PostToolUse": [
+|       {
+|         "matcher": "Edit|Write",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "make fmt",
+|             "timeout": 30
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/repo/.codex/config.toml
+| [mcp_servers.postgres]
+| command = "npx"
+| args = [ "-y", "@acme/postgres-mcp@0.3.0" ]
++ work/repo/.weft/.gitignore
+| backup/
+| applied.local.json
++ work/repo/.weft/applied.local.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.acme/repo": {
+|       "placements": [
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.local.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PostToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Edit|Write",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "make fmt",
+|                 "timeout": 30
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": "<SB>/home/.claude.json",
+|           "format": "json",
+|           "key": [
+|             "projects",
+|             "<SB>/work/repo",
+|             "mcpServers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "type": "stdio",
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ],
+|             "env": {}
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         }
+|       ],
+|       "only": [
+|         "postgres",
+|         "format"
+|       ]
+|     }
+|   }
+| }
+
+$ weft apply --scope local
+exit 0
+-- stdout
+| com.acme/repo: made 0 change(s)
+-- stderr
+|   skip   com.acme/repo:format for codex: .codex/hooks.json isn't git-ignored, so a per-developer change would be committed
+|   skip   com.acme/repo:postgres for cursor: .cursor/mcp.json isn't git-ignored, so a per-developer change would be committed
+|   skip   com.acme/repo:postgres for pi: .pi/mcp.json isn't git-ignored, so a per-developer change would be committed
+|   skip   com.acme/repo:postgres for omp: .omp/mcp.json isn't git-ignored, so a per-developer change would be committed
+
+$ weft apply --scope local --only nope
+exit 1
+-- stderr
+|
+| unknown component:
+|   error only: no component named nope; available: AGENTS, frontend/AGENTS, infra/AGENTS, lint, test-runner, planner, format, postgres, settings
+
+$ weft unapply com.acme/repo --scope local
+exit 0
+-- stdout
+|   remove .claude/settings.local.json hooks.PostToolUse
+|   unset  <SB>/home/.claude.json projects.<SB>/work/repo.mcpServers.postgres
+|   unset  .codex/config.toml mcp_servers.postgres
+| com.acme/repo: 3 change(s)
+- home/.claude.json
+- work/repo/.claude/settings.local.json
+~ work/repo/.codex/config.toml
+~ work/repo/.weft/applied.local.json
+| {
+|   "version": 1,
+|   "sources": {}
+| }

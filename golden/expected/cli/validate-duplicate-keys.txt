@@ -1,0 +1,13 @@
+# cli/validate-duplicate-keys
+
+$ weft validate plugin
+exit 1
+-- stderr
+|
+| failed to load plugin in plugin:
+|   error parse error: Map keys must be unique at line 2, column 1:
+|
+| name: dup
+| name: dup2
+| ^
+|

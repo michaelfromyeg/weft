@@ -1,0 +1,25 @@
+#!/bin/sh
+# A stand-in for a harness CLI (claude, codex, ...) in golden cases. `--version` prints
+# $FAKE_<NAME>_VERSION or a default inside weft's verified range; any other call is
+# appended to ~/.fake-harness.log so the case records what weft ran.
+name=$(basename "$0")
+if [ "$1" = "--version" ]; then
+  var="FAKE_$(printf '%s' "$name" | tr 'a-z-' 'A-Z_')_VERSION"
+  version=$(eval "printf '%s' \"\${$var}\"")
+  if [ -z "$version" ]; then
+    case "$name" in
+      claude) version="2.1.0 (Claude Code)" ;;
+      codex) version="codex-cli 0.130.0" ;;
+      copilot) version="1.0.5" ;;
+      cursor-agent) version="2026.12.04-3564be9" ;;
+      opencode) version="0.15.2" ;;
+      pi) version="1.8.0" ;;
+      omp) version="19.2.0" ;;
+      *) version="1.0.0" ;;
+    esac
+  fi
+  echo "$version"
+  exit 0
+fi
+echo "$name $*" >> "$HOME/.fake-harness.log"
+exit "${FAKE_EXIT:-0}"

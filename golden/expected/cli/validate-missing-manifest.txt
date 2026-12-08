@@ -1,0 +1,8 @@
+# cli/validate-missing-manifest
+
+$ weft validate .
+exit 1
+-- stderr
+|
+| failed to load plugin in .:
+|   error .: no plugin manifest found (one of: weft.yaml, weft.yml, weft.json5, weft.json)

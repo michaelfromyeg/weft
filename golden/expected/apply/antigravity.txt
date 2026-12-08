@@ -1,0 +1,225 @@
+# apply/antigravity
+
+$ weft apply dots --target antigravity
+exit 0
+-- stdout
+|   write  ~/.gemini/skills/greet/SKILL.md
+|   write  ~/.gemini/skills/greet/scripts/wave.sh
+|   write  ~/.gemini/GEMINI.md
+|   set    ~/.gemini/config/mcp_config.json mcpServers.tldraw
+|   set    ~/.gemini/config/mcp_config.json mcpServers.weather
+|   set    ~/.gemini/antigravity-cli/settings.json agentMode
+|   set    ~/.gemini/antigravity-cli/settings.json toolPermission
+|   add    ~/.gemini/antigravity-cli/settings.json permissions.allow
+|   add    ~/.gemini/antigravity-cli/settings.json permissions.allow
+|   add    ~/.gemini/antigravity-cli/settings.json permissions.ask
+|   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
+|   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
+| com.me/dots: made 12 change(s)
+-- stderr
+|   skip   com.me/dots:settings for antigravity: permissions.allow {"read":"./docs/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
+|   skip   com.me/dots:settings for antigravity: permissions.deny {"edit":"./secrets/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
+|   skip   com.me/dots:settings for antigravity: effort: Antigravity has no effort setting
+|   skip   com.me/dots:settings for antigravity: env: Antigravity has no setting for command environment variables
+|   skip   com.me/dots:settings for antigravity: attribution: Antigravity has no attribution setting
++ home/.gemini/GEMINI.md
+| Be concise. Prefer plain text.
++ home/.gemini/antigravity-cli/settings.json
+| {
+|   "agentMode": "accept-edits",
+|   "toolPermission": "request-review",
+|   "permissions": {
+|     "allow": [
+|       "command(git diff)",
+|       "mcp(github/get_issue)"
+|     ],
+|     "ask": [
+|       "command(git push)"
+|     ],
+|     "deny": [
+|       "read_file(./.env)",
+|       "read_url(example.com)"
+|     ]
+|   }
+| }
++ home/.gemini/config/mcp_config.json
+| {
+|   "mcpServers": {
+|     "tldraw": {
+|       "serverUrl": "https://tldraw.example/mcp"
+|     },
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ]
+|     }
+|   }
+| }
++ home/.gemini/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ home/.gemini/skills/greet/scripts/wave.sh (executable)
+| #!/bin/sh
+| echo wave
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/dots": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".gemini/skills/greet/SKILL.md",
+|           "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".gemini/skills/greet/scripts/wave.sh",
+|           "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".gemini/GEMINI.md",
+|           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".gemini/config/mcp_config.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "serverUrl": "https://tldraw.example/mcp"
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".gemini/config/mcp_config.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "weather"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/weather-mcp@1.2.0"
+|             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "agentMode"
+|           ],
+|           "value": "accept-edits",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "toolPermission"
+|           ],
+|           "value": "request-review",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "command(git diff)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "mcp(github/get_issue)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "ask"
+|           ],
+|           "value": "command(git push)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "read_file(./.env)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "read_url(example.com)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }

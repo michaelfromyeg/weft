@@ -1,0 +1,612 @@
+# apply/settings-modes
+
+$ weft apply p
+exit 0
+-- stdout
+|   write  ~/.codex/rules/modes.rules
+|   set    ~/.claude/settings.json permissions.defaultMode
+|   add    ~/.claude/settings.json permissions.deny
+|   add    ~/.claude/settings.json permissions.deny
+|   add    ~/.claude/settings.json permissions.deny
+|   add    ~/.claude/settings.json permissions.deny
+|   set    ~/.codex/config.toml approval_policy
+|   set    ~/.codex/config.toml sandbox_mode
+|   set    ~/.codex/config.toml model_reasoning_effort
+|   set    ~/.cursor/cli-config.json approvalMode
+|   add    ~/.cursor/cli-config.json permissions.deny
+|   add    ~/.cursor/cli-config.json permissions.deny
+|   set    ~/.pi/agent/settings.json defaultThinkingLevel
+|   set    ~/.omp/agent/config.yml tools.approvalMode
+|   add    ~/.omp/agent/config.yml bash.patterns
+|   add    ~/.omp/agent/config.yml bash.patterns
+|   set    ~/.omp/agent/config.yml defaultThinkingLevel
+|   set    ~/.gemini/antigravity-cli/settings.json agentMode
+|   set    ~/.gemini/antigravity-cli/settings.json toolPermission
+|   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
+|   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
+| com.me/modes: made 21 change(s)
+-- stderr
+|   skip   com.me/modes:settings for claude: effort max: Claude Code's highest effort level is xhigh
+|   skip   com.me/modes:settings for codex: permissions.deny {"mcp":"github/*"}: Codex rules match commands only
+|   skip   com.me/modes:settings for codex: permissions.deny {"read":"~/.ssh/**"}: Codex rules match commands only
+|   skip   com.me/modes:settings for cursor: permissions.deny {"shell":"rm -rf"}: Cursor's CLI matches one-word commands only
+|   skip   com.me/modes:settings for cursor: effort: Cursor has no effort setting
+|   skip   com.me/modes:settings for pi: permissions rules: pi has no approval system
+|   skip   com.me/modes:settings for omp: permissions.deny {"mcp":"github/*"}: oh-my-pi rules match commands and exact MCP tools only
+|   skip   com.me/modes:settings for omp: permissions.deny {"read":"~/.ssh/**"}: oh-my-pi rules match commands and exact MCP tools only
+|   skip   com.me/modes:settings for antigravity: permissions.deny {"read":"~/.ssh/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
+|   skip   com.me/modes:settings for antigravity: effort: Antigravity has no effort setting
++ home/.claude/settings.json
+| {
+|   "permissions": {
+|     "defaultMode": "bypassPermissions",
+|     "deny": [
+|       "Bash(rm -rf)",
+|       "Bash(rm -rf *)",
+|       "mcp__github__*",
+|       "Read(~/.ssh/**)"
+|     ]
+|   }
+| }
++ home/.codex/config.toml
+| approval_policy = "never"
+| sandbox_mode = "danger-full-access"
+| model_reasoning_effort = "max"
++ home/.codex/rules/modes.rules
+| # Written by weft from com.me/modes.
+| prefix_rule(pattern = ["rm", "-rf"], decision = "forbidden")
++ home/.cursor/cli-config.json
+| {
+|   "approvalMode": "unrestricted",
+|   "permissions": {
+|     "deny": [
+|       "Mcp(github:*)",
+|       "Read(~/.ssh/**)"
+|     ]
+|   }
+| }
++ home/.gemini/antigravity-cli/settings.json
+| {
+|   "agentMode": "accept-edits",
+|   "toolPermission": "always-proceed",
+|   "permissions": {
+|     "deny": [
+|       "command(rm -rf)",
+|       "mcp(github/*)"
+|     ]
+|   }
+| }
++ home/.omp/agent/config.yml
+| tools:
+|   approvalMode: yolo
+| bash:
+|   patterns:
+|     - match: rm -rf
+|       approval: deny
+|     - match: rm -rf *
+|       approval: deny
+| defaultThinkingLevel: max
++ home/.pi/agent/settings.json
+| {
+|   "defaultThinkingLevel": "max"
+| }
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/modes": {
+|       "placements": [
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "defaultMode"
+|           ],
+|           "value": "bypassPermissions",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Bash(rm -rf)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Bash(rm -rf *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "mcp__github__*",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Read(~/.ssh/**)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "approval_policy"
+|           ],
+|           "value": "never",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "sandbox_mode"
+|           ],
+|           "value": "danger-full-access",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/rules/modes.rules",
+|           "hash": "d26ebbf35109d0eaeae7fd052d2e312f38888c8cbc186041608f3440ecee2149",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "model_reasoning_effort"
+|           ],
+|           "value": "max",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".cursor/cli-config.json",
+|           "format": "json",
+|           "key": [
+|             "approvalMode"
+|           ],
+|           "value": "unrestricted",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/cli-config.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Mcp(github:*)",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/cli-config.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Read(~/.ssh/**)",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/agent/settings.json",
+|           "format": "json",
+|           "key": [
+|             "defaultThinkingLevel"
+|           ],
+|           "value": "max",
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".omp/agent/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "tools",
+|             "approvalMode"
+|           ],
+|           "value": "yolo",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/agent/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "rm -rf",
+|             "approval": "deny"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/agent/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "rm -rf *",
+|             "approval": "deny"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".omp/agent/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "defaultThinkingLevel"
+|           ],
+|           "value": "max",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "agentMode"
+|           ],
+|           "value": "accept-edits",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "toolPermission"
+|           ],
+|           "value": "always-proceed",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "command(rm -rf)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "mcp(github/*)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
+
+$ weft unapply com.me/modes
+exit 0
+-- stdout
+|   delete ~/.codex/rules/modes.rules
+|   unset  ~/.claude/settings.json permissions.defaultMode
+|   remove ~/.claude/settings.json permissions.deny
+|   remove ~/.claude/settings.json permissions.deny
+|   remove ~/.claude/settings.json permissions.deny
+|   remove ~/.claude/settings.json permissions.deny
+|   unset  ~/.codex/config.toml approval_policy
+|   unset  ~/.codex/config.toml sandbox_mode
+|   unset  ~/.codex/config.toml model_reasoning_effort
+|   unset  ~/.cursor/cli-config.json approvalMode
+|   remove ~/.cursor/cli-config.json permissions.deny
+|   remove ~/.cursor/cli-config.json permissions.deny
+|   unset  ~/.pi/agent/settings.json defaultThinkingLevel
+|   unset  ~/.omp/agent/config.yml tools.approvalMode
+|   remove ~/.omp/agent/config.yml bash.patterns
+|   remove ~/.omp/agent/config.yml bash.patterns
+|   unset  ~/.omp/agent/config.yml defaultThinkingLevel
+|   unset  ~/.gemini/antigravity-cli/settings.json agentMode
+|   unset  ~/.gemini/antigravity-cli/settings.json toolPermission
+|   remove ~/.gemini/antigravity-cli/settings.json permissions.deny
+|   remove ~/.gemini/antigravity-cli/settings.json permissions.deny
+| com.me/modes: 21 change(s)
+- home/.claude/settings.json
+~ home/.codex/config.toml
+- home/.codex/rules/modes.rules
+- home/.cursor/cli-config.json
+- home/.gemini/antigravity-cli/settings.json
+~ home/.omp/agent/config.yml
+| tools: {}
+| bash: {}
+- home/.pi/agent/settings.json
+~ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {}
+| }
+
+$ weft apply q --into q-home
+exit 0
+-- stdout
+|   set    ~/.claude/settings.json permissions.defaultMode
+|   add    ~/.claude/settings.json permissions.ask
+|   set    ~/.codex/config.toml approval_policy
+|   set    ~/.codex/config.toml sandbox_mode
+|   set    ~/.codex/config.toml approvals_reviewer
+|   set    ~/.codex/config.toml model_reasoning_effort
+|   set    ~/.cursor/cli-config.json approvalMode
+|   set    ~/.pi/agent/settings.json defaultThinkingLevel
+|   set    ~/.omp/agent/config.yml defaultThinkingLevel
+|   set    ~/.gemini/antigravity-cli/settings.json agentMode
+|   add    ~/.gemini/antigravity-cli/settings.json permissions.ask
+| com.me/auto: made 11 change(s)
+-- stderr
+|   skip   com.me/auto:settings for claude: effort: Claude Code ignores a user-scope effortLevel for current models; set model.claude so it can go under modelSettings
+|   skip   com.me/auto:settings for codex: permissions.ask {"fetch":"github.com"}: Codex rules match commands only
+|   skip   com.me/auto:settings for cursor: permissions.ask {"fetch":"github.com"}: Cursor has no ask list
+|   skip   com.me/auto:settings for cursor: effort: Cursor has no effort setting
+|   skip   com.me/auto:settings for pi: permissions.mode auto: pi has no approval system and runs every tool
+|   skip   com.me/auto:settings for pi: permissions rules: pi has no approval system
+|   skip   com.me/auto:settings for omp: permissions.mode auto: oh-my-pi has no reviewer mode
+|   skip   com.me/auto:settings for omp: permissions.ask {"fetch":"github.com"}: oh-my-pi rules match commands and exact MCP tools only
+|   skip   com.me/auto:settings for antigravity: effort: Antigravity has no effort setting
++ work/q-home/.claude/settings.json
+| {
+|   "permissions": {
+|     "defaultMode": "auto",
+|     "ask": [
+|       "WebFetch(domain:github.com)"
+|     ]
+|   }
+| }
++ work/q-home/.codex/config.toml
+| approval_policy = "on-request"
+| sandbox_mode = "workspace-write"
+| approvals_reviewer = "auto_review"
+| model_reasoning_effort = "low"
++ work/q-home/.cursor/cli-config.json
+| {
+|   "approvalMode": "auto-review"
+| }
++ work/q-home/.gemini/antigravity-cli/settings.json
+| {
+|   "agentMode": "auto",
+|   "permissions": {
+|     "ask": [
+|       "read_url(github.com)"
+|     ]
+|   }
+| }
++ work/q-home/.omp/agent/config.yml
+| defaultThinkingLevel: low
++ work/q-home/.pi/agent/settings.json
+| {
+|   "defaultThinkingLevel": "low"
+| }
++ work/q-home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/auto": {
+|       "placements": [
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "defaultMode"
+|           ],
+|           "value": "auto",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "ask"
+|           ],
+|           "value": "WebFetch(domain:github.com)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "approval_policy"
+|           ],
+|           "value": "on-request",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "sandbox_mode"
+|           ],
+|           "value": "workspace-write",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "approvals_reviewer"
+|           ],
+|           "value": "auto_review",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "model_reasoning_effort"
+|           ],
+|           "value": "low",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".cursor/cli-config.json",
+|           "format": "json",
+|           "key": [
+|             "approvalMode"
+|           ],
+|           "value": "auto-review",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/agent/settings.json",
+|           "format": "json",
+|           "key": [
+|             "defaultThinkingLevel"
+|           ],
+|           "value": "low",
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".omp/agent/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "defaultThinkingLevel"
+|           ],
+|           "value": "low",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "agentMode"
+|           ],
+|           "value": "auto",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "ask"
+|           ],
+|           "value": "read_url(github.com)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }

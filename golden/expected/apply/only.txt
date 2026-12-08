@@ -1,0 +1,85 @@
+# apply/only
+
+$ weft apply dots --target claude --only greet,tldraw
+exit 0
+-- stdout
+|   write  ~/.claude/skills/greet/SKILL.md
+|   write  ~/.claude/skills/greet/scripts/wave.sh
+|   set    ~/.claude.json mcpServers.tldraw
+| com.me/dots: made 3 change(s)
++ home/.claude.json
+| {
+|   "mcpServers": {
+|     "tldraw": {
+|       "type": "http",
+|       "url": "https://tldraw.example/mcp"
+|     }
+|   }
+| }
++ home/.claude/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ home/.claude/skills/greet/scripts/wave.sh (executable)
+| #!/bin/sh
+| echo wave
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/dots": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".claude/skills/greet/SKILL.md",
+|           "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".claude/skills/greet/scripts/wave.sh",
+|           "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "type": "http",
+|             "url": "https://tldraw.example/mcp"
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         }
+|       ],
+|       "only": [
+|         "greet",
+|         "tldraw"
+|       ]
+|     }
+|   }
+| }
+
+$ weft apply dots --target claude
+exit 0
+-- stdout
+| com.me/dots: made 0 change(s)
+
+$ weft apply dots --target claude --only nope
+exit 1
+-- stderr
+|
+| unknown component:
+|   error only: no component named nope; available: greet, reviewer, ship, AGENTS, tldraw, weather, agent-env, settings

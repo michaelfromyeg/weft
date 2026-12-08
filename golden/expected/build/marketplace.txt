@@ -1,0 +1,457 @@
+# build/marketplace
+
+$ weft build mkt --no-harness-check
+exit 0
+-- stdout
+| Built marketplace acme-tools (2 plugins) -> .weft-out/
+|   claude: 5 files
+|   codex: 7 files
+|   cursor: 5 files
+|   copilot: 5 files
+|   opencode: 4 files
+|   zed: 1 files
+|   gemini: 1 files
+|   amp: 1 files
+|   aider: 1 files
++ work/.weft-out/aider/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/.weft-out/amp/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "acme-tools",
+|   "owner": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "code-tools",
+|       "source": "./plugins/code-tools",
+|       "description": "Linting and review helpers.",
+|       "version": "1.0.0",
+|       "category": "review",
+|       "tags": [
+|         "code",
+|         "quality"
+|       ]
+|     },
+|     {
+|       "name": "weather-tools",
+|       "source": "./plugins/weather-tools",
+|       "description": "Weather lookup tooling.",
+|       "version": "0.2.0"
+|     }
+|   ],
+|   "description": "Acme's internal marketplace -- code and weather tooling for every harness."
+| }
++ work/.weft-out/claude/plugins/code-tools/.claude-plugin/plugin.json
+| {
+|   "name": "code-tools",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Linting and review helpers."
+| }
++ work/.weft-out/claude/plugins/code-tools/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/.weft-out/claude/plugins/weather-tools/.claude-plugin/plugin.json
+| {
+|   "name": "weather-tools",
+|   "version": "0.2.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Weather lookup tooling.",
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/claude/plugins/weather-tools/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.weft-out/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "acme-tools",
+|   "interface": {
+|     "displayName": "acme-tools"
+|   },
+|   "plugins": [
+|     {
+|       "name": "code-tools",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/code-tools"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "review"
+|     },
+|     {
+|       "name": "weather-tools",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/weather-tools"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/.weft-out/codex/plugins/code-tools/.codex-plugin/plugin.json
+| {
+|   "name": "code-tools",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Linting and review helpers.",
+|   "skills": "./skills/",
+|   "interface": {
+|     "displayName": "code-tools",
+|     "shortDescription": "Linting and review helpers."
+|   }
+| }
++ work/.weft-out/codex/plugins/code-tools/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/.weft-out/codex/plugins/code-tools/skills/lint/agents/openai.yaml
+| interface:
+|   display_name: "lint"
+|   short_description: "Lint a file and report style and correctness issues with concrete fixes."
+| policy:
+|   allow_implicit_invocation: true
+| dependencies:
+|   tools: []
++ work/.weft-out/codex/plugins/weather-tools/.codex-plugin/plugin.json
+| {
+|   "name": "weather-tools",
+|   "version": "0.2.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Weather lookup tooling.",
+|   "mcpServers": "./.mcp.json",
+|   "interface": {
+|     "displayName": "weather-tools",
+|     "shortDescription": "Weather lookup tooling."
+|   }
+| }
++ work/.weft-out/codex/plugins/weather-tools/.mcp.json
+| {
+|   "weather": {
+|     "command": "npx",
+|     "args": [
+|       "-y",
+|       "@acme/weather-mcp@1.0.0"
+|     ]
+|   }
+| }
++ work/.weft-out/codex/plugins/weather-tools/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.weft-out/copilot/.github/plugin/marketplace.json
+| {
+|   "name": "acme-tools",
+|   "owner": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "code-tools",
+|       "source": "./plugins/code-tools",
+|       "description": "Linting and review helpers.",
+|       "version": "1.0.0",
+|       "category": "review",
+|       "tags": [
+|         "code",
+|         "quality"
+|       ]
+|     },
+|     {
+|       "name": "weather-tools",
+|       "source": "./plugins/weather-tools",
+|       "description": "Weather lookup tooling.",
+|       "version": "0.2.0"
+|     }
+|   ],
+|   "metadata": {
+|     "description": "Acme's internal marketplace -- code and weather tooling for every harness."
+|   }
+| }
++ work/.weft-out/copilot/plugins/code-tools/plugin.json
+| {
+|   "name": "code-tools",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Linting and review helpers."
+| }
++ work/.weft-out/copilot/plugins/code-tools/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/.weft-out/copilot/plugins/weather-tools/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.weft-out/copilot/plugins/weather-tools/plugin.json
+| {
+|   "name": "weather-tools",
+|   "version": "0.2.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Weather lookup tooling.",
+|   "mcpServers": {
+|     "weather": {
+|       "type": "local",
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ],
+|       "tools": [
+|         "*"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/cursor/.cursor-plugin/marketplace.json
+| {
+|   "name": "acme-tools",
+|   "owner": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "code-tools",
+|       "source": "plugins/code-tools",
+|       "description": "Linting and review helpers.",
+|       "version": "1.0.0",
+|       "category": "review",
+|       "tags": [
+|         "code",
+|         "quality"
+|       ]
+|     },
+|     {
+|       "name": "weather-tools",
+|       "source": "plugins/weather-tools",
+|       "description": "Weather lookup tooling.",
+|       "version": "0.2.0"
+|     }
+|   ],
+|   "metadata": {
+|     "description": "Acme's internal marketplace -- code and weather tooling for every harness."
+|   }
+| }
++ work/.weft-out/cursor/plugins/code-tools/.cursor-plugin/plugin.json
+| {
+|   "name": "code-tools",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Linting and review helpers."
+| }
++ work/.weft-out/cursor/plugins/code-tools/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/.weft-out/cursor/plugins/weather-tools/.cursor-plugin/plugin.json
+| {
+|   "name": "weather-tools",
+|   "version": "0.2.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Weather lookup tooling.",
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/cursor/plugins/weather-tools/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.weft-out/gemini/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/.weft-out/opencode/plugins/code-tools/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/.weft-out/opencode/plugins/weather-tools/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.weft-out/opencode/plugins/weather-tools/opencode.json
+| {
+|   "mcp": {
+|     "weather": {
+|       "type": "local",
+|       "command": [
+|         "npx",
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ],
+|       "enabled": true
+|     }
+|   }
+| }
++ work/.weft-out/opencode/weft-marketplace.json
+| {
+|   "name": "acme-tools",
+|   "owner": {
+|     "name": "Acme Tools",
+|     "namespace": "com.acme",
+|     "email": "tools@acme.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "code-tools",
+|       "source": "./plugins/code-tools",
+|       "description": "Linting and review helpers.",
+|       "version": "1.0.0",
+|       "category": "review",
+|       "tags": [
+|         "code",
+|         "quality"
+|       ]
+|     },
+|     {
+|       "name": "weather-tools",
+|       "source": "./plugins/weather-tools",
+|       "description": "Weather lookup tooling.",
+|       "version": "0.2.0"
+|     }
+|   ],
+|   "description": "Acme's internal marketplace -- code and weather tooling for every harness."
+| }
++ work/.weft-out/zed/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.

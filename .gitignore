@@ -26,3 +26,4 @@ fixtures/**/weft.pub
 # marketplace install artifacts (written when installing the repo's own marketplace)
 marketplace/**/weft.lock
 marketplace/**/.weft/
+/target

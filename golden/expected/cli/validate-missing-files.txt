@@ -1,0 +1,14 @@
+# cli/validate-missing-files
+
+$ weft validate plugin
+exit 1
+-- stderr
+|   error components[0]: referenced path "skills/nope" does not exist
+|   error components[1]: referenced path "mcp/nope" does not exist
+|   error components[2]: referenced path "agents/nope.md" does not exist
+|   error components[3]: referenced path "hooks/nope.json" does not exist
+|   error components[4]: referenced path "commands/nope.md" does not exist
+|   error components[5]: referenced path "NOPE.md" does not exist
+|   error components[6]: referenced path "nope.yaml" does not exist
+|
+| com.me/broken: invalid

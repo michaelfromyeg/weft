@@ -6,7 +6,10 @@
         {
           "kind": "file",
           "path": "CLAUDE.md",
-          "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
+          "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+          "targets": [
+            "claude"
+          ]
         },
         {
           "kind": "element",
@@ -25,7 +28,10 @@
                 "statusMessage": "Formatting with Biome"
               }
             ]
-          }
+          },
+          "targets": [
+            "claude"
+          ]
         }
       ]
     }

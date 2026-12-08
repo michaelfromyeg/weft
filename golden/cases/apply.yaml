@@ -1,0 +1,276 @@
+- name: user-dots
+  fixtures: { work/dots: golden/fixtures/dots }
+  harnesses: [claude, codex, pi, omp]
+  steps:
+    - weft: apply dots --dry-run
+    - weft: apply dots
+    - weft: apply dots
+    - weft: apply dots --check
+    - weft: unapply
+    - weft: unapply com.me/dots --dry-run
+    - weft: unapply com.me/dots
+    - weft: unapply
+
+- name: user-dots-verbose
+  fixtures: { work/dots: golden/fixtures/dots }
+  harnesses: [claude, codex]
+  steps:
+    - weft: apply dots --verbose --target claude,codex,cursor
+
+- name: user-dots-json
+  fixtures: { work/dots: golden/fixtures/dots }
+  steps:
+    - weft: apply dots --json --target claude,codex
+
+- name: user-dots-macos
+  fixtures: { work/dots: golden/fixtures/dots }
+  env: { WEFT_PLATFORM: darwin }
+  steps:
+    - weft: apply dots --target claude-desktop,claude
+
+- name: existing-user-config
+  fixtures: { work/dots: golden/fixtures/dots }
+  files:
+    home/.claude.json: |
+      {"numStartups": 7, "mcpServers": {"mine": {"command": "x"}}}
+    home/.claude/settings.json: |
+      {
+        "model": "sonnet",
+        "hooks": { "SessionStart": [{ "hooks": [{ "type": "command", "command": "rex hook" }] }] },
+        "permissions": { "allow": ["Bash(ls)"] }
+      }
+    home/.codex/config.toml: |
+      # my settings
+      model = "gpt-5"
+      approval_policy = "never"
+
+      [tui]
+      theme = "dark"
+
+      [mcp_servers.mine]
+      command = "mine"
+    home/.omp/agent/config.yml: |
+      # oh-my-pi config
+      theme: dark
+      tools:
+        approvalMode: yolo
+    home/.claude/skills/greet/SKILL.md: |
+      an old copy placed by a script
+  steps:
+    - weft: apply dots --target claude,codex,omp
+    - weft: unapply com.me/dots
+
+- name: reconcile-removals
+  fixtures: { work/dots: golden/fixtures/dots }
+  steps:
+    - weft: apply dots --target claude,codex,cursor
+    - sh: |
+        sed -i.bak -e '/skill: skills\/greet/d' -e '/mcp: mcp\/tldraw/d' -e '/hook: hooks/d' dots/weft.yaml && rm dots/weft.yaml.bak
+    - weft: apply dots --target claude,codex,cursor
+
+- name: keeps-user-edits
+  fixtures: { work/dots: golden/fixtures/dots }
+  steps:
+    - weft: apply dots --target claude
+    - sh: |
+        printf 'my own edit\n' >> ../home/.claude/commands/ship.md
+        sed -i.bak '/commands\/ship.md/d' dots/weft.yaml && rm dots/weft.yaml.bak
+    - weft: apply dots --target claude
+    - weft: apply dots --target claude --check
+
+- name: two-sources-conflict
+  fixtures:
+    work/dots: golden/fixtures/dots
+    work/other: golden/fixtures/dots
+  steps:
+    - sh: |
+        sed -i.bak 's/^name: dots/name: other/' other/weft.yaml && rm other/weft.yaml.bak
+    - weft: apply dots --target claude
+    - weft: apply other --target claude
+
+- name: limited-targets
+  fixtures: { work/dots: golden/fixtures/dots }
+  steps:
+    - weft: apply dots --target claude,codex
+    - weft: apply dots --target codex
+    - sh: |
+        sed -i.bak '/skill: skills\/greet/d' dots/weft.yaml && rm dots/weft.yaml.bak
+    - weft: apply dots --target codex
+    - weft: apply dots
+
+- name: only
+  fixtures: { work/dots: golden/fixtures/dots }
+  steps:
+    - weft: apply dots --target claude --only greet,tldraw
+    - weft: apply dots --target claude
+    - weft: apply dots --target claude --only nope
+
+- name: harness-versions
+  fixtures: { work/dots: golden/fixtures/dots }
+  harnesses: [claude, codex, pi, omp]
+  env: { FAKE_PI_VERSION: "0.90.0", FAKE_CODEX_VERSION: "codex-cli 0.200.1" }
+  steps:
+    - weft: apply dots --target pi,codex
+    - weft: apply dots --target pi,codex --strict
+    - weft: apply dots --target pi,codex --harness pi@1.8.0,codex@0.130.0
+
+- name: strict-fails
+  fixtures: { work/dots: golden/fixtures/dots }
+  harnesses: [pi]
+  env: { FAKE_PI_VERSION: "0.90.0" }
+  steps:
+    - weft: apply dots --target pi --strict
+
+- name: into
+  fixtures: { work/dots: golden/fixtures/dots }
+  steps:
+    - weft: apply dots --target claude --into elsewhere
+    - weft: unapply --into elsewhere
+
+- name: bad-scope
+  fixtures: { work/dots: golden/fixtures/dots }
+  steps:
+    - weft: apply dots --scope global
+
+- name: project
+  fixtures: { work/repo: golden/fixtures/repo }
+  git: [work/repo]
+  harnesses: [claude, codex, pi, omp]
+  steps:
+    - weft: apply --scope project
+      cwd: work/repo
+    - weft: apply --scope project --check
+      cwd: work/repo
+    - sh: printf 'hand edit\n' >> CLAUDE.md
+      cwd: work/repo
+    - weft: apply --scope project --check
+      cwd: work/repo
+    - sh: |
+        rm -r infra
+        mkdir -p .agents/skills/deploy
+        printf -- '---\nname: deploy\ndescription: Deploys the current branch to the staging environment.\n---\nDeploy.\n' > .agents/skills/deploy/SKILL.md
+      cwd: work/repo
+    - weft: apply --scope project
+      cwd: work/repo
+    - weft: unapply com.acme/repo --scope project
+      cwd: work/repo
+
+- name: project-outside-plugin
+  fixtures: { work/dots: golden/fixtures/dots }
+  files:
+    work/proj/README.md: "a project\n"
+  git: [work/proj]
+  steps:
+    - weft: apply ../dots --scope project --target claude,codex,cursor,pi,omp
+      cwd: work/proj
+
+- name: project-claude-skills-symlink
+  fixtures: { work/repo: golden/fixtures/repo }
+  git: [work/repo]
+  steps:
+    - sh: mkdir -p .claude && ln -s ../.agents/skills .claude/skills
+      cwd: work/repo
+    - weft: apply --scope project --target claude
+      cwd: work/repo
+
+- name: project-instructions-source-is-agents-md
+  files:
+    work/proj/weft.yaml: |
+      name: proj
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - instructions: CLAUDE.md
+    work/proj/CLAUDE.md: "Use tabs.\n"
+  git: [work/proj]
+  steps:
+    - weft: apply --scope project --target claude,codex
+      cwd: work/proj
+
+- name: project-copied-skill-backed-up
+  fixtures: { work/repo: golden/fixtures/repo }
+  files:
+    work/repo/.claude/skills/lint/SKILL.md: "an old copy\n"
+  git: [work/repo]
+  steps:
+    - weft: apply --scope project --target claude
+      cwd: work/repo
+
+- name: local
+  fixtures: { work/repo: golden/fixtures/repo }
+  files:
+    work/repo/.gitignore: |
+      node_modules/
+      .codex/config.toml
+  git: [work/repo]
+  steps:
+    - weft: apply --scope local --only postgres,format --target claude,codex,cursor,pi
+      cwd: work/repo
+    - weft: apply --scope local
+      cwd: work/repo
+    - weft: apply --scope local --only nope
+      cwd: work/repo
+    - weft: unapply com.acme/repo --scope local
+      cwd: work/repo
+
+- name: local-instructions-and-settings
+  fixtures: { work/repo: golden/fixtures/repo }
+  git: [work/repo]
+  steps:
+    - weft: apply --scope local --only AGENTS,settings --target claude,codex
+      cwd: work/repo
+
+- name: cursor
+  fixtures: { work/dots: golden/fixtures/dots }
+  files:
+    home/.cursor/hooks.json: |
+      { "version": 1, "hooks": { "stop": [{ "command": "mine" }] } }
+  steps:
+    - weft: apply dots --target cursor
+    - weft: apply dots --target claude,cursor
+    - weft: unapply com.me/dots
+
+- name: antigravity
+  fixtures: { work/dots: golden/fixtures/dots }
+  steps:
+    - weft: apply dots --target antigravity
+
+- name: settings-modes
+  files:
+    work/p/weft.yaml: |
+      name: modes
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - settings: settings.yaml
+    work/p/settings.yaml: |
+      permissions:
+        mode: bypass
+        deny: [{ shell: rm -rf }, { mcp: github/* }, { read: "~/.ssh/**" }]
+      effort: max
+    work/q/weft.yaml: |
+      name: auto
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - settings: settings.json
+    work/q/settings.json: |
+      { "permissions": { "mode": "auto", "ask": [{ "fetch": "github.com" }] }, "effort": "low" }
+  steps:
+    - weft: apply p
+    - weft: unapply com.me/modes
+    - weft: apply q --into q-home
+
+- name: invalid-settings
+  files:
+    work/p/weft.yaml: |
+      name: bad
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - settings: settings.yaml
+    work/p/settings.yaml: |
+      permissions:
+        mode: yolo
+  steps:
+    - weft: apply p

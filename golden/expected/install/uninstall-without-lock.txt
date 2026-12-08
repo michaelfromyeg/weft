@@ -1,0 +1,8 @@
+# install/uninstall-without-lock
+
+$ weft uninstall
+exit 1
+-- stderr
+|
+| nothing to uninstall:
+|   error weft.lock: no weft.lock found in <SB>/work

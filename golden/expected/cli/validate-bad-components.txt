@@ -1,0 +1,14 @@
+# cli/validate-bad-components
+
+$ weft validate plugin
+exit 1
+-- stderr
+|   error components[0].skill: SKILL.md frontmatter is missing `name`
+|   error components[0].skill: missing `description` (required for discovery + the tested badge)
+|   warn  components[1].skill: description is very short; harnesses route on it -- make it specific
+|   error components[2].mcp: server.json is not valid JSON: JSON Parse error: Property name must be a string literal
+|   error components[3].hook.hooks.Stop: Invalid input
+|   error components[4].settings.permissions.mode: Invalid input
+|   error components[4].settings.permissions.allow.0.shell: a command prefix is literal words separated by single spaces, with no shell metacharacters
+|
+| com.me/bad: invalid

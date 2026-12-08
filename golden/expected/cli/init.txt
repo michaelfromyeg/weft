@@ -1,0 +1,37 @@
+# cli/init
+
+$ weft init my-plugin --name "My Plugin" --namespace com.test
+exit 0
+-- stdout
+| Scaffolded plugin "my-plugin" in <SB>/work/my-plugin
+|   + weft.yaml
+|   + skills/hello/SKILL.md
+|
+| Next: weft validate my-plugin && weft build my-plugin
++ work/my-plugin/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: Greet the user and explain what this skill does.
+| ---
+|
+| When invoked, greet the user warmly and summarize the task at hand.
++ work/my-plugin/weft.yaml
+| name: my-plugin
+| version: 0.1.0
+| owner:
+|   name: Your Name
+|   namespace: com.test
+| description: A Weft plugin.
+| components:
+|   - skill: skills/hello
+
+$ weft validate my-plugin
+exit 0
+-- stdout
+| com.test/my-plugin: valid (1 components)
+
+$ weft init my-plugin --name "My Plugin" --namespace com.test
+exit 1
+-- stderr
+|
+| a plugin already exists at <SB>/work/my-plugin/weft.yaml

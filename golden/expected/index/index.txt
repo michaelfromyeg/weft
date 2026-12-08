@@ -1,0 +1,68 @@
+# index/index
+
+$ weft index a b --out index.json
+exit 0
+-- stdout
+| Wrote index (2 plugins) -> index.json
++ work/index.json
+| {
+|   "schema": "weft.index/1",
+|   "plugins": [
+|     {
+|       "id": "com.acme/sample-plugin",
+|       "source": "a",
+|       "versions": [
+|         {
+|           "version": "0.1.0",
+|           "ref": "local",
+|           "sha": "",
+|           "badges": [
+|             "valid"
+|           ],
+|           "harnessCoverage": []
+|         }
+|       ]
+|     },
+|     {
+|       "id": "com.example/all-kinds",
+|       "source": "b",
+|       "versions": [
+|         {
+|           "version": "1.0.0",
+|           "ref": "local",
+|           "sha": "",
+|           "badges": [
+|             "valid"
+|           ],
+|           "harnessCoverage": []
+|         }
+|       ]
+|     }
+|   ]
+| }
+
+$ weft index a --json
+exit 0
+-- stdout
+| {"plugins":1,"federated":0,"out":"index.json"}
+~ work/index.json
+| {
+|   "schema": "weft.index/1",
+|   "plugins": [
+|     {
+|       "id": "com.acme/sample-plugin",
+|       "source": "a",
+|       "versions": [
+|         {
+|           "version": "0.1.0",
+|           "ref": "local",
+|           "sha": "",
+|           "badges": [
+|             "valid"
+|           ],
+|           "harnessCoverage": []
+|         }
+|       ]
+|     }
+|   ]
+| }

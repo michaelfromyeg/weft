@@ -1,0 +1,304 @@
+# apply/project-copied-skill-backed-up
+
+$ weft apply --scope project --target claude
+exit 0
+-- stdout
+|   write  CLAUDE.md
+|   write  frontend/CLAUDE.md
+|   write  infra/CLAUDE.md
+|   link   .claude/skills/lint  (replaced what was there (backed up under .weft/backup))
+|   link   .claude/skills/test-runner
+|   link   .claude/agents/planner.md
+|   add    .claude/settings.json hooks.PostToolUse
+|   set    .claude/settings.json permissions.defaultMode
+|   add    .claude/settings.json permissions.allow
+|   add    .claude/settings.json permissions.allow
+|   add    .claude/settings.json permissions.allow
+|   add    .claude/settings.json permissions.allow
+|   add    .claude/settings.json permissions.deny
+|   add    .claude/settings.json permissions.deny
+|   add    .claude/settings.json permissions.deny
+|   set    .claude/settings.json env.ACME_ENV
+|   set    .mcp.json mcpServers.postgres
+| com.acme/repo: made 17 change(s)
++ work/repo/.claude/agents/planner.md -> ../../agents/subagents/planner.md
++ work/repo/.claude/settings.json
+| {
+|   "hooks": {
+|     "PostToolUse": [
+|       {
+|         "matcher": "Edit|Write",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "make fmt",
+|             "timeout": 30
+|           }
+|         ]
+|       }
+|     ]
+|   },
+|   "permissions": {
+|     "defaultMode": "default",
+|     "allow": [
+|       "Bash(make test)",
+|       "Bash(make test *)",
+|       "Bash(make lint)",
+|       "Bash(make lint *)"
+|     ],
+|     "deny": [
+|       "Bash(terraform apply)",
+|       "Bash(terraform apply *)",
+|       "Read(./.env)"
+|     ]
+|   },
+|   "env": {
+|     "ACME_ENV": "dev"
+|   }
+| }
++ work/repo/.claude/skills/lint -> ../../.agents/skills/lint
+- work/repo/.claude/skills/lint/SKILL.md
++ work/repo/.claude/skills/test-runner -> ../../.agents/skills/test-runner
++ work/repo/.mcp.json
+| {
+|   "mcpServers": {
+|     "postgres": {
+|       "type": "stdio",
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/postgres-mcp@0.3.0"
+|       ],
+|       "env": {}
+|     }
+|   }
+| }
++ work/repo/.weft/.gitignore
+| backup/
+| applied.local.json
++ work/repo/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.acme/repo": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": "CLAUDE.md",
+|           "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "frontend/CLAUDE.md",
+|           "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "infra/CLAUDE.md",
+|           "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".claude/skills/lint",
+|           "target": "../../.agents/skills/lint",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".claude/skills/test-runner",
+|           "target": "../../.agents/skills/test-runner",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".claude/agents/planner.md",
+|           "target": "../../agents/subagents/planner.md",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PostToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Edit|Write",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "make fmt",
+|                 "timeout": 30
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "type": "stdio",
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ],
+|             "env": {}
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "defaultMode"
+|           ],
+|           "value": "default",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make test)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make test *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make lint)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make lint *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Bash(terraform apply)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Bash(terraform apply *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Read(./.env)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "env",
+|             "ACME_ENV"
+|           ],
+|           "value": "dev",
+|           "targets": [
+|             "claude"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
++ work/repo/.weft/backup/.claude/skills/lint/SKILL.md
+| an old copy
++ work/repo/CLAUDE.md
+| @AGENTS.md
++ work/repo/frontend/CLAUDE.md
+| @AGENTS.md
++ work/repo/infra/CLAUDE.md
+| @AGENTS.md

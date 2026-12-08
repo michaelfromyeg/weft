@@ -1,0 +1,6 @@
+# cli/version
+
+$ weft --version
+exit 0
+-- stdout
+| 1.6.0

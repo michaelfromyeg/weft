@@ -1,0 +1,6 @@
+permissions:
+  mode: ask
+  allow: [{ shell: make test }, { shell: make lint }]
+  deny: [{ shell: terraform apply }, { read: ./.env }]
+model: { codex: gpt-6 }
+env: { ACME_ENV: dev }

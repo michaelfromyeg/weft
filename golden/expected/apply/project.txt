@@ -1,0 +1,1526 @@
+# apply/project
+
+$ weft apply --scope project
+exit 0
+-- stdout
+|   write  CLAUDE.md
+|   write  frontend/CLAUDE.md
+|   write  infra/CLAUDE.md
+|   link   .claude/skills/lint
+|   link   .claude/skills/test-runner
+|   link   .claude/agents/planner.md
+|   write  .codex/agents/planner.toml
+|   write  .codex/rules/repo.rules
+|   link   .omp/skills/lint
+|   link   .omp/skills/test-runner
+|   link   .omp/agents/planner.md
+|   add    .claude/settings.json hooks.PostToolUse
+|   set    .claude/settings.json permissions.defaultMode
+|   add    .claude/settings.json permissions.allow
+|   add    .claude/settings.json permissions.allow
+|   add    .claude/settings.json permissions.allow
+|   add    .claude/settings.json permissions.allow
+|   add    .claude/settings.json permissions.deny
+|   add    .claude/settings.json permissions.deny
+|   add    .claude/settings.json permissions.deny
+|   set    .claude/settings.json env.ACME_ENV
+|   set    .mcp.json mcpServers.postgres
+|   add    .codex/hooks.json hooks.PostToolUse
+|   set    .codex/config.toml mcp_servers.postgres
+|   set    .codex/config.toml approval_policy
+|   set    .codex/config.toml sandbox_mode
+|   set    .codex/config.toml approvals_reviewer
+|   set    .codex/config.toml model
+|   set    .codex/config.toml shell_environment_policy.set.ACME_ENV
+|   set    .cursor/mcp.json mcpServers.postgres
+|   add    .cursor/permissions.json terminalAllowlist
+|   add    .cursor/permissions.json terminalAllowlist
+|   add    .cursor/cli.json permissions.deny
+|   set    .pi/mcp.json mcpServers.postgres
+|   set    .omp/mcp.json mcpServers.postgres
+|   set    .omp/config.yml tools.approvalMode
+|   add    .omp/config.yml bash.patterns
+|   add    .omp/config.yml bash.patterns
+|   add    .omp/config.yml bash.patterns
+|   add    .omp/config.yml bash.patterns
+|   add    .omp/config.yml bash.patterns
+|   add    .omp/config.yml bash.patterns
+| com.acme/repo: made 42 change(s)
+-- stderr
+|   skip   com.acme/repo:settings for codex: permissions.allow {"shell":"make test"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.acme/repo:settings for codex: permissions.allow {"shell":"make lint"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.acme/repo:settings for codex: permissions.deny {"read":"./.env"}: Codex rules match commands only
+|   skip   com.acme/repo:settings for cursor: permissions.mode ask: Cursor's approval mode is user-wide (the editor's is set in its UI)
+|   skip   com.acme/repo:settings for cursor: permissions.allow {"shell":"make test"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: permissions.allow {"shell":"make lint"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: permissions.deny {"shell":"terraform apply"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: env: Cursor has no setting for command environment variables
+|   skip   com.acme/repo:settings for pi: permissions.mode ask: pi has no approval system and runs every tool
+|   skip   com.acme/repo:settings for pi: permissions rules: pi has no approval system
+|   skip   com.acme/repo:settings for pi: env: pi has no setting for command environment variables
+|   skip   com.acme/repo:settings for omp: permissions.deny {"read":"./.env"}: oh-my-pi rules match commands and exact MCP tools only
+|   skip   com.acme/repo:settings for omp: env: oh-my-pi has no setting for command environment variables
++ work/repo/.claude/agents/planner.md -> ../../agents/subagents/planner.md
++ work/repo/.claude/settings.json
+| {
+|   "hooks": {
+|     "PostToolUse": [
+|       {
+|         "matcher": "Edit|Write",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "make fmt",
+|             "timeout": 30
+|           }
+|         ]
+|       }
+|     ]
+|   },
+|   "permissions": {
+|     "defaultMode": "default",
+|     "allow": [
+|       "Bash(make test)",
+|       "Bash(make test *)",
+|       "Bash(make lint)",
+|       "Bash(make lint *)"
+|     ],
+|     "deny": [
+|       "Bash(terraform apply)",
+|       "Bash(terraform apply *)",
+|       "Read(./.env)"
+|     ]
+|   },
+|   "env": {
+|     "ACME_ENV": "dev"
+|   }
+| }
++ work/repo/.claude/skills/lint -> ../../.agents/skills/lint
++ work/repo/.claude/skills/test-runner -> ../../.agents/skills/test-runner
++ work/repo/.codex/agents/planner.toml
+| name = "planner"
+| description = "Breaks a large change into small, reviewable steps."
+| developer_instructions = """
+| Write a numbered plan.
+| """
++ work/repo/.codex/config.toml
+| approval_policy = "on-request"
+| sandbox_mode = "read-only"
+| approvals_reviewer = "user"
+| model = "gpt-6"
+|
+| [mcp_servers.postgres]
+| command = "npx"
+| args = [ "-y", "@acme/postgres-mcp@0.3.0" ]
+|
+| [shell_environment_policy.set]
+| ACME_ENV = "dev"
++ work/repo/.codex/hooks.json
+| {
+|   "hooks": {
+|     "PostToolUse": [
+|       {
+|         "matcher": "Edit|Write",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "make fmt",
+|             "timeout": 30
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/repo/.codex/rules/repo.rules
+| # Written by weft from com.acme/repo.
+| prefix_rule(pattern = ["terraform", "apply"], decision = "forbidden")
++ work/repo/.cursor/cli.json
+| {
+|   "permissions": {
+|     "deny": [
+|       "Read(./.env)"
+|     ]
+|   }
+| }
++ work/repo/.cursor/mcp.json
+| {
+|   "mcpServers": {
+|     "postgres": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/postgres-mcp@0.3.0"
+|       ]
+|     }
+|   }
+| }
++ work/repo/.cursor/permissions.json
+| {
+|   "terminalAllowlist": [
+|     "make test",
+|     "make lint"
+|   ]
+| }
++ work/repo/.mcp.json
+| {
+|   "mcpServers": {
+|     "postgres": {
+|       "type": "stdio",
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/postgres-mcp@0.3.0"
+|       ],
+|       "env": {}
+|     }
+|   }
+| }
++ work/repo/.omp/agents/planner.md -> ../../agents/subagents/planner.md
++ work/repo/.omp/config.yml
+| tools:
+|   approvalMode: always-ask
+| bash:
+|   patterns:
+|     - match: terraform apply
+|       approval: deny
+|     - match: terraform apply *
+|       approval: deny
+|     - match: make test
+|       approval: allow
+|     - match: make test *
+|       approval: allow
+|     - match: make lint
+|       approval: allow
+|     - match: make lint *
+|       approval: allow
++ work/repo/.omp/mcp.json
+| {
+|   "mcpServers": {
+|     "postgres": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/postgres-mcp@0.3.0"
+|       ]
+|     }
+|   }
+| }
++ work/repo/.omp/skills/lint -> ../../.agents/skills/lint
++ work/repo/.omp/skills/test-runner -> ../../.agents/skills/test-runner
++ work/repo/.pi/mcp.json
+| {
+|   "mcpServers": {
+|     "postgres": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/postgres-mcp@0.3.0"
+|       ]
+|     }
+|   }
+| }
++ work/repo/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.acme/repo": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": "CLAUDE.md",
+|           "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "frontend/CLAUDE.md",
+|           "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "infra/CLAUDE.md",
+|           "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".claude/skills/lint",
+|           "target": "../../.agents/skills/lint",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".claude/skills/test-runner",
+|           "target": "../../.agents/skills/test-runner",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".claude/agents/planner.md",
+|           "target": "../../agents/subagents/planner.md",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PostToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Edit|Write",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "make fmt",
+|                 "timeout": 30
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "type": "stdio",
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ],
+|             "env": {}
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "defaultMode"
+|           ],
+|           "value": "default",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make test)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make test *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make lint)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make lint *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Bash(terraform apply)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Bash(terraform apply *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Read(./.env)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "env",
+|             "ACME_ENV"
+|           ],
+|           "value": "dev",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/agents/planner.toml",
+|           "hash": "fe287098518bdf1c2ba73fbcdc0adb4b4d4657ce2c5209e5db479e43912e3440",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PostToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Edit|Write",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "make fmt",
+|                 "timeout": 30
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "approval_policy"
+|           ],
+|           "value": "on-request",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "sandbox_mode"
+|           ],
+|           "value": "read-only",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "approvals_reviewer"
+|           ],
+|           "value": "user",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/rules/repo.rules",
+|           "hash": "4ccc4af4ef26920eb0fff3a355d0606caf2f804e9370766599adc87170cad4b2",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "model"
+|           ],
+|           "value": "gpt-6",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "shell_environment_policy",
+|             "set",
+|             "ACME_ENV"
+|           ],
+|           "value": "dev",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".cursor/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ]
+|           },
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/permissions.json",
+|           "format": "json",
+|           "key": [
+|             "terminalAllowlist"
+|           ],
+|           "value": "make test",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/permissions.json",
+|           "format": "json",
+|           "key": [
+|             "terminalAllowlist"
+|           ],
+|           "value": "make lint",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/cli.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Read(./.env)",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ]
+|           },
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".omp/skills/lint",
+|           "target": "../../.agents/skills/lint",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".omp/skills/test-runner",
+|           "target": "../../.agents/skills/test-runner",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".omp/agents/planner.md",
+|           "target": "../../agents/subagents/planner.md",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".omp/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ]
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "tools",
+|             "approvalMode"
+|           ],
+|           "value": "always-ask",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "terraform apply",
+|             "approval": "deny"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "terraform apply *",
+|             "approval": "deny"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "make test",
+|             "approval": "allow"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "make test *",
+|             "approval": "allow"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "make lint",
+|             "approval": "allow"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "make lint *",
+|             "approval": "allow"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
++ work/repo/CLAUDE.md
+| @AGENTS.md
++ work/repo/frontend/CLAUDE.md
+| @AGENTS.md
++ work/repo/infra/CLAUDE.md
+| @AGENTS.md
+
+$ weft apply --scope project --check
+exit 0
+-- stdout
+| com.acme/repo: would make 0 change(s)
+-- stderr
+|   skip   com.acme/repo:settings for codex: permissions.allow {"shell":"make test"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.acme/repo:settings for codex: permissions.allow {"shell":"make lint"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.acme/repo:settings for codex: permissions.deny {"read":"./.env"}: Codex rules match commands only
+|   skip   com.acme/repo:settings for cursor: permissions.mode ask: Cursor's approval mode is user-wide (the editor's is set in its UI)
+|   skip   com.acme/repo:settings for cursor: permissions.allow {"shell":"make test"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: permissions.allow {"shell":"make lint"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: permissions.deny {"shell":"terraform apply"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: env: Cursor has no setting for command environment variables
+|   skip   com.acme/repo:settings for pi: permissions.mode ask: pi has no approval system and runs every tool
+|   skip   com.acme/repo:settings for pi: permissions rules: pi has no approval system
+|   skip   com.acme/repo:settings for pi: env: pi has no setting for command environment variables
+|   skip   com.acme/repo:settings for omp: permissions.deny {"read":"./.env"}: oh-my-pi rules match commands and exact MCP tools only
+|   skip   com.acme/repo:settings for omp: env: oh-my-pi has no setting for command environment variables
+
+$ sh: printf 'hand edit\n' >> CLAUDE.md
+~ work/repo/CLAUDE.md
+| @AGENTS.md
+| hand edit
+
+$ weft apply --scope project --check
+exit 1
+-- stdout
+|   write  CLAUDE.md
+| com.acme/repo: would make 1 change(s)
+-- stderr
+|   skip   com.acme/repo:settings for codex: permissions.allow {"shell":"make test"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.acme/repo:settings for codex: permissions.allow {"shell":"make lint"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.acme/repo:settings for codex: permissions.deny {"read":"./.env"}: Codex rules match commands only
+|   skip   com.acme/repo:settings for cursor: permissions.mode ask: Cursor's approval mode is user-wide (the editor's is set in its UI)
+|   skip   com.acme/repo:settings for cursor: permissions.allow {"shell":"make test"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: permissions.allow {"shell":"make lint"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: permissions.deny {"shell":"terraform apply"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: env: Cursor has no setting for command environment variables
+|   skip   com.acme/repo:settings for pi: permissions.mode ask: pi has no approval system and runs every tool
+|   skip   com.acme/repo:settings for pi: permissions rules: pi has no approval system
+|   skip   com.acme/repo:settings for pi: env: pi has no setting for command environment variables
+|   skip   com.acme/repo:settings for omp: permissions.deny {"read":"./.env"}: oh-my-pi rules match commands and exact MCP tools only
+|   skip   com.acme/repo:settings for omp: env: oh-my-pi has no setting for command environment variables
+| Out of date: run `weft apply --scope project` and commit the result.
+
+$ sh: rm -r infra
+> mkdir -p .agents/skills/deploy
+> printf -- '---\nname: deploy\ndescription: Deploys the current branch to the staging environment.\n---\nDeploy.\n' > .agents/skills/deploy/SKILL.md
++ work/repo/.agents/skills/deploy/SKILL.md
+| ---
+| name: deploy
+| description: Deploys the current branch to the staging environment.
+| ---
+| Deploy.
+- work/repo/infra/AGENTS.md
+- work/repo/infra/CLAUDE.md
+
+$ weft apply --scope project
+exit 0
+-- stdout
+|   write  CLAUDE.md
+|   link   .claude/skills/deploy
+|   link   .omp/skills/deploy
+| com.acme/repo: made 3 change(s)
+-- stderr
+|   skip   com.acme/repo:settings for codex: permissions.allow {"shell":"make test"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.acme/repo:settings for codex: permissions.allow {"shell":"make lint"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.acme/repo:settings for codex: permissions.deny {"read":"./.env"}: Codex rules match commands only
+|   skip   com.acme/repo:settings for cursor: permissions.mode ask: Cursor's approval mode is user-wide (the editor's is set in its UI)
+|   skip   com.acme/repo:settings for cursor: permissions.allow {"shell":"make test"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: permissions.allow {"shell":"make lint"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: permissions.deny {"shell":"terraform apply"}: Cursor's CLI matches one-word commands only
+|   skip   com.acme/repo:settings for cursor: env: Cursor has no setting for command environment variables
+|   skip   com.acme/repo:settings for pi: permissions.mode ask: pi has no approval system and runs every tool
+|   skip   com.acme/repo:settings for pi: permissions rules: pi has no approval system
+|   skip   com.acme/repo:settings for pi: env: pi has no setting for command environment variables
+|   skip   com.acme/repo:settings for omp: permissions.deny {"read":"./.env"}: oh-my-pi rules match commands and exact MCP tools only
+|   skip   com.acme/repo:settings for omp: env: oh-my-pi has no setting for command environment variables
++ work/repo/.claude/skills/deploy -> ../../.agents/skills/deploy
++ work/repo/.omp/skills/deploy -> ../../.agents/skills/deploy
+~ work/repo/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.acme/repo": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": "CLAUDE.md",
+|           "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "frontend/CLAUDE.md",
+|           "hash": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".claude/skills/deploy",
+|           "target": "../../.agents/skills/deploy",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".claude/skills/lint",
+|           "target": "../../.agents/skills/lint",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".claude/skills/test-runner",
+|           "target": "../../.agents/skills/test-runner",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".claude/agents/planner.md",
+|           "target": "../../agents/subagents/planner.md",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PostToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Edit|Write",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "make fmt",
+|                 "timeout": 30
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "type": "stdio",
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ],
+|             "env": {}
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "defaultMode"
+|           ],
+|           "value": "default",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make test)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make test *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make lint)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "Bash(make lint *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Bash(terraform apply)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Bash(terraform apply *)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Read(./.env)",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "env",
+|             "ACME_ENV"
+|           ],
+|           "value": "dev",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/agents/planner.toml",
+|           "hash": "fe287098518bdf1c2ba73fbcdc0adb4b4d4657ce2c5209e5db479e43912e3440",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PostToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Edit|Write",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "make fmt",
+|                 "timeout": 30
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "approval_policy"
+|           ],
+|           "value": "on-request",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "sandbox_mode"
+|           ],
+|           "value": "read-only",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "approvals_reviewer"
+|           ],
+|           "value": "user",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/rules/repo.rules",
+|           "hash": "4ccc4af4ef26920eb0fff3a355d0606caf2f804e9370766599adc87170cad4b2",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "model"
+|           ],
+|           "value": "gpt-6",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "shell_environment_policy",
+|             "set",
+|             "ACME_ENV"
+|           ],
+|           "value": "dev",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".cursor/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ]
+|           },
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/permissions.json",
+|           "format": "json",
+|           "key": [
+|             "terminalAllowlist"
+|           ],
+|           "value": "make test",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/permissions.json",
+|           "format": "json",
+|           "key": [
+|             "terminalAllowlist"
+|           ],
+|           "value": "make lint",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".cursor/cli.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "Read(./.env)",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ]
+|           },
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".omp/skills/deploy",
+|           "target": "../../.agents/skills/deploy",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".omp/skills/lint",
+|           "target": "../../.agents/skills/lint",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".omp/skills/test-runner",
+|           "target": "../../.agents/skills/test-runner",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "link",
+|           "path": ".omp/agents/planner.md",
+|           "target": "../../agents/subagents/planner.md",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".omp/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "postgres"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/postgres-mcp@0.3.0"
+|             ]
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "tools",
+|             "approvalMode"
+|           ],
+|           "value": "always-ask",
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "terraform apply",
+|             "approval": "deny"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "terraform apply *",
+|             "approval": "deny"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "make test",
+|             "approval": "allow"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "make test *",
+|             "approval": "allow"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "make lint",
+|             "approval": "allow"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".omp/config.yml",
+|           "format": "yaml",
+|           "key": [
+|             "bash",
+|             "patterns"
+|           ],
+|           "value": {
+|             "match": "make lint *",
+|             "approval": "allow"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
+~ work/repo/CLAUDE.md
+| @AGENTS.md
+
+$ weft unapply com.acme/repo --scope project
+exit 0
+-- stdout
+|   delete CLAUDE.md
+|   delete frontend/CLAUDE.md
+|   delete .claude/skills/deploy
+|   delete .claude/skills/lint
+|   delete .claude/skills/test-runner
+|   delete .claude/agents/planner.md
+|   delete .codex/agents/planner.toml
+|   delete .codex/rules/repo.rules
+|   delete .omp/skills/deploy
+|   delete .omp/skills/lint
+|   delete .omp/skills/test-runner
+|   delete .omp/agents/planner.md
+|   remove .claude/settings.json hooks.PostToolUse
+|   unset  .claude/settings.json permissions.defaultMode
+|   remove .claude/settings.json permissions.allow
+|   remove .claude/settings.json permissions.allow
+|   remove .claude/settings.json permissions.allow
+|   remove .claude/settings.json permissions.allow
+|   remove .claude/settings.json permissions.deny
+|   remove .claude/settings.json permissions.deny
+|   remove .claude/settings.json permissions.deny
+|   unset  .claude/settings.json env.ACME_ENV
+|   unset  .mcp.json mcpServers.postgres
+|   remove .codex/hooks.json hooks.PostToolUse
+|   unset  .codex/config.toml mcp_servers.postgres
+|   unset  .codex/config.toml approval_policy
+|   unset  .codex/config.toml sandbox_mode
+|   unset  .codex/config.toml approvals_reviewer
+|   unset  .codex/config.toml model
+|   unset  .codex/config.toml shell_environment_policy.set.ACME_ENV
+|   unset  .cursor/mcp.json mcpServers.postgres
+|   remove .cursor/permissions.json terminalAllowlist
+|   remove .cursor/permissions.json terminalAllowlist
+|   remove .cursor/cli.json permissions.deny
+|   unset  .pi/mcp.json mcpServers.postgres
+|   unset  .omp/mcp.json mcpServers.postgres
+|   unset  .omp/config.yml tools.approvalMode
+|   remove .omp/config.yml bash.patterns
+|   remove .omp/config.yml bash.patterns
+|   remove .omp/config.yml bash.patterns
+|   remove .omp/config.yml bash.patterns
+|   remove .omp/config.yml bash.patterns
+|   remove .omp/config.yml bash.patterns
+| com.acme/repo: 43 change(s)
+- work/repo/.claude/agents/planner.md
+- work/repo/.claude/settings.json
+- work/repo/.claude/skills/deploy
+- work/repo/.claude/skills/lint
+- work/repo/.claude/skills/test-runner
+- work/repo/.codex/agents/planner.toml
+~ work/repo/.codex/config.toml
+|
+| [shell_environment_policy.set]
+- work/repo/.codex/hooks.json
+- work/repo/.codex/rules/repo.rules
+- work/repo/.cursor/cli.json
+- work/repo/.cursor/mcp.json
+- work/repo/.cursor/permissions.json
+- work/repo/.mcp.json
+- work/repo/.omp/agents/planner.md
+~ work/repo/.omp/config.yml
+| tools: {}
+| bash: {}
+- work/repo/.omp/mcp.json
+- work/repo/.omp/skills/deploy
+- work/repo/.omp/skills/lint
+- work/repo/.omp/skills/test-runner
+- work/repo/.pi/mcp.json
+~ work/repo/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {}
+| }
+- work/repo/CLAUDE.md
+- work/repo/frontend/CLAUDE.md

@@ -20,6 +20,7 @@
     "release": "changeset publish",
     "test:coverage": "vitest run --coverage",
     "docs:cli": "bun packages/cli/src/index.ts docs --out docs/cli.md",
+    "golden": "bun build --compile packages/cli/src/index.ts --outfile target/weft-ts > /dev/null && cargo xtask golden",
     "prepare": "simple-git-hooks || true"
   },
   "simple-git-hooks": {

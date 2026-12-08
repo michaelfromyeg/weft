@@ -63,3 +63,37 @@ jobs:
       # applied from weft.yaml. Fails if it was edited by hand or not re-applied.
       - name: Agent config in sync with weft.yaml
         run: node packages/cli/dist/index.js apply --scope project --check
+
+  # The golden corpus (golden/) records what the CLI does, end to end, for the Rust
+  # port to match. Fails if the TypeScript CLI's behavior changes without re-recording.
+  golden:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Rust format and lint
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      # Cases run under /private/tmp so absolute paths match macOS, where /tmp links there.
+      - name: Golden corpus
+        run: |
+          sudo mkdir -p /private/tmp
+          sudo chmod 1777 /private/tmp
+          pnpm golden

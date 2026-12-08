@@ -68,6 +68,11 @@ export function configAdapters(): ConfigAdapter[] {
  * Windows apps (Claude Desktop) be configured from the Linux side.
  */
 export function detectPlatform(): Platform {
+  // Pins the platform so the golden corpus (golden/) records the same output on every machine.
+  const pinned = process.env.WEFT_PLATFORM;
+  if (pinned === "darwin" || pinned === "linux" || pinned === "win32" || pinned === "other") {
+    return { os: pinned };
+  }
   const os = process.platform;
   if (os === "darwin" || os === "win32") return { os };
   if (os !== "linux") return { os: "other" };

@@ -1,0 +1,15 @@
+name: repo
+version: "1.0.0"
+owner: { name: Acme, namespace: com.acme }
+description: The acme repo's agent config.
+targets: [claude, codex, cursor, pi, omp]
+components:
+  - instructions: AGENTS.md
+  - instructions: "*/AGENTS.md"
+    nested: true
+  - skill: .agents/skills/*
+  - agent: agents/subagents/*.md
+  - hook: agents/hooks/format.json
+    targets: [claude, codex, cursor]
+  - mcp: agents/mcp/postgres
+  - settings: agents/settings.yaml

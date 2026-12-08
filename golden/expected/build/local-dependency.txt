@@ -1,0 +1,41 @@
+# build/local-dependency
+
+$ weft build app --target claude --no-harness-check
+exit 0
+-- stdout
+| Built com.me/app -> .weft-out/
+|   claude: 4 files (catalog at .weft-out/claude)
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "app",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "app",
+|       "source": "./plugins/app",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/claude/plugins/app/.claude-plugin/plugin.json
+| {
+|   "name": "app",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.weft-out/claude/plugins/app/skills/own/SKILL.md
+| ---
+| name: own
+| description: The app plugin's own skill, next to a vendored one.
+| ---
+| Own.
++ work/.weft-out/claude/plugins/app/skills/shared/SKILL.md
+| ---
+| name: shared
+| description: A skill the app plugin vendors from its dependency.
+| ---
+| Shared.

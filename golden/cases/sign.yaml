@@ -1,0 +1,24 @@
+- name: sign-verify
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  files:
+    work/.weft/signing.key: |
+      -----BEGIN PRIVATE KEY-----
+      MC4CAQAwBQYDK2VwBCIEIArstuuVdchzeRxMErD5CvRV80PTTwp9Ao67fwrE7u8C
+      -----END PRIVATE KEY-----
+    work/weft.pub: |
+      -----BEGIN PUBLIC KEY-----
+      MCowBQYDK2VwAyEACWq0fkLkCvd2sKXfI+KcHq94+nj/TlYpORyhMYuCon4=
+      -----END PUBLIC KEY-----
+  steps:
+    - weft: install plugin --all --target claude
+    - weft: sign
+    - weft: verify
+    - sh: printf 'tampered\n' >> .claude/plugins/sample-plugin/skills/code-review/SKILL.md
+    - weft: verify --json
+    - sh: printf 'AAAA\n' > weft.sig
+    - weft: verify
+
+- name: sign-without-lock
+  steps:
+    - weft: sign
+    - weft: verify

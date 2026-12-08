@@ -1,0 +1,703 @@
+# apply/harness-versions
+
+$ weft apply dots --target pi,codex
+exit 0
+-- stdout
+|   write  ~/.agents/skills/greet/SKILL.md
+|   write  ~/.agents/skills/greet/scripts/wave.sh
+|   write  ~/.codex/agents/reviewer.toml
+|   write  ~/.codex/prompts/ship.md
+|   write  ~/.codex/AGENTS.md
+|   write  ~/.codex/rules/dots.rules
+|   write  ~/.pi/agent/prompts/ship.md
+|   write  ~/.pi/agent/AGENTS.md
+|   set    ~/.codex/config.toml mcp_servers.tldraw
+|   set    ~/.codex/config.toml mcp_servers.weather
+|   set    ~/.codex/config.toml model
+|   set    ~/.codex/config.toml model_reasoning_effort
+|   set    ~/.codex/config.toml shell_environment_policy.set.CI
+|   add    ~/.codex/hooks.json hooks.SessionStart
+|   add    ~/.codex/hooks.json hooks.PreToolUse
+|   add    ~/.codex/hooks.json hooks.Stop
+|   set    ~/.pi/agent/settings.json defaultProvider
+|   set    ~/.pi/agent/settings.json defaultModel
+|   set    ~/.pi/agent/settings.json defaultThinkingLevel
+| com.me/dots: made 19 change(s)
+-- stderr
+| ! codex: Codex CLI 0.200.1 is outside the verified range ">=0.121.0 <0.140.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
+| ! pi: pi 0.90.0 is outside the verified range ">=1.0.0 <2.0.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
+|   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
+|   skip   com.me/dots:settings for codex: permissions.allow {"shell":"git diff"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.me/dots:settings for codex: permissions.allow {"mcp":"github/get_issue"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.me/dots:settings for codex: permissions.allow {"read":"./docs/**"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.me/dots:settings for codex: permissions.deny {"read":"./.env"}: Codex rules match commands only
+|   skip   com.me/dots:settings for codex: permissions.deny {"fetch":"example.com"}: Codex rules match commands only
+|   skip   com.me/dots:settings for codex: permissions.deny {"edit":"./secrets/**"}: Codex rules match commands only
+|   skip   com.me/dots:settings for codex: attribution: Codex has no setting for commit or PR attribution
+|   skip   com.me/dots:settings for pi: permissions.mode accept-edits: pi has no approval system and runs every tool
+|   skip   com.me/dots:settings for pi: permissions rules: pi has no approval system
+|   skip   com.me/dots:settings for pi: env: pi has no setting for command environment variables
+|   skip   com.me/dots:settings for pi: attribution: pi has no attribution setting
+|   skip   com.me/dots:tldraw for pi: needs 0.99.0+, 0.90.0 is installed
+|   skip   com.me/dots:weather for pi: needs 0.99.0+, 0.90.0 is installed
++ home/.agents/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ home/.agents/skills/greet/scripts/wave.sh (executable)
+| #!/bin/sh
+| echo wave
++ home/.codex/AGENTS.md
+| Be concise. Prefer plain text.
++ home/.codex/agents/reviewer.toml
+| name = "reviewer"
+| description = "Reviews a diff for correctness bugs before it is committed."
+| developer_instructions = """
+| You review diffs. Report only high-confidence bugs, each with a file and line.
+| """
++ home/.codex/config.toml
+| model = "gpt-6"
+| model_reasoning_effort = "high"
+|
+| [mcp_servers.tldraw]
+| url = "https://tldraw.example/mcp"
+|
+| [mcp_servers.weather]
+| command = "npx"
+| args = [ "-y", "@acme/weather-mcp@1.2.0" ]
+|
+| [shell_environment_policy.set]
+| CI = "1"
++ home/.codex/hooks.json
+| {
+|   "hooks": {
+|     "SessionStart": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           }
+|         ]
+|       }
+|     ],
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ home/.codex/prompts/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ home/.codex/rules/dots.rules
+| # Written by weft from com.me/dots.
+| prefix_rule(pattern = ["git", "push"], decision = "prompt")
++ home/.pi/agent/AGENTS.md
+| Be concise. Prefer plain text.
++ home/.pi/agent/prompts/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| argument-hint: "[title]"
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ home/.pi/agent/settings.json
+| {
+|   "defaultProvider": "anthropic",
+|   "defaultModel": "claude-opus-5-5",
+|   "defaultThinkingLevel": "high"
+| }
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/dots": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/greet/SKILL.md",
+|           "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
+|           "targets": [
+|             "codex",
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/greet/scripts/wave.sh",
+|           "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+|           "targets": [
+|             "codex",
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/agents/reviewer.toml",
+|           "hash": "3b641d950275d4624c77b73b0cbc3189f3add99b96097083f9ea6d64ed716ce6",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/prompts/ship.md",
+|           "hash": "110c79e2740c03a4e2b47bdccbe431502531e73def94429b1ce7d9f27d2628b9",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/AGENTS.md",
+|           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "url": "https://tldraw.example/mcp"
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "weather"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/weather-mcp@1.2.0"
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "SessionStart"
+|           ],
+|           "value": {
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/agent-env",
+|                 "timeout": 10
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Bash",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/guard"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "Stop"
+|           ],
+|           "value": {
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/notify"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/rules/dots.rules",
+|           "hash": "e5a157111d0b96e929becafdfc1fb7bbbfb98f0cccef2f6df88dad8500fe550f",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "model"
+|           ],
+|           "value": "gpt-6",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "model_reasoning_effort"
+|           ],
+|           "value": "high",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "shell_environment_policy",
+|             "set",
+|             "CI"
+|           ],
+|           "value": "1",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".pi/agent/prompts/ship.md",
+|           "hash": "110c79e2740c03a4e2b47bdccbe431502531e73def94429b1ce7d9f27d2628b9",
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".pi/agent/AGENTS.md",
+|           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/agent/settings.json",
+|           "format": "json",
+|           "key": [
+|             "defaultProvider"
+|           ],
+|           "value": "anthropic",
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/agent/settings.json",
+|           "format": "json",
+|           "key": [
+|             "defaultModel"
+|           ],
+|           "value": "claude-opus-5-5",
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/agent/settings.json",
+|           "format": "json",
+|           "key": [
+|             "defaultThinkingLevel"
+|           ],
+|           "value": "high",
+|           "targets": [
+|             "pi"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
+
+$ weft apply dots --target pi,codex --strict
+exit 1
+-- stderr
+|
+| harness versions (--strict):
+|   error codex: Codex CLI 0.200.1 is outside the range weft has verified (>=0.121.0 <0.140.0)
+|   error pi: pi 0.90.0 is outside the range weft has verified (>=1.0.0 <2.0.0)
+|   error <SB>/home/.pi/agent/mcp.json: com.me/dots:tldraw needs pi 0.99.0 or newer; 0.90.0 is installed
+|   error <SB>/home/.pi/agent/mcp.json: com.me/dots:weather needs pi 0.99.0 or newer; 0.90.0 is installed
+
+$ weft apply dots --target pi,codex --harness pi@1.8.0,codex@0.130.0
+exit 0
+-- stdout
+|   set    ~/.pi/agent/mcp.json mcpServers.tldraw
+|   set    ~/.pi/agent/mcp.json mcpServers.weather
+| com.me/dots: made 2 change(s)
+-- stderr
+|   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
+|   skip   com.me/dots:settings for codex: permissions.allow {"shell":"git diff"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.me/dots:settings for codex: permissions.allow {"mcp":"github/get_issue"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.me/dots:settings for codex: permissions.allow {"read":"./docs/**"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
+|   skip   com.me/dots:settings for codex: permissions.deny {"read":"./.env"}: Codex rules match commands only
+|   skip   com.me/dots:settings for codex: permissions.deny {"fetch":"example.com"}: Codex rules match commands only
+|   skip   com.me/dots:settings for codex: permissions.deny {"edit":"./secrets/**"}: Codex rules match commands only
+|   skip   com.me/dots:settings for codex: attribution: Codex has no setting for commit or PR attribution
+|   skip   com.me/dots:settings for pi: permissions.mode accept-edits: pi has no approval system and runs every tool
+|   skip   com.me/dots:settings for pi: permissions rules: pi has no approval system
+|   skip   com.me/dots:settings for pi: env: pi has no setting for command environment variables
+|   skip   com.me/dots:settings for pi: attribution: pi has no attribution setting
++ home/.pi/agent/mcp.json
+| {
+|   "mcpServers": {
+|     "tldraw": {
+|       "url": "https://tldraw.example/mcp"
+|     },
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ]
+|     }
+|   }
+| }
+~ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/dots": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/greet/SKILL.md",
+|           "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
+|           "targets": [
+|             "codex",
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/greet/scripts/wave.sh",
+|           "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+|           "targets": [
+|             "codex",
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/agents/reviewer.toml",
+|           "hash": "3b641d950275d4624c77b73b0cbc3189f3add99b96097083f9ea6d64ed716ce6",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/prompts/ship.md",
+|           "hash": "110c79e2740c03a4e2b47bdccbe431502531e73def94429b1ce7d9f27d2628b9",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/AGENTS.md",
+|           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "url": "https://tldraw.example/mcp"
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "weather"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/weather-mcp@1.2.0"
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "SessionStart"
+|           ],
+|           "value": {
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/agent-env",
+|                 "timeout": 10
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Bash",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/guard"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "Stop"
+|           ],
+|           "value": {
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/notify"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/rules/dots.rules",
+|           "hash": "e5a157111d0b96e929becafdfc1fb7bbbfb98f0cccef2f6df88dad8500fe550f",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "model"
+|           ],
+|           "value": "gpt-6",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "model_reasoning_effort"
+|           ],
+|           "value": "high",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "shell_environment_policy",
+|             "set",
+|             "CI"
+|           ],
+|           "value": "1",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".pi/agent/prompts/ship.md",
+|           "hash": "110c79e2740c03a4e2b47bdccbe431502531e73def94429b1ce7d9f27d2628b9",
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".pi/agent/AGENTS.md",
+|           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/agent/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "url": "https://tldraw.example/mcp"
+|           },
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/agent/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "weather"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/weather-mcp@1.2.0"
+|             ]
+|           },
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/agent/settings.json",
+|           "format": "json",
+|           "key": [
+|             "defaultProvider"
+|           ],
+|           "value": "anthropic",
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/agent/settings.json",
+|           "format": "json",
+|           "key": [
+|             "defaultModel"
+|           ],
+|           "value": "claude-opus-5-5",
+|           "targets": [
+|             "pi"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".pi/agent/settings.json",
+|           "format": "json",
+|           "key": [
+|             "defaultThinkingLevel"
+|           ],
+|           "value": "high",
+|           "targets": [
+|             "pi"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }

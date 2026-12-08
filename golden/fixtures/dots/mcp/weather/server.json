@@ -1,0 +1,14 @@
+{
+  "name": "com.acme/weather",
+  "description": "Weather lookup: current conditions and forecasts.",
+  "version": "1.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@acme/weather-mcp",
+      "version": "1.2.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [{ "name": "WEATHER_API_KEY", "isSecret": true }]
+    }
+  ]
+}

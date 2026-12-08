@@ -24,6 +24,7 @@ pnpm test          # Vitest; tests live in packages/*/test
 pnpm build         # tsup; also emits the JSON Schemas in packages/schema/dist/schemas
 pnpm weft <args>   # the CLI from source (needs Bun)
 pnpm docs:cli      # regenerate docs/cli.md after changing CLI commands or flags
+pnpm golden        # end-to-end golden corpus (needs Bun and cargo); --update re-records
 ```
 
 CI runs lint, knip, typecheck, tests with coverage, and build. The git hooks run Biome on
@@ -40,6 +41,9 @@ commit and typecheck plus tests on push.
   docs/harness-research.md or next to the code that depends on them.
 - Each adapter declares the harness version range its format was verified against
   (`harness.range`). Only widen it after verifying against the newer version.
+- weft is being ported to Rust (docs/rust-port.md), and the TypeScript is
+  feature-frozen until the cutover. A fix that changes what the CLI does re-records
+  the golden corpus (`pnpm golden --update`) in the same PR.
 
 ## Releasing
 
