@@ -101,6 +101,12 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   `/plugin marketplace add owner/repo`). CONFIRMED against AnswerDotAI/codex-plugins + the official
   `developers.openai.com/codex/plugins/build` docs.
 
+- Plugin hooks (learn.chatgpt.com/docs/plugins/build, Dec 2026): `hooks/hooks.json` by
+  default, in the canonical (Claude Code) format with PascalCase events. "Plugin hook
+  commands receive ... `PLUGIN_ROOT` and `PLUGIN_DATA`" and "Codex also sets
+  `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` for compatibility". Hooks must be trusted
+  before they run.
+
 ## Cursor (`cursor-agent`) — confidence: high
 
 - Trace: `cursor-agent -p <prompt> --force --output-format stream-json` (NDJSON). Events:
@@ -123,6 +129,16 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
 - MCP: `~/.cursor/mcp.json` (user) / `.cursor/mcp.json` (project), key `mcpServers`.
   stdio `{command,args,env}`; remote `{url,headers,auth?}`.
 
+- Plugin hooks (docs.grok.com/build/agents-window/hooks and reference/plugins, Dec 2026):
+  `hooks/hooks.json` by default (or plugin.json `hooks`), `{"version": 1, "hooks":
+  {<camelCase event>: [{command, timeout?, matcher?, failClosed?, loop_limit?}]}}`,
+  command hooks only. Plugin hooks run from the plugin's install directory, with
+  `CURSOR_PLUGIN_ROOT` set to it (`stop`/`subagentStop` run from the workspace root).
+  Agent events: sessionStart/End, preToolUse, postToolUse, postToolUseFailure,
+  subagentStart/Stop, before/afterShellExecution, before/afterMCPExecution,
+  beforeReadFile, afterFileEdit, beforeSubmitPrompt, preCompact, stop,
+  afterAgentResponse/Thought. No Notification or PermissionRequest.
+
 ## GitHub Copilot CLI (`@github/copilot`) — confidence: high
 
 - Trace: NONE from headless `copilot -p`. Only `--share <path>` (markdown transcript) /
@@ -144,6 +160,14 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
 - MCP: `~/.copilot/mcp-config.json`, key `mcpServers`. Per-server `type`
   (`local|stdio|http|sse`), `command`+`args`+`env` (local/stdio), `url`+`headers` (http/sse),
   `tools` (`"*"` or list). Per-session: `--additional-mcp-config <file>`.
+
+- Plugin hooks (docs.github.com/en/copilot/reference/hooks-configuration and
+  cli-plugin-reference, Dec 2026): legacy plugins read `hooks.json` or
+  `hooks/hooks.json` (or plugin.json `hooks`): `{"version": 1, "hooks": {<event>:
+  [{type, command|bash|powershell, timeout|timeoutSec, matcher?, cwd?, env?}]}}`. Events
+  are camelCase; PascalCase names (`SessionStart`) are accepted and get VS
+  Code-compatible (Claude-shaped) payloads. How a plugin hook reaches its plugin's files
+  isn't documented (`PLUGIN_ROOT` is documented for MCP servers only).
 
 ## OpenCode (`opencode`, `@opencode-ai/sdk`) — confidence: high
 

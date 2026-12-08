@@ -7,12 +7,12 @@ exit 0
 | Trust summary for com.example/all-kinds@1.0.0
 |   publisher: Test <com.example> (unverified)
 |   components: 1 skill, 1 mcp, 1 agent, 1 command, 1 hook, 1 passthrough
-|   executables (placed DISABLED): claude:hooks/demo-pass.sh, opencode:plugins/demo-hook.sh
+|   executables (placed DISABLED): claude:hooks/demo-pass.sh
 |   mcp servers that will run: 1
 |   badges: valid (computed) | signed/verified/scanned: not yet
 |
 | Installed com.example/all-kinds@1.0.0 (project)
-|   33 artifacts placed
+|   32 artifacts placed
 |   lockfile: <SB>/work/weft.lock
 + work/.claude/plugins/all-kinds/.claude-plugin/plugin.json
 | {
@@ -138,7 +138,7 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
-+ work/.copilot/installed-plugins/all-kinds/hooks/demo-hook.md
++ work/.copilot/installed-plugins/all-kinds/hooks/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"
@@ -257,10 +257,6 @@ exit 0
 |     }
 |   }
 | }
-+ work/.opencode/plugins/all-kinds/plugins/demo-hook.sh (executable)
-| #!/bin/sh
-| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
-| echo "hook-ran" > "${1:-hook.marker}"
 + work/.opencode/plugins/all-kinds/skills/demo-skill/SKILL.md
 | ---
 | name: demo-skill
@@ -283,7 +279,7 @@ exit 0
 |         "demo-mcp": "com.example/all-kinds:demo-mcp",
 |         "demo-agent": "com.example/all-kinds:demo-agent",
 |         "demo-command": "com.example/all-kinds:demo-command",
-|         "demo-hook": "com.example/all-kinds:demo-hook",
+|         "hooks/demo-hook.sh": "com.example/all-kinds:hooks/demo-hook.sh",
 |         "demo-pass": "com.example/all-kinds:demo-pass"
 |       }
 |     }
@@ -331,7 +327,7 @@ exit 0
 |     },
 |     {
 |       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-hook",
+|       "component": "com.example/all-kinds:hooks/demo-hook.sh",
 |       "target": "claude",
 |       "scope": "project",
 |       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-hook.sh",
@@ -411,7 +407,7 @@ exit 0
 |     },
 |     {
 |       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-hook",
+|       "component": "com.example/all-kinds:hooks/demo-hook.sh",
 |       "target": "codex",
 |       "scope": "project",
 |       "path": "<SB>/work/.codex/plugins/all-kinds/hooks/demo-hook.sh",
@@ -481,7 +477,7 @@ exit 0
 |     },
 |     {
 |       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-hook",
+|       "component": "com.example/all-kinds:hooks/demo-hook.sh",
 |       "target": "cursor",
 |       "scope": "project",
 |       "path": "<SB>/work/.cursor/plugins/all-kinds/hooks/demo-hook.sh",
@@ -541,10 +537,10 @@ exit 0
 |     },
 |     {
 |       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-hook",
+|       "component": "com.example/all-kinds:hooks/demo-hook.sh",
 |       "target": "copilot",
 |       "scope": "project",
-|       "path": "<SB>/work/.copilot/installed-plugins/all-kinds/hooks/demo-hook.md",
+|       "path": "<SB>/work/.copilot/installed-plugins/all-kinds/hooks/demo-hook.sh",
 |       "hash": "14eaa9d6824a969d9ce5419ac5e1e47b4152456582e9dc3c9a33be33082dbef6",
 |       "placement": "copy",
 |       "enabled": true
@@ -598,16 +594,6 @@ exit 0
 |       "hash": "40863decdfef31b1f81e5b35d020162936949d4580a727d26812c0d22947edc8",
 |       "placement": "copy",
 |       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-hook",
-|       "target": "opencode",
-|       "scope": "project",
-|       "path": "<SB>/work/.opencode/plugins/all-kinds/plugins/demo-hook.sh",
-|       "hash": "14eaa9d6824a969d9ce5419ac5e1e47b4152456582e9dc3c9a33be33082dbef6",
-|       "placement": "copy",
-|       "enabled": false
 |     },
 |     {
 |       "plugin": "com.example/all-kinds",

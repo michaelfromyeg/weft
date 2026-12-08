@@ -2,6 +2,8 @@
 //! schemas in TypeScript (zod 4.4.3, English messages): the parsed value, or every
 //! issue with its path and message, must match. 1.x printed a component's top-level
 //! issue as `components[0].: ...`; the recording is normalized to `components[0]: ...`.
+//! A hooks file's `hooks` became optional (a mod's hooks file may list only `modules`),
+//! so the recording no longer expects an issue for a missing `hooks`.
 
 use weft::schema::{self, defs};
 

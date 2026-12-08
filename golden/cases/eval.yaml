@@ -72,7 +72,7 @@
   env: { FAKE_CLAUDE_OUTPUT: <SB>/t/claude.jsonl }
   steps:
     - weft: eval b
-    - weft: eval b --component demo-hook --json
+    - weft: eval b --component hooks/demo-hook.sh --json
     - weft: eval b --component nope
 
 # Every driver's transcript parsing, each assertion kind, and baselines.

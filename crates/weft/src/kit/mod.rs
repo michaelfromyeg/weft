@@ -175,9 +175,103 @@ pub struct PluginCtx<'a> {
     pub fb: &'a FetchedPlugin,
     /// Fully-qualified id -> bare alias.
     pub reverse_aliases: Vec<(String, String)>,
+    /// The target being compiled.
+    pub target: &'a str,
+    /// The target harness's version, when declared (`--harness claude@2.1.300`) or
+    /// detected; `None` when unknown.
+    pub harness_version: Option<String>,
+    /// What the adapter couldn't carry over, reported as build warnings.
+    pub warnings: std::cell::RefCell<Vec<String>>,
 }
 
 impl PluginCtx<'_> {
+    /// The plugin's components compiled for this target, in order.
+    pub fn components(&self) -> impl Iterator<Item = &Component> {
+        self.plugin.components.iter().filter(|c| {
+            c.targets_of(crate::schema::TARGETS)
+                .iter()
+                .any(|t| t == self.target)
+        })
+    }
+
+    /// Every canonical hooks file (`hook: <file>.json`) compiled for this target,
+    /// merged as `(event, group)` pairs in order.
+    pub fn hook_groups(&self) -> Result<Vec<(String, Value)>> {
+        let mut out = Vec::new();
+        for c in self
+            .components()
+            .filter(|c| c.kind() == "hook" && c.reference().ends_with(".json"))
+        {
+            let raw = crate::json::parse(&self.read_string(c.reference())?)
+                .map_err(|e| Error::msg(format!("{}: {e}", c.reference())))?;
+            for (event, groups) in raw
+                .get("hooks")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+            {
+                for g in groups.as_array().into_iter().flatten() {
+                    out.push((event.clone(), g.clone()));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The Claude Code mod modules every hooks file compiled for this target lists, as
+    /// plugin-relative paths (a module path is relative to its hooks file).
+    pub fn hook_modules(&self) -> Result<Vec<String>> {
+        let mut out: Vec<String> = Vec::new();
+        for c in self
+            .components()
+            .filter(|c| c.kind() == "hook" && c.reference().ends_with(".json"))
+        {
+            let raw = crate::json::parse(&self.read_string(c.reference())?)
+                .map_err(|e| Error::msg(format!("{}: {e}", c.reference())))?;
+            let dir = crate::path::dirname(c.reference());
+            for m in raw
+                .get("modules")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                if let Some(m) = m.as_str() {
+                    let rel = crate::path::normalize(&crate::path::join2(&dir, m));
+                    if !out.contains(&rel) {
+                        out.push(rel);
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Note something this target can't carry, for the build's warnings.
+    pub fn warn(&self, message: impl Into<String>) {
+        self.warnings.borrow_mut().push(message.into());
+    }
+
+    /// Whether the target harness has a feature that arrived in `since`: true when its
+    /// version is at least that, false when it is older. An unknown version counts as
+    /// new enough, with a warning that the output needs `since`.
+    pub fn harness_has(&self, feature: &str, harness: &str, since: &str) -> bool {
+        match &self.harness_version {
+            Some(v) if !crate::core::harness::satisfies(v, &format!(">={since}")) => {
+                self.warn(format!(
+                    "{feature} needs {harness} {since} or later (have {v}); left out"
+                ));
+                false
+            }
+            Some(_) => true,
+            None => {
+                self.warn(format!(
+                    "{feature} needs {harness} {since} or later; declare the version with --harness to check"
+                ));
+                true
+            }
+        }
+    }
+
     pub fn read(&self, rel: &str) -> Result<Vec<u8>> {
         self.fb
             .read(rel)
@@ -255,6 +349,75 @@ pub fn copy_dir(
             })
         })
         .collect()
+}
+
+/// Warn that this target can't run the plugin's Claude Code mods.
+pub fn warn_mods_unsupported(ctx: &PluginCtx, harness: &str) -> Result<()> {
+    if !ctx.hook_modules()?.is_empty() {
+        ctx.warn(format!(
+            "{harness} can't run Claude Code mods (hooks modules); left out"
+        ));
+    }
+    Ok(())
+}
+
+/// The plugin's hooks as one `hooks/hooks.json` (the file Claude Code, Codex, Cursor and
+/// Copilot each load from a plugin by default), its event map built by `events` from
+/// the merged canonical groups; `None` when the plugin has no hooks for this target.
+pub fn hooks_file(
+    ctx: &PluginCtx,
+    events: impl Fn(Vec<(String, Value)>) -> Map<String, Value>,
+    top: &[(&str, Value)],
+) -> Result<Option<Artifact>> {
+    let groups = ctx.hook_groups()?;
+    let has_modules = top.iter().any(|(k, _)| *k == "modules");
+    if groups.is_empty() && !has_modules {
+        return Ok(None);
+    }
+    let mut file = Map::new();
+    for (k, v) in top {
+        file.insert((*k).into(), v.clone());
+    }
+    if !groups.is_empty() {
+        file.insert("hooks".into(), Value::Object(events(groups)));
+    }
+    Ok(Some(Artifact::new(
+        "hooks/hooks.json",
+        json_file(&Value::Object(file)),
+        ArtifactKind::Hook,
+    )))
+}
+
+/// Canonical groups regrouped under their events, in order.
+pub fn canonical_events(groups: Vec<(String, Value)>) -> Map<String, Value> {
+    let mut events = Map::new();
+    for (event, group) in groups {
+        if let Value::Array(list) = events
+            .entry(event)
+            .or_insert_with(|| Value::Array(Vec::new()))
+        {
+            list.push(group);
+        }
+    }
+    events
+}
+
+/// Place a hook component's files. A script (or a directory of them) keeps its path
+/// and name, so a command that reaches it at
+/// `<plugin root>/<path>` finds it.
+pub fn place_hook(ctx: &PluginCtx, reference: &str) -> Result<Vec<Artifact>> {
+    let reference = crate::path::normalize(reference.trim_end_matches('/'));
+    if reference.ends_with(".json") {
+        // Hooks files are merged into one `hooks/hooks.json` by `hooks_file`.
+        return Ok(Vec::new());
+    }
+    if ctx.list(&reference).is_empty() {
+        return Ok(vec![Artifact {
+            executable: ctx.is_executable(&reference),
+            ..Artifact::new(reference.clone(), ctx.read(&reference)?, ArtifactKind::Hook)
+        }]);
+    }
+    copy_dir(ctx, &reference, &reference, ArtifactKind::Hook)
 }
 
 /// Place a component that is a single Markdown file or a directory.

@@ -32,6 +32,28 @@ pub struct HarnessOptions {
     pub detect: bool,
 }
 
+/// The known version of each checked harness, keyed by target.
+fn known_versions(checks: &[HarnessCheck]) -> HashMap<String, String> {
+    checks
+        .iter()
+        .filter_map(|c| Some((c.target.clone(), c.version.clone()?)))
+        .collect()
+}
+
+/// The harness checks for the adapters `targets` names (every adapter by default).
+fn check_targets(
+    registry: &Registry,
+    targets: Option<&[String]>,
+    opts: &HarnessOptions,
+) -> Vec<HarnessCheck> {
+    let names: Vec<String> = targets.map_or_else(
+        || registry.targets().iter().map(|t| t.to_string()).collect(),
+        |t| t.to_vec(),
+    );
+    let adapters: Vec<&dyn HarnessAdapter> = names.iter().filter_map(|t| registry.get(t)).collect();
+    check_harnesses(&adapters, opts)
+}
+
 pub fn check_harnesses(
     adapters: &[&dyn HarnessAdapter],
     opts: &HarnessOptions,
@@ -82,7 +104,7 @@ fn union_plan(planned: Vec<PlannedWrite>) -> Result<Vec<PlannedWrite>> {
                 .map(|rel| Diagnostic {
                     severity: Severity::Error,
                     message: format!(
-                        "multiple --target builds write different content to \"{rel}\"; build the conflicting targets to separate --out directories instead"
+                        "more than one target or plugin writes different content to \"{rel}\"; build the conflicting targets to separate --out directories instead"
                     ),
                     location: rel,
                 })
@@ -114,16 +136,21 @@ pub fn build<'r>(
     opts: &BuildOptions,
 ) -> Result<BuildResult<'r>> {
     let (fb, _) = load_resolved(plugin_dir)?;
-    let result = compile(fb, registry, opts.targets.as_deref(), None)?;
+    let harness_checks = check_targets(registry, opts.targets.as_deref(), &opts.harness);
+    let mut result = compile(
+        fb,
+        registry,
+        opts.targets.as_deref(),
+        None,
+        &known_versions(&harness_checks),
+    )?;
     if result.diagnostics.has_errors() {
         return Err(Error::compile(
             "compile failed",
             result.diagnostics.errors(),
         ));
     }
-    let adapters: Vec<&dyn HarnessAdapter> = result.targets.iter().map(|t| t.adapter).collect();
-    let harness_checks = check_harnesses(&adapters, &opts.harness);
-    let planned = union_plan(plan_build(&result, opts.out_dir, opts.bare))?;
+    let planned = union_plan(plan_build(&mut result, opts.out_dir, opts.bare))?;
     let (written, drift) = finish(planned, opts.check)?;
     Ok(BuildResult {
         result,
@@ -136,6 +163,8 @@ pub fn build<'r>(
 pub struct BuildMarketplaceResult<'r> {
     pub name: String,
     pub plugins: Vec<CompileResult<'r>>,
+    /// What a target left out, and why.
+    pub warnings: Vec<String>,
     pub written: Vec<Written>,
     pub drift: Option<DriftReport>,
     pub harness_checks: Vec<HarnessCheck>,
@@ -198,6 +227,7 @@ pub fn compile_marketplace_entry<'r>(
     root: &str,
     registry: &'r Registry,
     targets: Option<&[String]>,
+    versions: &HashMap<String, String>,
 ) -> Result<(
     CompileResult<'r>,
     crate::core::resolve::ResolvedPlugin,
@@ -218,7 +248,7 @@ pub fn compile_marketplace_entry<'r>(
         fb.plugin.version = v.clone();
     }
     let (merged, deps) = resolve_dependencies(fb)?;
-    let result = compile(merged, registry, targets, None)?;
+    let result = compile(merged, registry, targets, None, versions)?;
     if result.diagnostics.has_errors() {
         return Err(Error::compile(
             format!("plugin \"{}\" failed", result.id),
@@ -236,10 +266,18 @@ pub fn build_marketplace<'r>(
     opts: &BuildOptions,
 ) -> Result<BuildMarketplaceResult<'r>> {
     let marketplace = load_marketplace(marketplace_dir)?;
+    let harness_checks = check_targets(registry, opts.targets.as_deref(), &opts.harness);
+    let versions = known_versions(&harness_checks);
     let mut compiled = Vec::new();
+    let mut warnings = Vec::new();
     for entry in &marketplace.entries {
-        let (result, _, _) =
-            compile_marketplace_entry(entry, &marketplace.root, registry, opts.targets.as_deref())?;
+        let (result, _, _) = compile_marketplace_entry(
+            entry,
+            &marketplace.root,
+            registry,
+            opts.targets.as_deref(),
+            &versions,
+        )?;
         compiled.push((entry, result));
     }
     let targets: Vec<String> = opts
@@ -259,12 +297,34 @@ pub fn build_marketplace<'r>(
             path::join2(opts.out_dir, target)
         };
         let mut entries = Vec::new();
-        for (entry, result) in &compiled {
-            let Some(output) = result.targets.iter().find(|t| t.target == target) else {
+        // A flat target (one skills directory for everything) can hold one skill of a
+        // name: the first plugin's wins, and a later plugin's is left out.
+        let mut claimed: HashMap<String, String> = HashMap::new();
+        for (entry, result) in &mut compiled {
+            let Some(output) = result.targets.iter_mut().find(|t| t.target == target) else {
                 continue;
             };
             let p = &result.fb.plugin;
-            planned.extend(plan_plugin_artifacts(output, &base, &p.name));
+            let mut writes = plan_plugin_artifacts(output, &base, &p.name);
+            if adapter.flat() {
+                let mut dropped: Vec<String> = Vec::new();
+                writes.retain(|w| {
+                    let top: String = w.rel_path.split('/').take(2).collect::<Vec<_>>().join("/");
+                    let owner = claimed.entry(top.clone()).or_insert_with(|| p.name.clone());
+                    if *owner == p.name {
+                        return true;
+                    }
+                    if !dropped.contains(&top) {
+                        warnings.push(format!(
+                            "{target}: {top} from \"{}\" left out; \"{owner}\" already has it, and {target} has one directory for every plugin's",
+                            p.name
+                        ));
+                        dropped.push(top);
+                    }
+                    false
+                });
+            }
+            planned.extend(writes);
             entries.push(CatalogEntry {
                 name: p.name.clone(),
                 source: format!("./plugins/{}", p.name),
@@ -282,12 +342,12 @@ pub fn build_marketplace<'r>(
         };
         planned.extend(plan_catalog(adapter, &resolved, &base));
     }
-    let harness_checks = check_harnesses(&adapters, &opts.harness);
     let planned = union_plan(planned)?;
     let (written, drift) = finish(planned, opts.check)?;
     Ok(BuildMarketplaceResult {
         name: marketplace.name,
         plugins: compiled.into_iter().map(|(_, r)| r).collect(),
+        warnings,
         written,
         drift,
         harness_checks,
@@ -353,7 +413,13 @@ fn install_resolved<'r>(
     reference: &str,
     sha: &str,
 ) -> Result<PluginInstall<'r>> {
-    let result = compile(fb, registry, opts.targets.as_deref(), opts.only.as_deref())?;
+    let result = compile(
+        fb,
+        registry,
+        opts.targets.as_deref(),
+        opts.only.as_deref(),
+        &HashMap::new(),
+    )?;
     if result.diagnostics.has_errors() {
         return Err(Error::compile(
             "compile failed",
@@ -578,7 +644,13 @@ pub fn update(
     let lock_dir = lock_dir_for_scope(opts.scope, opts.cwd);
     let prev = read_lock(&lock_dir);
     let (fb, dependencies) = load_resolved(plugin_dir)?;
-    let result = compile(fb, registry, opts.targets.as_deref(), opts.only.as_deref())?;
+    let result = compile(
+        fb,
+        registry,
+        opts.targets.as_deref(),
+        opts.only.as_deref(),
+        &HashMap::new(),
+    )?;
     if result.diagnostics.has_errors() {
         return Err(Error::compile(
             "compile failed",

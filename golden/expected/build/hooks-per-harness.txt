@@ -1,0 +1,344 @@
+# build/hooks-per-harness
+
+$ weft build plugin --target claude,codex,cursor,copilot,opencode --out old --harness claude@2.1.200
+exit 0
+-- stdout
+| Built com.acme/guarded -> old/
+|   claude: 5 files (catalog at old/claude)
+|   codex: 5 files (catalog at old/codex)
+|   cursor: 5 files (catalog at old/cursor)
+|   copilot: 5 files (catalog at old/copilot)
+|   opencode: 1 files (catalog at old/opencode)
+-- stderr
+|   warn  claude: mods (hooks modules) needs Claude Code 2.1.287 or later (have 2.1.200); left out
+|   warn  codex: Codex can't run Claude Code mods (hooks modules); left out
+|   warn  cursor: Cursor can't run Claude Code mods (hooks modules); left out
+|   warn  cursor: Cursor has no Notification hook event; left out
+|   warn  copilot: Copilot can't run Claude Code mods (hooks modules); left out
+|   warn  copilot: a hook command uses ${CLAUDE_PLUGIN_ROOT}, and Copilot's docs don't say whether its plugin hooks set it
+|   warn  opencode: OpenCode has no command hooks (its plugins are JavaScript modules); hooks left out
++ work/old/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "guarded",
+|   "owner": {
+|     "name": "Acme"
+|   },
+|   "plugins": [
+|     {
+|       "name": "guarded",
+|       "source": "./plugins/guarded",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/old/claude/plugins/guarded/.claude-plugin/plugin.json
+| {
+|   "name": "guarded",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme"
+|   }
+| }
++ work/old/claude/plugins/guarded/hooks/guard.sh (executable)
+| #!/bin/sh
+| exit 0
++ work/old/claude/plugins/guarded/hooks/hooks.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash|Edit",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\"",
+|             "timeout": 5
+|           }
+|         ]
+|       }
+|     ],
+|     "PostToolUseFailure": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "echo failed"
+|           }
+|         ]
+|       }
+|     ],
+|     "Notification": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "echo note"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/old/claude/plugins/guarded/hooks/live/register.js
+| export default function register() {}
++ work/old/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "guarded",
+|   "interface": {
+|     "displayName": "guarded"
+|   },
+|   "plugins": [
+|     {
+|       "name": "guarded",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/guarded"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/old/codex/plugins/guarded/.codex-plugin/plugin.json
+| {
+|   "name": "guarded",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme"
+|   },
+|   "interface": {
+|     "displayName": "guarded"
+|   }
+| }
++ work/old/codex/plugins/guarded/hooks/guard.sh (executable)
+| #!/bin/sh
+| exit 0
++ work/old/codex/plugins/guarded/hooks/hooks.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash|Edit",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\"",
+|             "timeout": 5
+|           }
+|         ]
+|       }
+|     ],
+|     "PostToolUseFailure": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "echo failed"
+|           }
+|         ]
+|       }
+|     ],
+|     "Notification": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "echo note"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/old/codex/plugins/guarded/hooks/live/register.js
+| export default function register() {}
++ work/old/copilot/.github/plugin/marketplace.json
+| {
+|   "name": "guarded",
+|   "owner": {
+|     "name": "Acme"
+|   },
+|   "plugins": [
+|     {
+|       "name": "guarded",
+|       "source": "./plugins/guarded",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/old/copilot/plugins/guarded/hooks/guard.sh (executable)
+| #!/bin/sh
+| exit 0
++ work/old/copilot/plugins/guarded/hooks/hooks.json
+| {
+|   "version": 1,
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "type": "command",
+|         "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\"",
+|         "timeout": 5,
+|         "matcher": "Bash|Edit"
+|       }
+|     ],
+|     "PostToolUseFailure": [
+|       {
+|         "type": "command",
+|         "command": "echo failed"
+|       }
+|     ],
+|     "Notification": [
+|       {
+|         "type": "command",
+|         "command": "echo note"
+|       }
+|     ]
+|   }
+| }
++ work/old/copilot/plugins/guarded/hooks/live/register.js
+| export default function register() {}
++ work/old/copilot/plugins/guarded/plugin.json
+| {
+|   "name": "guarded",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme"
+|   },
+|   "hooks": "./hooks/hooks.json"
+| }
++ work/old/cursor/.cursor-plugin/marketplace.json
+| {
+|   "name": "guarded",
+|   "owner": {
+|     "name": "Acme"
+|   },
+|   "plugins": [
+|     {
+|       "name": "guarded",
+|       "source": "plugins/guarded",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/old/cursor/plugins/guarded/.cursor-plugin/plugin.json
+| {
+|   "name": "guarded",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme"
+|   }
+| }
++ work/old/cursor/plugins/guarded/hooks/guard.sh (executable)
+| #!/bin/sh
+| exit 0
++ work/old/cursor/plugins/guarded/hooks/hooks.json
+| {
+|   "version": 1,
+|   "hooks": {
+|     "preToolUse": [
+|       {
+|         "command": "\"${CURSOR_PLUGIN_ROOT}/hooks/guard.sh\"",
+|         "timeout": 5,
+|         "matcher": "Shell|Write"
+|       }
+|     ],
+|     "postToolUseFailure": [
+|       {
+|         "command": "echo failed"
+|       }
+|     ]
+|   }
+| }
++ work/old/cursor/plugins/guarded/hooks/live/register.js
+| export default function register() {}
++ work/old/opencode/weft-marketplace.json
+| {
+|   "name": "guarded",
+|   "owner": {
+|     "name": "Acme",
+|     "namespace": "com.acme"
+|   },
+|   "plugins": [
+|     {
+|       "name": "guarded",
+|       "source": "./plugins/guarded",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
+
+$ weft build plugin --target claude --out new --harness claude@2.1.300
+exit 0
+-- stdout
+| Built com.acme/guarded -> new/
+|   claude: 5 files (catalog at new/claude)
++ work/new/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "guarded",
+|   "owner": {
+|     "name": "Acme"
+|   },
+|   "plugins": [
+|     {
+|       "name": "guarded",
+|       "source": "./plugins/guarded",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/new/claude/plugins/guarded/.claude-plugin/plugin.json
+| {
+|   "name": "guarded",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme"
+|   }
+| }
++ work/new/claude/plugins/guarded/hooks/guard.sh (executable)
+| #!/bin/sh
+| exit 0
++ work/new/claude/plugins/guarded/hooks/hooks.json
+| {
+|   "modules": [
+|     "./live/register.js"
+|   ],
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash|Edit",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\"",
+|             "timeout": 5
+|           }
+|         ]
+|       }
+|     ],
+|     "PostToolUseFailure": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "echo failed"
+|           }
+|         ]
+|       }
+|     ],
+|     "Notification": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "echo note"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/new/claude/plugins/guarded/hooks/live/register.js
+| export default function register() {}

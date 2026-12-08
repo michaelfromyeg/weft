@@ -10,7 +10,7 @@ use crate::core::diagnostics::Result;
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, MarketplaceSupport,
     PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir, dot_relative,
-    json_file, strings,
+    hooks_file, json_file, place_hook, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -62,6 +62,40 @@ fn copy_file_or_dir(
         )]);
     }
     copy_dir(ctx, reference, dest_prefix, kind)
+}
+
+/// Canonical hook groups as Copilot's hooks file: one flat handler list per event,
+/// each `{type, command, timeout?, matcher?}`. PascalCase event names keep Claude
+/// Code's (VS Code-compatible) payloads
+/// (docs.github.com/en/copilot/reference/hooks-configuration, Dec 2026).
+fn copilot_events(groups: Vec<(String, Value)>) -> Map<String, Value> {
+    let mut events = Map::new();
+    for (event, group) in groups {
+        let matcher = group.get("matcher").cloned();
+        let handlers = group
+            .get("hooks")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let list = events
+            .entry(event)
+            .or_insert_with(|| Value::Array(Vec::new()));
+        for handler in handlers {
+            let mut entry = Map::new();
+            for key in ["type", "command", "timeout"] {
+                if let Some(v) = handler.get(key) {
+                    entry.insert(key.into(), v.clone());
+                }
+            }
+            if let Some(m) = &matcher {
+                entry.insert("matcher".into(), m.clone());
+            }
+            if let Value::Array(list) = list {
+                list.push(Value::Object(entry));
+            }
+        }
+    }
+    events
 }
 
 impl HarnessAdapter for Copilot {
@@ -121,13 +155,7 @@ impl HarnessAdapter for Copilot {
                 ".md",
                 ArtifactKind::Command,
             ),
-            "hook" => copy_file_or_dir(
-                ctx,
-                reference,
-                &format!("hooks/{leaf}"),
-                ".md",
-                ArtifactKind::Hook,
-            ),
+            "hook" => place_hook(ctx, reference),
             // A verbatim provenance copy; the runnable config goes inline in plugin.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
             "passthrough" => Ok(vec![Artifact {
@@ -154,17 +182,31 @@ impl HarnessAdapter for Copilot {
         if let Some(d) = plugin.description.as_ref().filter(|d| !d.is_empty()) {
             manifest.insert("description".into(), d.clone().into());
         }
-        let servers = crate::kit::mcp::servers(plugin, ctx, |s| Some(mcp::run_config(s)));
+        let servers = crate::kit::mcp::servers(ctx, |s| Some(mcp::run_config(s)));
         if !servers.is_empty() {
             manifest.insert("mcpServers".into(), Value::Object(servers));
         }
         // At the plugin root, one of Copilot's four search locations (.plugin/, root,
         // .github/plugin/, .claude-plugin/).
-        Ok(vec![Artifact::new(
+        crate::kit::warn_mods_unsupported(ctx, "Copilot")?;
+        let hooks = hooks_file(ctx, copilot_events, &[("version", json!(1))])?;
+        if hooks.is_some() {
+            manifest.insert("hooks".into(), "./hooks/hooks.json".into());
+            if ctx
+                .hook_groups()?
+                .iter()
+                .any(|(_, g)| crate::json::to_js_string(g).contains("CLAUDE_PLUGIN_ROOT"))
+            {
+                ctx.warn("a hook command uses ${CLAUDE_PLUGIN_ROOT}, and Copilot's docs don't say whether its plugin hooks set it");
+            }
+        }
+        let mut artifacts = vec![Artifact::new(
             "plugin.json",
             json_file(&Value::Object(manifest)),
             ArtifactKind::Manifest,
-        )])
+        )];
+        artifacts.extend(hooks);
+        Ok(artifacts)
     }
 
     fn emit_catalog(&self, marketplace: &ResolvedMarketplace) -> Vec<Artifact> {

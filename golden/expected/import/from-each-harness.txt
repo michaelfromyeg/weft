@@ -7,7 +7,9 @@ exit 0
 |   codex: 11 files (catalog at .weft-out/codex)
 |   cursor: 9 files (catalog at .weft-out/cursor)
 |   copilot: 9 files (catalog at .weft-out/copilot)
-|   opencode: 9 files (catalog at .weft-out/opencode)
+|   opencode: 8 files (catalog at .weft-out/opencode)
+-- stderr
+|   warn  opencode: OpenCode has no command hooks (its plugins are JavaScript modules); hooks left out
 + work/.weft-out/codex/.agents/plugins/marketplace.json
 | {
 |   "name": "dots",
@@ -69,16 +71,41 @@ exit 0
 | argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
-+ work/.weft-out/codex/plugins/dots/hooks/agent-env.json
++ work/.weft-out/codex/plugins/dots/hooks/hooks.json
 | {
 |   "hooks": {
 |     "SessionStart": [
-|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           }
+|         ]
+|       }
 |     ],
 |     "PreToolUse": [
-|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
 |     ],
-|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
+|           }
+|         ]
+|       }
+|     ]
 |   }
 | }
 + work/.weft-out/codex/plugins/dots/mcp/tldraw/server.json
@@ -152,16 +179,30 @@ exit 0
 | argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
-+ work/.weft-out/copilot/plugins/dots/hooks/agent-env.md
++ work/.weft-out/copilot/plugins/dots/hooks/hooks.json
 | {
+|   "version": 1,
 |   "hooks": {
 |     "SessionStart": [
-|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/agent-env",
+|         "timeout": 10
+|       }
 |     ],
 |     "PreToolUse": [
-|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/guard",
+|         "matcher": "Bash"
+|       }
 |     ],
-|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
+|     "Stop": [
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/notify"
+|       }
+|     ]
 |   }
 | }
 + work/.weft-out/copilot/plugins/dots/mcp/tldraw/server.json
@@ -213,7 +254,8 @@ exit 0
 |         "*"
 |       ]
 |     }
-|   }
+|   },
+|   "hooks": "./hooks/hooks.json"
 | }
 + work/.weft-out/copilot/plugins/dots/skills/greet/SKILL.md
 | ---
@@ -277,16 +319,27 @@ exit 0
 | argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
-+ work/.weft-out/cursor/plugins/dots/hooks/agent-env.json
++ work/.weft-out/cursor/plugins/dots/hooks/hooks.json
 | {
+|   "version": 1,
 |   "hooks": {
-|     "SessionStart": [
-|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
+|     "sessionStart": [
+|       {
+|         "command": "$HOME/bin/agent-env",
+|         "timeout": 10
+|       }
 |     ],
-|     "PreToolUse": [
-|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
+|     "preToolUse": [
+|       {
+|         "command": "$HOME/bin/guard",
+|         "matcher": "Shell"
+|       }
 |     ],
-|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
+|     "stop": [
+|       {
+|         "command": "$HOME/bin/notify"
+|       }
+|     ]
 |   }
 | }
 + work/.weft-out/cursor/plugins/dots/mcp/tldraw/server.json
@@ -373,18 +426,6 @@ exit 0
 |       ],
 |       "enabled": true
 |     }
-|   }
-| }
-+ work/.weft-out/opencode/plugins/dots/plugins/agent-env.json
-| {
-|   "hooks": {
-|     "SessionStart": [
-|       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
-|     ],
-|     "PreToolUse": [
-|       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/bin/guard" }] }
-|     ],
-|     "Stop": [{ "hooks": [{ "type": "command", "command": "$HOME/bin/notify" }] }]
 |   }
 | }
 + work/.weft-out/opencode/plugins/dots/skills/greet/SKILL.md

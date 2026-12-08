@@ -39,7 +39,9 @@ trust:                          # optional
 
 A component's fully-qualified id is `{owner.namespace}/{plugin.name}:{leaf}`, for example
 `com.acme/sample-plugin:code-review`. The `leaf` is the basename of the component
-path. When a leaf is unique it is also usable bare (e.g. `/code-review`).
+path, minus a known extension; a hook script keeps its whole path
+(`hooks/guard.sh`), since hook files often share names. When a leaf is unique it is
+also usable bare (e.g. `/code-review`).
 
 ### Component kinds
 
@@ -104,11 +106,25 @@ translate event names for harnesses that spell them differently.
       { "hooks": [{ "type": "command", "command": "$HOME/bin/agent-env", "timeout": 10 }] }
     ],
     "PreToolUse": [
-      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "guard.sh" }] }
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\"" }] }
     ]
   }
 }
 ```
+
+A build merges every hooks file into one `hooks/hooks.json` in the target's own format:
+Claude Code's and Codex's as above, Cursor's (`version: 1`, camelCase events, Cursor's
+tool names, `${CURSOR_PLUGIN_ROOT}`), Copilot's (`version: 1`, a flat handler list per
+event). An event a harness doesn't have is left out with a warning; OpenCode has no
+command hooks at all.
+
+A hook that points at anything else (a script, or a directory of them) is a file the
+hooks run. It is placed at its own path in the plugin, so a command reaches it at
+`${CLAUDE_PLUGIN_ROOT}/<path>`.
+
+A hooks file may also list `modules`: Claude Code mods, JavaScript modules relative to
+the hooks file that run inside Claude Code. Only the Claude Code adapter writes them,
+and only for Claude Code 2.1.287 or later.
 
 ### Instructions components
 
@@ -181,6 +197,9 @@ plugins:
     tags: [code, quality]
 allow_dependencies_on: [com.acme, com.partner]   # permitted external namespaces
 ```
+
+In a skills-only target (Zed, Gemini CLI, Amp, Aider), every plugin's skills share one
+directory, so of two plugins' skills with the same name only the first is placed.
 
 ## `cases.yaml` (evals)
 

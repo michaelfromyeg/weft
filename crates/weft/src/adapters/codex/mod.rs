@@ -14,7 +14,8 @@ use crate::core::diagnostics::{Error, Result};
 use crate::kit::frontmatter::{self, Frontmatter};
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, MarketplaceSupport,
-    PluginCtx, ResolvedMarketplace, Scope, author, copy_dir, copy_file_or_dir, json_file, strings,
+    PluginCtx, ResolvedMarketplace, Scope, author, canonical_events, copy_dir, copy_file_or_dir,
+    hooks_file, json_file, place_hook, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -175,7 +176,8 @@ impl HarnessAdapter for Codex {
             "agent" => {
                 // Codex subagents are TOML files at agents/<leaf>.toml.
                 let md = ctx.read_string(reference)?;
-                let fm = frontmatter::parse(&md).map_err(|e| Error::msg(e.to_string()))?;
+                let fm = frontmatter::parse(&md)
+                    .map_err(|e| Error::msg(format!("{reference}: frontmatter: {e}")))?;
                 let name = string_field(Some(&fm), "name").unwrap_or(&leaf);
                 let description = string_field(Some(&fm), "description").unwrap_or("");
                 Ok(vec![Artifact::new(
@@ -193,9 +195,7 @@ impl HarnessAdapter for Codex {
             ),
             // Codex declares hooks in a `hooks/hooks.json` manifest; this per-hook
             // placement is best-effort and not wired into it.
-            "hook" => {
-                copy_file_or_dir(ctx, reference, &format!("hooks/{leaf}"), ArtifactKind::Hook)
-            }
+            "hook" => place_hook(ctx, reference),
             // A verbatim provenance copy; the runnable config goes into .mcp.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
             "passthrough" => Ok(vec![Artifact {
@@ -212,7 +212,7 @@ impl HarnessAdapter for Codex {
     }
 
     fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
-        let servers = crate::kit::mcp::servers(plugin, ctx, |s| Some(mcp::run_config(s)));
+        let servers = crate::kit::mcp::servers(ctx, |s| Some(mcp::run_config(s)));
         let has_skills = plugin.components.iter().any(|c| c.kind() == "skill");
         let description = plugin.description.as_deref().filter(|d| !d.is_empty());
 
@@ -255,6 +255,11 @@ impl HarnessAdapter for Codex {
                 ArtifactKind::Manifest,
             ));
         }
+        // Codex loads a plugin's `hooks/hooks.json` in the canonical (Claude Code)
+        // format, and sets CLAUDE_PLUGIN_ROOT for its commands (learn.chatgpt.com/docs/
+        // plugins/build, Dec 2026).
+        crate::kit::warn_mods_unsupported(ctx, "Codex")?;
+        artifacts.extend(hooks_file(ctx, canonical_events, &[])?);
         Ok(artifacts)
     }
 

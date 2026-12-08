@@ -15,5 +15,6 @@ exit 1
 |   error components[4].hook.hooks.Stop: Too small: expected array to have >=1 items
 |   error components[5].settings.permissions.mode: Invalid option: expected one of "ask"|"accept-edits"|"auto"|"bypass"
 |   error components[5].settings.permissions.allow.0.shell: a command prefix is literal words separated by single spaces, with no shell metacharacters
+|   error components[6].hook: a hooks file declares `hooks`, `modules` (Claude Code mods), or both
 |
 | com.me/bad: invalid

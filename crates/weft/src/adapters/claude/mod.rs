@@ -9,8 +9,8 @@ use serde_json::{Map, Value};
 use crate::core::diagnostics::Result;
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, MarketplaceSupport,
-    PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir, copy_file_or_dir,
-    dot_relative, insert_opt, json_file, strings,
+    PluginCtx, ResolvedMarketplace, Scope, author, canonical_events, catalog_plugin, copy_dir,
+    copy_file_or_dir, dot_relative, hooks_file, insert_opt, json_file, place_hook, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -98,9 +98,7 @@ impl HarnessAdapter for Claude {
                 &format!("commands/{leaf}"),
                 ArtifactKind::Command,
             ),
-            "hook" => {
-                copy_file_or_dir(ctx, reference, &format!("hooks/{leaf}"), ArtifactKind::Hook)
-            }
+            "hook" => place_hook(ctx, reference),
             // A verbatim provenance copy; the runnable config goes inline in plugin.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
             "passthrough" => Ok(vec![Artifact {
@@ -127,15 +125,28 @@ impl HarnessAdapter for Claude {
         if let Some(d) = plugin.description.as_ref().filter(|d| !d.is_empty()) {
             manifest.insert("description".into(), d.clone().into());
         }
-        let servers = mcp_servers(plugin, ctx);
+        let servers = mcp_servers(ctx);
         if !servers.is_empty() {
             manifest.insert("mcpServers".into(), Value::Object(servers));
         }
-        Ok(vec![Artifact::new(
+        let mut artifacts = vec![Artifact::new(
             ".claude-plugin/plugin.json",
             json_file(&Value::Object(manifest)),
             ArtifactKind::Manifest,
-        )])
+        )];
+        // Mods arrived in Claude Code 2.1.287 (its CHANGELOG: "Added Claude Mods").
+        let modules = ctx.hook_modules()?;
+        let mut top = Vec::new();
+        if !modules.is_empty() && ctx.harness_has("mods (hooks modules)", "Claude Code", "2.1.287")
+        {
+            let from_hooks: Vec<Value> = modules
+                .iter()
+                .map(|m| format!("./{}", path::relative("hooks", m)).into())
+                .collect();
+            top.push(("modules", Value::Array(from_hooks)));
+        }
+        artifacts.extend(hooks_file(ctx, canonical_events, &top)?);
+        Ok(artifacts)
     }
 
     fn emit_catalog(&self, marketplace: &ResolvedMarketplace) -> Vec<Artifact> {
@@ -169,6 +180,6 @@ impl HarnessAdapter for Claude {
 }
 
 /// Every MCP component's runnable config, keyed by server name.
-pub fn mcp_servers(plugin: &Plugin, ctx: &PluginCtx) -> Map<String, Value> {
-    crate::kit::mcp::servers(plugin, ctx, |server| Some(mcp::run_config(server)))
+pub fn mcp_servers(ctx: &PluginCtx) -> Map<String, Value> {
+    crate::kit::mcp::servers(ctx, |server| Some(mcp::run_config(server)))
 }

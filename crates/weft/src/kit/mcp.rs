@@ -5,7 +5,6 @@
 use serde_json::{Map, Value};
 
 use super::PluginCtx;
-use crate::schema::Plugin;
 
 /// The short server key harnesses use: the part after the reverse-DNS namespace.
 pub fn server_name(server: &Value) -> String {
@@ -87,12 +86,11 @@ pub const NO_TRANSPORT: &str = "server.json declares no runnable transport";
 /// read or parse is skipped (validation already reported it), as is one `run_config`
 /// returns `None` for (where the TypeScript threw inside the same `try`).
 pub fn servers(
-    plugin: &Plugin,
     ctx: &PluginCtx,
     run_config: impl Fn(&Value) -> Option<Value>,
 ) -> Map<String, Value> {
     let mut servers = Map::new();
-    for c in plugin.components.iter().filter(|c| c.kind() == "mcp") {
+    for c in ctx.components().filter(|c| c.kind() == "mcp") {
         let Ok(text) = ctx.read_string(&format!("{}/server.json", c.reference())) else {
             continue;
         };

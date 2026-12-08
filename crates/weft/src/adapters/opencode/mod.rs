@@ -90,9 +90,15 @@ impl HarnessAdapter for Opencode {
                 &format!("commands/{leaf}"),
                 ArtifactKind::Command,
             ),
-            // OpenCode has no hooks dir: hooks and passthrough scripts are executable
-            // plugins in plugins/, placed disabled (spec §11).
-            "hook" | "passthrough" => Ok(vec![Artifact {
+            // OpenCode has no command hooks (its plugins are JavaScript modules), so
+            // neither the hooks nor the files they run have a place.
+            "hook" if reference.ends_with(".json") => {
+                ctx.warn("OpenCode has no command hooks (its plugins are JavaScript modules); hooks left out");
+                Ok(Vec::new())
+            }
+            "hook" => Ok(Vec::new()),
+            // A passthrough is an executable plugin in plugins/, placed disabled (spec §11).
+            "passthrough" => Ok(vec![Artifact {
                 passthrough: true,
                 executable: ctx.is_executable(reference),
                 ..Artifact::new(
@@ -109,8 +115,8 @@ impl HarnessAdapter for Opencode {
 
     /// Only the aggregated `mcp` block, which install merges into the user's existing
     /// opencode.json rather than replacing it.
-    fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
-        let servers = crate::kit::mcp::servers(plugin, ctx, mcp::run_config);
+    fn emit_manifest(&self, _plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
+        let servers = crate::kit::mcp::servers(ctx, mcp::run_config);
         if servers.is_empty() {
             return Ok(Vec::new());
         }

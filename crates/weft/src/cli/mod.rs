@@ -590,6 +590,15 @@ fn build(args: &BuildArgs) -> Result<()> {
 
     if has_marketplace_manifest(&dir) {
         let built = api::build_marketplace(&dir, &registry, &opts)?;
+        for plugin in &built.plugins {
+            if !plugin.diagnostics.items.is_empty() {
+                log::warn(&format!("{}:", plugin.id));
+                report::print_diagnostics(&plugin.diagnostics.items);
+            }
+        }
+        for warning in &built.warnings {
+            log::warn(warning);
+        }
         report_harness(&built.harness_checks);
         if let Some(drift) = &built.drift {
             report_drift(drift, out);
@@ -1321,7 +1330,19 @@ fn eval(
     use crate::eval::{EvalFile, RunEvalOptions, compare_versions, discover_evals, run_eval};
     let registry = adapters::registry();
     let component = component.filter(|c| !c.is_empty());
-    let discovered: Vec<_> = discover_evals(dir)?
+    let all = discover_evals(dir)?;
+    if let Some(c) = component
+        && !all.is_empty()
+        && !all.iter().any(|d| d.component_leaf == c)
+    {
+        let names: Vec<&str> = all.iter().map(|d| d.component_leaf.as_str()).collect();
+        log::error(&format!(
+            "no component \"{c}\" with evals; components with evals: {}",
+            names.join(", ")
+        ));
+        exit(1);
+    }
+    let discovered: Vec<_> = all
         .into_iter()
         .filter(|d| component.is_none_or(|c| d.component_leaf == c))
         .collect();

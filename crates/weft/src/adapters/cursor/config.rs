@@ -28,14 +28,18 @@ use crate::kit::config::{
 };
 use crate::schema::{Component, TARGETS};
 
-/// Cursor's hooks.json event for a canonical (Claude Code) event: the same mapping
-/// Cursor applies when it runs Claude Code's own hooks. Notification and
-/// PermissionRequest have no Cursor event.
-/// Source: docs.grok.com/build/agents-window/reference/third-party-hooks (Dec 2026).
-fn cursor_event(event: &str) -> Option<&'static str> {
+/// Cursor's hooks.json event for a canonical (Claude Code) event: the mapping Cursor
+/// applies when it runs Claude Code's own hooks, plus the two native events with the
+/// same meaning that mapping predates (postToolUseFailure, subagentStart). Notification,
+/// PermissionRequest and Claude's other events have no Cursor event.
+/// Sources: docs.grok.com/build/agents-window/reference/third-party-hooks and
+/// docs.grok.com/build/agents-window/hooks, "Hook categories" (Dec 2026).
+pub fn cursor_event(event: &str) -> Option<&'static str> {
     Some(match event {
         "PreToolUse" => "preToolUse",
         "PostToolUse" => "postToolUse",
+        "PostToolUseFailure" => "postToolUseFailure",
+        "SubagentStart" => "subagentStart",
         "UserPromptSubmit" => "beforeSubmitPrompt",
         "Stop" => "stop",
         "SubagentStop" => "subagentStop",

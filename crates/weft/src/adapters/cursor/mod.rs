@@ -10,7 +10,7 @@ use crate::core::diagnostics::Result;
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, MarketplaceSupport,
     PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir, copy_file_or_dir,
-    json_file,
+    hooks_file, json_file, place_hook,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -37,6 +37,38 @@ impl Default for Cursor {
             },
         }
     }
+}
+
+/// Canonical hook groups as Cursor's plugin hooks: `{event: [{command, timeout?,
+/// matcher?}]}` with Cursor's event and tool names. Plugin hooks run from the plugin's
+/// install directory with CURSOR_PLUGIN_ROOT pointing at it, so a command's
+/// `${CLAUDE_PLUGIN_ROOT}` becomes `${CURSOR_PLUGIN_ROOT}`
+/// (docs.grok.com/build/agents-window/hooks, Dec 2026).
+fn cursor_events(groups: Vec<(String, Value)>, ctx: &PluginCtx) -> Map<String, Value> {
+    let mut events = Map::new();
+    for (event, group) in groups {
+        let Some(cursor) = config::cursor_event(&event) else {
+            ctx.warn(format!("Cursor has no {event} hook event; left out"));
+            continue;
+        };
+        let entries = config::cursor_hook_entries(&event, &group)
+            .into_iter()
+            .map(|mut entry| {
+                if let Some(Value::String(c)) = entry.get_mut("command") {
+                    *c = c
+                        .replace("${CLAUDE_PLUGIN_ROOT}", "${CURSOR_PLUGIN_ROOT}")
+                        .replace("$CLAUDE_PLUGIN_ROOT", "$CURSOR_PLUGIN_ROOT");
+                }
+                entry
+            });
+        if let Value::Array(list) = events
+            .entry(cursor)
+            .or_insert_with(|| Value::Array(Vec::new()))
+        {
+            list.extend(entries);
+        }
+    }
+    events
 }
 
 impl HarnessAdapter for Cursor {
@@ -90,9 +122,7 @@ impl HarnessAdapter for Cursor {
                 &format!("commands/{leaf}"),
                 ArtifactKind::Command,
             ),
-            "hook" => {
-                copy_file_or_dir(ctx, reference, &format!("hooks/{leaf}"), ArtifactKind::Hook)
-            }
+            "hook" => place_hook(ctx, reference),
             // A verbatim provenance copy; the runnable config goes inline in plugin.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
             "passthrough" => Ok(vec![Artifact {
@@ -119,15 +149,22 @@ impl HarnessAdapter for Cursor {
         if let Some(d) = plugin.description.as_ref().filter(|d| !d.is_empty()) {
             manifest.insert("description".into(), d.clone().into());
         }
-        let servers = crate::kit::mcp::servers(plugin, ctx, |s| Some(mcp::run_config(s)));
+        let servers = crate::kit::mcp::servers(ctx, |s| Some(mcp::run_config(s)));
         if !servers.is_empty() {
             manifest.insert("mcpServers".into(), Value::Object(servers));
         }
-        Ok(vec![Artifact::new(
+        let mut artifacts = vec![Artifact::new(
             ".cursor-plugin/plugin.json",
             json_file(&Value::Object(manifest)),
             ArtifactKind::Manifest,
-        )])
+        )];
+        crate::kit::warn_mods_unsupported(ctx, "Cursor")?;
+        artifacts.extend(hooks_file(
+            ctx,
+            |groups| cursor_events(groups, ctx),
+            &[("version", json!(1))],
+        )?);
+        Ok(artifacts)
     }
 
     fn emit_catalog(&self, marketplace: &ResolvedMarketplace) -> Vec<Artifact> {

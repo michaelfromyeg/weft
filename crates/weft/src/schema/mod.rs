@@ -145,11 +145,15 @@ impl Component {
 
     /// The leaf name in `{namespace}/{plugin}:{leaf}`: the basename of the path, minus
     /// a known extension. Nested instructions keep their directory, since many share a
-    /// file name.
+    /// file name; so do the files hooks run (`hooks/guard.sh`), which are placed at
+    /// their own path and often share a name with the hooks file or each other.
     pub fn leaf_name(&self) -> String {
         let reference = self.reference();
         if !self.instructions_dir().is_empty() {
             return strip_suffix_ci(reference, ".md").to_string();
+        }
+        if self.kind() == "hook" && !reference.ends_with(".json") {
+            return crate::path::normalize(reference.trim_end_matches('/'));
         }
         let base = reference
             .split('/')
@@ -390,6 +394,17 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plugin.id(), "com.me/p");
+    }
+
+    #[test]
+    fn a_hook_script_keeps_its_path_as_its_leaf() {
+        let c = Component(
+            json!({ "hook": "hooks/hooks.sh" })
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        assert_eq!(c.leaf_name(), "hooks/hooks.sh");
     }
 
     #[test]

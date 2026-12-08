@@ -41,6 +41,9 @@ exit 0
 -- stdout
 | Built marketplace messy (1 plugins) -> again/
 |   claude: 3 files
+-- stderr
+| com.imported/tools:
+|   warn  components[0].skill: description is very short; harnesses route on it -- make it specific
 + work/again/claude/.claude-plugin/marketplace.json
 | {
 |   "name": "messy",

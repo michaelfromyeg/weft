@@ -134,6 +134,7 @@ pub fn compile<'r>(
     registry: &'r crate::adapters::Registry,
     targets: Option<&[String]>,
     only: Option<&[String]>,
+    versions: &std::collections::HashMap<String, String>,
 ) -> Result<CompileResult<'r>> {
     let pass = static_pass(&fb)?;
     let StaticPass {
@@ -204,6 +205,9 @@ pub fn compile<'r>(
             plugin: &plugin,
             fb: &fb,
             reverse_aliases: reverse_aliases.clone(),
+            target: adapter.target(),
+            harness_version: versions.get(target).cloned(),
+            warnings: Default::default(),
         };
         let mut artifacts = Vec::new();
         for rc in &selected {
@@ -227,6 +231,9 @@ pub fn compile<'r>(
                 component_id: id.clone(),
                 artifact,
             });
+        }
+        for warning in ctx.warnings.take() {
+            diagnostics.warn(target, warning);
         }
         outputs.push(TargetOutput {
             target: adapter.target(),

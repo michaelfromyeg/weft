@@ -55,10 +55,14 @@
           "additionalProperties": false
         }
       }
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   },
-  "required": [
-    "hooks"
-  ],
   "additionalProperties": false
 }

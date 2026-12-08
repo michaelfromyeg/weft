@@ -180,6 +180,11 @@ fn validate_hooks_file(
         for issue in issues {
             diags.error(&issue_location(location, "hook", &issue), issue.message);
         }
+    } else if raw.get("hooks").is_none() && raw.get("modules").is_none() {
+        diags.error(
+            &format!("{location}.hook"),
+            "a hooks file declares `hooks`, `modules` (Claude Code mods), or both",
+        );
     }
 }
 
