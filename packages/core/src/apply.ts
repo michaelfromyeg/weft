@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   cpSync,
@@ -18,6 +19,7 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type {
+  ApplyScope,
   ConfigAdapter,
   ConfigCtx,
   ConfigFormat,
@@ -30,7 +32,6 @@ import {
   type Component,
   type ComponentKind,
   refOf,
-  type Scope,
   type Target,
   targetsOf,
 } from "@michaelfromyeg/weft-schema";
@@ -57,6 +58,8 @@ export interface ApplySkip {
   component: string;
   kind: ComponentKind;
   target: Target;
+  /** Why, when the harness has a place but apply held back (a local file git doesn't ignore). */
+  reason?: string;
 }
 
 /** A placement held back because the installed harness is older than it needs. */
@@ -85,10 +88,17 @@ export interface ApplyOptions {
   adapters: readonly ConfigAdapter[];
   /** Restrict to these targets; default = every adapter given. */
   targets?: Target[];
-  /** User config (default) or a project's own config. */
-  scope?: Scope;
+  /** User config (default), a project's committed config, or one developer's config for a project. */
+  scope?: ApplyScope;
   /** The directory to apply into: default $HOME for the user scope, the cwd for a project. */
   base?: string;
+  /** The user's home directory; default os.homedir(). */
+  home?: string;
+  /**
+   * Apply only these components (leaf names). Remembered in the ledger, so a
+   * later apply without it keeps the same selection; default = all.
+   */
+  only?: string[];
   /** Compute and return the actions without touching disk. */
   dryRun?: boolean;
   /** The machine being applied to; default = this process's OS, with no Windows home. */
@@ -105,7 +115,7 @@ export interface ApplyOptions {
 export interface UnapplyOptions {
   /** The source id (`{namespace}/{name}`) to remove everything for. */
   id: string;
-  scope?: Scope;
+  scope?: ApplyScope;
   base?: string;
   dryRun?: boolean;
 }
@@ -129,14 +139,26 @@ type LedgerRecord =
  */
 interface Ledger {
   version: 1;
-  sources: Record<string, { placements: LedgerRecord[] }>;
+  sources: Record<string, { placements: LedgerRecord[]; only?: string[] }>;
 }
 
 /** The ledger, relative to the base. In a project, commit it with the files it lists. */
 export const LEDGER_FILE = join(".weft", "applied.json");
 
+/** The local scope's ledger: one developer's placements, kept out of git. */
+const LOCAL_LEDGER_FILE = join(".weft", "applied.local.json");
+
+const ledgerFile = (scope: ApplyScope): string =>
+  scope === "local" ? LOCAL_LEDGER_FILE : LEDGER_FILE;
+
+/** Where one apply records what it placed. */
+interface LedgerLocation {
+  base: string;
+  scope: ApplyScope;
+}
+
 /** The directory a scope applies into when the caller doesn't name one. */
-export function defaultBase(scope: Scope = "user"): string {
+export function defaultBase(scope: ApplyScope = "user"): string {
   return scope === "user" ? homedir() : process.cwd();
 }
 
@@ -149,6 +171,7 @@ export function defaultBase(scope: Scope = "user"): string {
 export function apply(opts: ApplyOptions): ApplyResult {
   const scope = opts.scope ?? "user";
   const base = opts.base ?? defaultBase(scope);
+  const where = { base, scope };
   const fb = loadPlugin(opts.pluginDir);
   const pass = staticPass(fb);
   if (pass.diagnostics.hasErrors)
@@ -157,7 +180,11 @@ export function apply(opts: ApplyOptions): ApplyResult {
   const link = scope === "project" && isWithin(realLocation(fb.root), realLocation(base));
   const wanted = opts.targets ? new Set(opts.targets) : null;
   const targets = opts.adapters.map((a) => a.target).filter((t) => !wanted || wanted.has(t));
-  const ctx = configCtx(fb, { scope, link, targets }, opts.platform ?? { os: currentOs() });
+  const home = opts.home ?? homedir();
+  const run = { scope, base, home, link, targets };
+  const ctx = configCtx(fb, run, opts.platform ?? { os: currentOs() });
+  const only = opts.only ?? readLedger(where).sources[pass.id]?.only;
+  const selected = selectComponents(pass.resolved, only, opts.only !== undefined);
   const sources = sourceFiles(fb, pass.resolved);
   const placements: Placement[] = [];
   const skipped: ApplySkip[] = [];
@@ -172,7 +199,7 @@ export function apply(opts: ApplyOptions): ApplyResult {
     );
     if (check) harnesses.push(check);
     const installed = check?.version ?? null;
-    for (const rc of pass.resolved) {
+    for (const rc of selected) {
       if (!targetsOf(rc.component, ALL_TARGETS).includes(adapter.target)) continue;
       const placed = adapter.place(rc.component, ctx);
       if (placed.length === 0)
@@ -204,6 +231,15 @@ export function apply(opts: ApplyOptions): ApplyResult {
           }
           continue;
         }
+        if (p.gitIgnoredOnly && !isGitIgnored(path, base)) {
+          skipped.push({
+            component: rc.id,
+            kind: rc.kind,
+            target: adapter.target,
+            reason: `${relative(base, path)} isn't git-ignored, so a per-developer change would be committed`,
+          });
+          continue;
+        }
         if (installed && p.minVersion && semver.lt(installed, p.minVersion)) {
           versionSkips.push({
             component: rc.id,
@@ -220,7 +256,13 @@ export function apply(opts: ApplyOptions): ApplyResult {
   }
 
   if (opts.strict) failOnVersionProblems(harnesses, versionSkips);
-  const actions = reconcile(pass.id, uniquePlacements(placements), base, opts.dryRun === true);
+  const actions = reconcile(
+    pass.id,
+    uniquePlacements(placements),
+    where,
+    opts.dryRun === true,
+    only,
+  );
   return { id: pass.id, actions, skipped, harnesses, versionSkips };
 }
 
@@ -244,12 +286,50 @@ function failOnVersionProblems(harnesses: HarnessCheck[], skips: VersionSkip[]):
 
 /** Remove everything a source's earlier applies placed. */
 export function unapply(opts: UnapplyOptions): ApplyAction[] {
-  return reconcile(opts.id, [], opts.base ?? defaultBase(opts.scope), opts.dryRun === true);
+  const scope = opts.scope ?? "user";
+  const where = { base: opts.base ?? defaultBase(scope), scope };
+  return reconcile(opts.id, [], where, opts.dryRun === true);
 }
 
-/** The source ids the ledger in `base` tracks. */
-export function appliedSources(base: string = defaultBase()): string[] {
-  return Object.keys(readLedger(base).sources).sort();
+/** The source ids the ledger in `base` tracks for a scope. */
+export function appliedSources(base: string = defaultBase(), scope: ApplyScope = "user"): string[] {
+  return Object.keys(readLedger({ base, scope }).sources).sort();
+}
+
+/**
+ * The components `only` names. A name passed now must exist; a remembered one
+ * the plugin has since dropped is ignored.
+ */
+function selectComponents<T extends { leaf: string }>(
+  resolved: T[],
+  only: string[] | undefined,
+  explicit: boolean,
+): T[] {
+  if (!only) return resolved;
+  const unknown = only.filter((leaf) => !resolved.some((rc) => rc.leaf === leaf));
+  if (explicit && unknown.length > 0) {
+    throw new CompileError("unknown component", [
+      {
+        severity: "error",
+        where: "only",
+        message: `no component named ${unknown.join(", ")}; available: ${resolved.map((r) => r.leaf).join(", ")}`,
+      },
+    ]);
+  }
+  return resolved.filter((rc) => only.includes(rc.leaf));
+}
+
+/**
+ * True when git ignores `path` in the checkout `base` is in. A tracked file
+ * isn't ignored, even if a pattern matches it; outside a checkout, nothing is.
+ */
+function isGitIgnored(path: string, base: string): boolean {
+  try {
+    execFileSync("git", ["check-ignore", "-q", path], { cwd: base, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function loadPlugin(dir: string): FetchedPlugin {
@@ -305,7 +385,7 @@ function isWithin(path: string, dir: string): boolean {
 
 function configCtx(
   fb: FetchedPlugin,
-  run: Pick<ConfigCtx, "scope" | "link" | "targets">,
+  run: Pick<ConfigCtx, "scope" | "base" | "home" | "link" | "targets">,
   platform: Platform,
 ): ConfigCtx {
   return {
@@ -392,8 +472,15 @@ function toRecord(p: Placement): LedgerRecord {
 }
 
 /** Bring one source's placements in `base` to `desired`, then update the ledger. */
-function reconcile(id: string, desired: Placement[], base: string, dryRun: boolean): ApplyAction[] {
-  const ledger = readLedger(base);
+function reconcile(
+  id: string,
+  desired: Placement[],
+  where: LedgerLocation,
+  dryRun: boolean,
+  only?: string[],
+): ApplyAction[] {
+  const { base } = where;
+  const ledger = readLedger(where);
   const previous = ledger.sources[id]?.placements ?? [];
   const previousIds = new Set(previous.map(placementId));
   const desiredIds = new Set(desired.map(placementId));
@@ -415,9 +502,9 @@ function reconcile(id: string, desired: Placement[], base: string, dryRun: boole
   actions.push(...editConfigFiles(desired, stale, previousIds, io));
 
   if (!dryRun) {
-    if (owned.length === 0) delete ledger.sources[id];
-    else ledger.sources[id] = { placements: owned.map(toRecord) };
-    writeLedger(base, ledger);
+    if (owned.length === 0 && !only) delete ledger.sources[id];
+    else ledger.sources[id] = { placements: owned.map(toRecord), ...(only ? { only } : {}) };
+    writeLedger(where, ledger);
   }
   return actions;
 }
@@ -470,12 +557,7 @@ const REAL_IO: Io = {
     pruneEmptyDirs(dirname(path), base);
   },
   backup(path, base) {
-    // Backups are local safety copies, never part of a project's commit.
-    const ignore = join(base, ".weft", ".gitignore");
-    if (!existsSync(ignore)) {
-      mkdirSync(dirname(ignore), { recursive: true });
-      writeFileSync(ignore, "backup/\n");
-    }
+    ignoreLocalState(base);
     const dest = join(base, ".weft", "backup", relative(base, path));
     mkdirSync(dirname(dest), { recursive: true });
     cpSync(path, dest, { recursive: true, verbatimSymlinks: true });
@@ -671,9 +753,23 @@ function editConfigFiles(
   return actions;
 }
 
-/** Read the ledger in `base`, with every path made absolute. */
-function readLedger(base: string): Ledger {
-  const path = join(base, LEDGER_FILE);
+/**
+ * Backups and the local scope's ledger are one developer's state, never part
+ * of a project's commit.
+ */
+function ignoreLocalState(base: string): void {
+  const ignore = join(base, ".weft", ".gitignore");
+  const wanted = ["backup/", "applied.local.json"];
+  const lines = existsSync(ignore) ? readFileSync(ignore, "utf8").split("\n").filter(Boolean) : [];
+  const missing = wanted.filter((l) => !lines.includes(l));
+  if (missing.length === 0) return;
+  mkdirSync(dirname(ignore), { recursive: true });
+  writeFileSync(ignore, `${[...lines, ...missing].join("\n")}\n`);
+}
+
+/** Read the ledger for a scope in `base`, with every path made absolute. */
+function readLedger({ base, scope }: LedgerLocation): Ledger {
+  const path = join(base, ledgerFile(scope));
   if (!existsSync(path)) return { version: 1, sources: {} };
   const stored = JSON.parse(readFileSync(path, "utf8")) as Ledger;
   for (const source of Object.values(stored.sources)) {
@@ -682,16 +778,18 @@ function readLedger(base: string): Ledger {
   return stored;
 }
 
-function writeLedger(base: string, ledger: Ledger): void {
+function writeLedger({ base, scope }: LedgerLocation, ledger: Ledger): void {
   const portable: Ledger = { version: 1, sources: {} };
-  for (const [id, { placements }] of Object.entries(ledger.sources).sort(([a], [b]) =>
+  for (const [id, { placements, only }] of Object.entries(ledger.sources).sort(([a], [b]) =>
     a.localeCompare(b),
   )) {
     portable.sources[id] = {
       placements: placements.map((r) => ({ ...r, path: ledgerPath(base, r.path) })),
+      ...(only ? { only } : {}),
     };
   }
-  const path = join(base, LEDGER_FILE);
+  if (scope === "local") ignoreLocalState(base);
+  const path = join(base, ledgerFile(scope));
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(portable, null, 2)}\n`);
 }

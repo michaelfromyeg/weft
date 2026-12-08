@@ -46,12 +46,13 @@ ARGUMENTS
 
 OPTIONS
 
-  `--scope="user"`    user (under $HOME) | project (a repo's .claude/, .mcp.json, AGENTS.md, ...)                           
-          `--into`    Directory to apply into (default: $HOME for user, the current directory for project)                  
-        `--target`    Comma-separated harnesses (default: all)                                                              
-       `--dry-run`    Show what would change; write nothing                                                                 
-         `--check`    Write nothing; exit 1 if applying would change anything (CI: generated config is stale or hand-edited)
-       `--harness`    Declare installed harness version(s), e.g. `codex@0.130` (comma-separated), instead of detecting them 
+  `--scope="user"`    user (under $HOME) | project (a repo's committed .claude/, .mcp.json, AGENTS.md, ...) | local (your own, uncommitted config for a repo: .claude/settings.local.json, Claude's local MCP servers, git-ignored files)
+          `--into`    Directory to apply into (default: $HOME for user, the current directory for project and local)                                                                                                                     
+          `--only`    Comma-separated components to apply (e.g. linear,postgres). Remembered, so a later apply keeps the selection                                                                                                       
+        `--target`    Comma-separated harnesses (default: all)                                                                                                                                                                           
+       `--dry-run`    Show what would change; write nothing                                                                                                                                                                              
+         `--check`    Write nothing; exit 1 if applying would change anything (CI: generated config is stale or hand-edited)                                                                                                             
+       `--harness`    Declare installed harness version(s), e.g. `codex@0.130` (comma-separated), instead of detecting them                                                                                                              
         `--strict`    Fail, writing nothing, if a harness is outside weft's verified range or too old for a component
 ```
 
@@ -258,9 +259,9 @@ ARGUMENTS
 
 OPTIONS
 
-       `--dry-run`    Show what would change; write nothing                                              
-  `--scope="user"`    user | project                                                                     
-          `--into`    Directory applied into (default: $HOME for user, the current directory for project)
+       `--dry-run`    Show what would change; write nothing                                                        
+  `--scope="user"`    user | project | local                                                                       
+          `--into`    Directory applied into (default: $HOME for user, the current directory for project and local)
 ```
 
 ## `weft uninstall`

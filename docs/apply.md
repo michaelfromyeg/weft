@@ -65,6 +65,36 @@ their glob and description modes.
 Antigravity and Claude Desktop are user scope only. Codex, pi and omp only read a
 project's config once you trust the project.
 
+## Local scope: one developer's config for a project
+
+Some config is personal: which MCP servers you run (a local database, a service only
+you have access to), a hook only you want. `--scope local` writes a plugin into a
+project's uncommitted config, and `--only` picks the components:
+
+```sh
+weft apply agents/mcp --scope local --only linear,postgres-localhost
+weft apply agents/mcp --scope local     # later: refresh the same selection
+weft unapply ai.acme/mcp --scope local  # remove them all
+```
+
+The selection is remembered in `.weft/applied.local.json`, which weft keeps out of git
+(through `.weft/.gitignore`); pass `--only` again to change it. Keep these components in
+their own plugin (here `agents/mcp/weft.yaml`), apart from the one the project scope
+applies.
+
+| kind           | Claude Code                                           | Codex, Cursor, pi, oh-my-pi |
+|----------------|-------------------------------------------------------|-----------------------------|
+| `mcp`          | `~/.claude.json` under `projects.<repo path>` (Claude's own local scope) | the project file, if git-ignored |
+| `hook` (.json) | `.claude/settings.local.json`                         | the project file, if git-ignored (Codex, Cursor) |
+| `instructions` | `CLAUDE.local.md`                                     | -                           |
+
+Only Claude has per-developer variants of its files. For the others, the local scope
+writes the project file (`.codex/config.toml`, `.cursor/mcp.json`, `.pi/mcp.json`,
+`.omp/mcp.json`, `.codex/hooks.json`, `.cursor/hooks.json`) only when git ignores it, and
+otherwise skips it with the reason, so a personal server never lands in a commit. Codex's
+`AGENTS.override.md` replaces `AGENTS.md` rather than adding to it, so local instructions
+have no Codex place. Cursor runs Claude's `settings.local.json` hooks too.
+
 ## Where things go (user scope)
 
 | kind           | Claude Code                       | Codex                                  | Cursor                       | pi                         | oh-my-pi                    | Antigravity                     | Claude Desktop |

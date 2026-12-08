@@ -1,5 +1,11 @@
-import type { Component, HookGroup, Plugin, Scope, Target } from "@michaelfromyeg/weft-schema";
-import { HooksFile, instructionsDirOf, refOf } from "@michaelfromyeg/weft-schema";
+import type {
+  Component,
+  ComponentKind,
+  HookGroup,
+  Plugin,
+  Target,
+} from "@michaelfromyeg/weft-schema";
+import { HooksFile, instructionsDirOf, kindOf, refOf } from "@michaelfromyeg/weft-schema";
 import type { HarnessCompat } from "./adapter";
 
 /**
@@ -16,8 +22,23 @@ import type { HarnessCompat } from "./adapter";
  */
 export type Placement = OwnedFile | OwnedLink | OwnedEntry | OwnedElement;
 
+/**
+ * Where apply writes: the user's own config (under $HOME), a project's
+ * committed config, or one developer's config for a project (`local`):
+ * uncommitted files such as `.claude/settings.local.json`, so each developer
+ * picks their own MCP servers, hooks and settings.
+ */
+export type ApplyScope = "user" | "project" | "local";
+
 /** Shared by every placement kind. */
 interface PlacementBase {
+  /**
+   * Place only if git ignores the file. For a local-scope placement in a
+   * project file the harness has no per-developer variant of (Codex's
+   * .codex/config.toml): written when the project keeps it out of git, and
+   * otherwise skipped and reported rather than leaking into a commit.
+   */
+  gitIgnoredOnly?: boolean;
   /**
    * The oldest harness version that reads this placement (e.g. pi's mcp.json
    * arrived in 0.99.0). When the installed harness is older, apply skips it
@@ -92,8 +113,11 @@ export interface Platform {
 
 export interface ConfigCtx {
   plugin: Plugin;
-  /** User config (under $HOME) or a project's config (under its root). */
-  scope: Scope;
+  scope: ApplyScope;
+  /** The absolute directory relative placement paths resolve against: $HOME, or the project root. */
+  base: string;
+  /** The user's home directory, for project placements that live in user files (Claude's local MCP servers). */
+  home: string;
   /**
    * Every target this apply writes for. A harness that also reads another's
    * config (Cursor runs Claude Code's hooks) uses it to avoid placing the same
@@ -168,6 +192,23 @@ export function placeAgentsMd(component: Component, ctx: ConfigCtx, userPath: st
   if (dir)
     return ctx.scope === "user" ? [] : [{ kind: "file", path: `${dir}/AGENTS.md`, contents }];
   return [{ kind: "file", path: ctx.scope === "user" ? userPath : "AGENTS.md", contents }];
+}
+
+/**
+ * Local-scope placements for a harness with no per-developer variant of its
+ * project files: `kinds` of component go where the project scope puts them,
+ * written only where git ignores the file; anything else has no local place.
+ */
+export function placeInIgnoredProjectFiles(
+  adapter: Pick<ConfigAdapter, "place">,
+  component: Component,
+  ctx: ConfigCtx,
+  kinds: readonly ComponentKind[],
+): Placement[] {
+  if (!kinds.includes(kindOf(component))) return [];
+  return adapter
+    .place(component, { ...ctx, scope: "project" })
+    .map((p) => ({ ...p, gitIgnoredOnly: true }));
 }
 
 /**

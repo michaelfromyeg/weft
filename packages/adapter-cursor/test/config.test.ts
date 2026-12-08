@@ -18,6 +18,8 @@ function ctxWith(
     plugin,
     scope: opts.scope ?? "project",
     link: opts.link ?? false,
+    base: "/work/repo",
+    home: "/home/me",
     targets: opts.targets ?? ["cursor"],
     platform: { os: "linux" },
     read: (rel) => Buffer.from(files[rel] ?? ""),

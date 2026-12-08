@@ -38,6 +38,49 @@ function placeMarkdown(ctx: ConfigCtx, component: Component, dir: string): Place
 }
 
 /**
+ * One developer's Claude Code config for a project: MCP servers in Claude's
+ * own "local" scope (~/.claude.json, under the project's path), hooks in
+ * .claude/settings.local.json, and instructions in CLAUDE.local.md. Claude
+ * reads none of skills, agents or commands from a local file.
+ */
+function placeLocal(component: Component, ctx: ConfigCtx): Placement[] {
+  const ref = refOf(component);
+  switch (kindOf(component)) {
+    case "mcp": {
+      const server = readMcpServer(ctx, ref);
+      if (!server) return [];
+      return [
+        {
+          kind: "entry",
+          path: `${ctx.home}/.claude.json`,
+          format: "json",
+          key: ["projects", ctx.base, "mcpServers", server.name],
+          value: claudeMcpEntry(server.launch),
+        },
+      ];
+    }
+    case "hook":
+      return hookPlacements(ctx, ref, ".claude/settings.local.json");
+    case "instructions":
+      if (instructionsDirOf(component)) return [];
+      return [{ kind: "file", path: "CLAUDE.local.md", contents: ctx.read(ref) }];
+    default:
+      return [];
+  }
+}
+
+function hookPlacements(ctx: ConfigCtx, ref: string, path: string): Placement[] {
+  if (!ref.endsWith(".json")) return [];
+  return readHookGroups(ctx, ref).map(([event, group]) => ({
+    kind: "element",
+    path,
+    format: "json",
+    key: ["hooks", event],
+    value: group,
+  }));
+}
+
+/**
  * Claude Code's config. User scope: ~/.claude/{skills,agents,commands},
  * ~/.claude/CLAUDE.md, MCP servers in ~/.claude.json (where `claude mcp add
  * --scope user` puts them), hooks in ~/.claude/settings.json. Project scope:
@@ -50,6 +93,7 @@ export const claudeConfig: ConfigAdapter = {
   name: "Claude Code",
   harness: CLAUDE_CODE,
   place(component, ctx) {
+    if (ctx.scope === "local") return placeLocal(component, ctx);
     const ref = refOf(component);
     switch (kindOf(component)) {
       case "skill":
@@ -83,14 +127,7 @@ export const claudeConfig: ConfigAdapter = {
         ];
       }
       case "hook":
-        if (!ref.endsWith(".json")) return [];
-        return readHookGroups(ctx, ref).map(([event, group]) => ({
-          kind: "element",
-          path: ".claude/settings.json",
-          format: "json",
-          key: ["hooks", event],
-          value: group,
-        }));
+        return hookPlacements(ctx, ref, ".claude/settings.json");
       default:
         return [];
     }

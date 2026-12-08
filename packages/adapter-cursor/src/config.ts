@@ -5,6 +5,7 @@ import {
   type Placement,
   placeAgentsMd,
   placeFile,
+  placeInIgnoredProjectFiles,
   placeTree,
   readHookGroups,
   readMcpServer,
@@ -101,6 +102,11 @@ export const cursorConfig: ConfigAdapter = {
   target: "cursor",
   name: "Cursor",
   place(component, ctx) {
+    // Cursor has no per-developer variant of mcp.json or hooks.json. A local
+    // Claude hook (settings.local.json) already reaches Cursor.
+    if (ctx.scope === "local") {
+      return placeInIgnoredProjectFiles(cursorConfig, component, ctx, ["mcp", "hook"]);
+    }
     const ref = refOf(component);
     const leaf = leafNameOf(component);
     switch (kindOf(component)) {

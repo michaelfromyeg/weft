@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -456,7 +457,7 @@ describe("apply: project scope", () => {
 
     apply({ pluginDir: placed, adapters: [claudeConfig], scope: "project", base: repo });
 
-    expect(read(join(repo, ".weft/.gitignore"))).toBe("backup/\n");
+    expect(read(join(repo, ".weft/.gitignore"))).toBe("backup/\napplied.local.json\n");
   });
 });
 
@@ -668,5 +669,138 @@ describe("apply: Cursor", () => {
       existsSync(join(repo, ".cursor/hooks.json")),
       readJson(join(repo, ".claude/settings.json")).hooks.Stop,
     ]).toEqual([false, [{ hooks: [{ type: "command", command: "scripts/check.sh" }] }]]);
+  });
+});
+
+describe("apply: local scope (one developer's config for a project)", () => {
+  const LINEAR = JSON.stringify({
+    name: "app.linear/linear",
+    description: "Linear issues.",
+    remotes: [{ type: "streamable-http", url: "https://mcp.linear.app/mcp" }],
+  });
+  const PG = JSON.stringify({
+    name: "com.me/postgres",
+    description: "Query the local database.",
+    command: "npx",
+    args: ["pg-mcp"],
+  });
+  const servers = () =>
+    plugin(["mcp: mcp/linear", "mcp: mcp/postgres"], {
+      "mcp/linear/server.json": LINEAR,
+      "mcp/postgres/server.json": PG,
+    });
+
+  it("puts a Claude MCP server in Claude's local scope, under the project's path", () => {
+    const repo = servers();
+    const home = tempDir("weft-home-");
+
+    apply({
+      pluginDir: repo,
+      adapters: [claudeConfig],
+      scope: "local",
+      base: repo,
+      home,
+      only: ["linear"],
+    });
+
+    expect(readJson(join(home, ".claude.json")).projects[repo].mcpServers).toEqual({
+      linear: { type: "http", url: "https://mcp.linear.app/mcp" },
+    });
+  });
+
+  it("remembers the selection, so a later apply refreshes the same servers", () => {
+    const repo = servers();
+    const home = tempDir("weft-home-");
+    apply({
+      pluginDir: repo,
+      adapters: [claudeConfig],
+      scope: "local",
+      base: repo,
+      home,
+      only: ["postgres"],
+    });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "local", base: repo, home });
+
+    expect(Object.keys(readJson(join(home, ".claude.json")).projects[repo].mcpServers)).toEqual([
+      "postgres",
+    ]);
+  });
+
+  it("keeps its ledger out of git", () => {
+    const repo = servers();
+    const home = tempDir("weft-home-");
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "local", base: repo, home });
+
+    expect([
+      existsSync(join(repo, ".weft/applied.json")),
+      read(join(repo, ".weft/.gitignore")),
+    ]).toEqual([false, "backup/\napplied.local.json\n"]);
+  });
+
+  it("writes Codex's .codex/config.toml when the project git-ignores it", () => {
+    const repo = servers();
+    writeFiles(repo, { ".gitignore": ".codex/config.toml\n" });
+    execFileSync("git", ["init", "-q"], { cwd: repo });
+
+    apply({
+      pluginDir: repo,
+      adapters: [codexConfig],
+      scope: "local",
+      base: repo,
+      only: ["postgres"],
+    });
+
+    expect(read(join(repo, ".codex/config.toml"))).toBe(
+      '[mcp_servers.postgres]\ncommand = "npx"\nargs = [ "pg-mcp" ]\n',
+    );
+  });
+
+  it("skips and explains a Codex server when .codex/config.toml would be committed", () => {
+    const repo = servers();
+    execFileSync("git", ["init", "-q"], { cwd: repo });
+
+    const res = apply({
+      pluginDir: repo,
+      adapters: [codexConfig],
+      scope: "local",
+      base: repo,
+      only: ["postgres"],
+    });
+
+    expect(res.skipped).toEqual([
+      {
+        component: "com.me/dots:postgres",
+        kind: "mcp",
+        target: "codex",
+        reason:
+          ".codex/config.toml isn't git-ignored, so a per-developer change would be committed",
+      },
+    ]);
+  });
+
+  it("puts a Claude hook in settings.local.json", () => {
+    const repo = plugin(["hook: hooks/agent-env.json"], { "hooks/agent-env.json": AGENT_ENV_HOOK });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "local", base: repo });
+
+    expect(readJson(join(repo, ".claude/settings.local.json")).hooks.SessionStart).toEqual([
+      { hooks: [{ type: "command", command: "$HOME/bin/agent-env", timeout: 10 }] },
+    ]);
+  });
+
+  it("rejects a component name the plugin doesn't have", () => {
+    const repo = servers();
+
+    expect(() =>
+      apply({
+        pluginDir: repo,
+        adapters: [claudeConfig],
+        scope: "local",
+        base: repo,
+        only: ["sentry"],
+      }),
+    ).toThrow("unknown component");
   });
 });

@@ -5,6 +5,7 @@ import {
   type Placement,
   placeAgentsMd,
   placeFile,
+  placeInIgnoredProjectFiles,
   placeTree,
   readMcpServer,
 } from "@michaelfromyeg/weft-adapter-kit";
@@ -66,6 +67,9 @@ export const piConfig: ConfigAdapter = {
   // Formats checked against pi 1.8.0's docs.
   harness: { name: "pi", versionCommand: "pi --version", range: ">=1.0.0 <2.0.0" },
   place(component, ctx) {
+    if (ctx.scope === "local") {
+      return placeInIgnoredProjectFiles(piConfig, component, ctx, ["mcp"]);
+    }
     const ref = refOf(component);
     const root = ctx.scope === "user" ? ".pi/agent" : ".pi";
     switch (kindOf(component)) {
@@ -100,6 +104,9 @@ export const ompConfig: ConfigAdapter = {
   // Formats checked against the omp 19.4 sources.
   harness: { name: "oh-my-pi", versionCommand: "omp --version", range: ">=19.0.0 <20.0.0" },
   place(component, ctx) {
+    if (ctx.scope === "local") {
+      return placeInIgnoredProjectFiles(ompConfig, component, ctx, ["mcp"]);
+    }
     const ref = refOf(component);
     const root = ctx.scope === "user" ? ".omp/agent" : ".omp";
     switch (kindOf(component)) {

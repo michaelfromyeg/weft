@@ -4,6 +4,7 @@ import {
   parseFrontmatter,
   placeAgentsMd,
   placeFile,
+  placeInIgnoredProjectFiles,
   placeTree,
   readHookGroups,
   readMcpServer,
@@ -41,6 +42,11 @@ export const codexConfig: ConfigAdapter = {
   name: "Codex",
   harness: CODEX_CLI,
   place(component, ctx) {
+    // Codex has no per-developer config file (no config.local.toml), and
+    // AGENTS.override.md replaces AGENTS.md rather than adding to it.
+    if (ctx.scope === "local") {
+      return placeInIgnoredProjectFiles(codexConfig, component, ctx, ["mcp", "hook"]);
+    }
     const ref = refOf(component);
     const leaf = leafNameOf(component);
     switch (kindOf(component)) {
