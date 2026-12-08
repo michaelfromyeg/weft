@@ -126,6 +126,16 @@ fn validate_mcp(
             "server.json declares no `packages`, `remotes`, or `command`",
         );
     }
+    if let Some(args) = field("args")
+        && !args
+            .as_array()
+            .is_some_and(|a| a.iter().all(Value::is_string))
+    {
+        diags.warn(
+            &at,
+            "server.json `args` should be an array of strings; harnesses may ignore it",
+        );
+    }
     check_description(&at, field("description"), diags);
 }
 

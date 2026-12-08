@@ -9,8 +9,7 @@ use serde_json::{Map, Value, json};
 
 use crate::kit::mcp::{NO_TRANSPORT, package_command, remote, remote_headers, truthy_field};
 
-/// `None` where the TypeScript threw (spreading `args` that isn't iterable), which
-/// skips the server.
+/// Always a config; the `Option` is the shape `kit::mcp::servers` takes.
 pub fn run_config(server: &Value) -> Option<Value> {
     // Unverified: OpenCode's docs only show npx examples; the uvx and docker runners
     // mirror the other adapters.
@@ -33,7 +32,7 @@ pub fn run_config(server: &Value) -> Option<Value> {
 
     if let Some(command) = truthy_field(server, "command") {
         let mut argv = vec![command.clone()];
-        argv.extend(spread(server.get("args"))?);
+        argv.extend(args(server.get("args")));
         let mut config = Map::new();
         config.insert("type".into(), "local".into());
         config.insert("command".into(), Value::Array(argv));
@@ -47,14 +46,13 @@ pub fn run_config(server: &Value) -> Option<Value> {
     Some(json!({ "type": "local", "command": ["echo", NO_TRANSPORT], "enabled": true }))
 }
 
-/// `...(value ?? [])`: an array's items, a string's characters, nothing for a missing
-/// value, and `None` for anything JavaScript can't spread.
-fn spread(value: Option<&Value>) -> Option<Vec<Value>> {
+/// A bare command's arguments: an array's items, or a lone string as one argument.
+/// Anything else is ignored (validation warns about it).
+fn args(value: Option<&Value>) -> Vec<Value> {
     match value {
-        None | Some(Value::Null) => Some(Vec::new()),
-        Some(Value::Array(items)) => Some(items.clone()),
-        Some(Value::String(s)) => Some(s.chars().map(|c| Value::String(c.into())).collect()),
-        Some(_) => None,
+        Some(Value::Array(items)) => items.clone(),
+        Some(Value::String(s)) => vec![Value::String(s.clone())],
+        _ => Vec::new(),
     }
 }
 
@@ -106,10 +104,18 @@ mod tests {
     }
 
     #[test]
-    fn a_bare_command_with_unspreadable_args_is_skipped() {
+    fn a_bare_command_keeps_its_server_when_args_isnt_a_list() {
         assert_eq!(
             run_config(&json!({ "command": "node", "args": { "a": 1 } })),
-            None
+            Some(json!({ "type": "local", "command": ["node"], "enabled": true }))
+        );
+    }
+
+    #[test]
+    fn a_string_args_is_one_argument() {
+        assert_eq!(
+            run_config(&json!({ "command": "node", "args": "server.js" })),
+            Some(json!({ "type": "local", "command": ["node", "server.js"], "enabled": true }))
         );
     }
 }

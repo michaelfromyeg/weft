@@ -175,3 +175,17 @@
       components: []
   steps:
     - weft: validate plugin
+
+- name: validate-mcp-args-not-a-list
+  files:
+    work/plugin/weft.yaml: |
+      name: p
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - mcp: mcp/node
+    work/plugin/mcp/node/server.json: |
+      { "name": "com.me/node", "description": "Runs a local Node MCP server for tests.", "command": "node", "args": "server.js" }
+  steps:
+    - weft: validate plugin
+    - weft: build plugin --target opencode --no-harness-check
