@@ -3,17 +3,21 @@ import {
   type ConfigCtx,
   type McpLaunch,
   type Placement,
+  placeAgentsMd,
+  placeFile,
+  placeInIgnoredProjectFiles,
   placeTree,
   readMcpServer,
 } from "@michaelfromyeg/weft-adapter-kit";
 import { type Component, kindOf, leafNameOf, refOf } from "@michaelfromyeg/weft-schema";
+import { ompSettings, piSettings } from "./settings";
 
 /** A single Markdown file placed as `<dir>/<leaf>.md`; anything else has no place. */
 function placeMarkdownFile(ctx: ConfigCtx, component: Component, dir: string): Placement[] {
   const files = ctx.files(refOf(component));
   const file = files.length === 1 ? files[0] : undefined;
   if (!file?.rel.endsWith(".md")) return [];
-  return [{ kind: "file", path: `${dir}/${leafNameOf(component)}.md`, contents: file.contents }];
+  return [placeFile(ctx, refOf(component), `${dir}/${leafNameOf(component)}.md`)];
 }
 
 function mcpEntry(ctx: ConfigCtx, ref: string, file: string, render: (l: McpLaunch) => unknown) {
@@ -51,10 +55,6 @@ function ompMcpEntry(launch: McpLaunch): Record<string, unknown> {
 }
 
 /** Both read the AGENTS.md in their agent dir, and a project's at its root. */
-function instructionsPath(ctx: ConfigCtx, root: string): string {
-  return ctx.scope === "user" ? `${root}/AGENTS.md` : "AGENTS.md";
-}
-
 /**
  * pi's config, in ~/.pi/agent or a project's .pi: prompt templates in
  * prompts/, MCP servers in mcp.json, and skills on the shared .agents/skills
@@ -68,6 +68,9 @@ export const piConfig: ConfigAdapter = {
   // Formats checked against pi 1.8.0's docs.
   harness: { name: "pi", versionCommand: "pi --version", range: ">=1.0.0 <2.0.0" },
   place(component, ctx) {
+    if (ctx.scope === "local") {
+      return placeInIgnoredProjectFiles(piConfig, component, ctx, ["mcp", "settings"]);
+    }
     const ref = refOf(component);
     const root = ctx.scope === "user" ? ".pi/agent" : ".pi";
     switch (kindOf(component)) {
@@ -76,13 +79,15 @@ export const piConfig: ConfigAdapter = {
       case "command":
         return placeMarkdownFile(ctx, component, `${root}/prompts`);
       case "instructions":
-        return [{ kind: "file", path: instructionsPath(ctx, root), contents: ctx.read(ref) }];
+        return placeAgentsMd(component, ctx, `${root}/AGENTS.md`);
       case "mcp":
         // Built-in MCP support (and mcp.json) arrived in pi 0.99.0.
         return mcpEntry(ctx, ref, `${root}/mcp.json`, piMcpEntry).map((p) => ({
           ...p,
           minVersion: "0.99.0",
         }));
+      case "settings":
+        return piSettings(ctx, ref, root);
       default:
         return [];
     }
@@ -102,6 +107,9 @@ export const ompConfig: ConfigAdapter = {
   // Formats checked against the omp 19.4 sources.
   harness: { name: "oh-my-pi", versionCommand: "omp --version", range: ">=19.0.0 <20.0.0" },
   place(component, ctx) {
+    if (ctx.scope === "local") {
+      return placeInIgnoredProjectFiles(ompConfig, component, ctx, ["mcp", "settings"]);
+    }
     const ref = refOf(component);
     const root = ctx.scope === "user" ? ".omp/agent" : ".omp";
     switch (kindOf(component)) {
@@ -112,9 +120,11 @@ export const ompConfig: ConfigAdapter = {
       case "command":
         return placeMarkdownFile(ctx, component, `${root}/commands`);
       case "instructions":
-        return [{ kind: "file", path: instructionsPath(ctx, root), contents: ctx.read(ref) }];
+        return placeAgentsMd(component, ctx, `${root}/AGENTS.md`);
       case "mcp":
         return mcpEntry(ctx, ref, `${root}/mcp.json`, ompMcpEntry);
+      case "settings":
+        return ompSettings(ctx, ref, root);
       default:
         return [];
     }

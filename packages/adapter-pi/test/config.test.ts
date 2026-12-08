@@ -1,10 +1,10 @@
-import type { ConfigCtx } from "@michaelfromyeg/weft-adapter-kit";
-import type { Plugin, Scope } from "@michaelfromyeg/weft-schema";
+import type { ApplyScope, ConfigCtx } from "@michaelfromyeg/weft-adapter-kit";
+import type { Plugin } from "@michaelfromyeg/weft-schema";
 import { describe, expect, it } from "vitest";
 import { ompConfig, piConfig } from "../src/index";
 
 /** A ConfigCtx over in-memory plugin files (path -> contents). */
-function ctxWith(files: Record<string, string>, scope: Scope = "user"): ConfigCtx {
+function ctxWith(files: Record<string, string>, scope: ApplyScope = "user"): ConfigCtx {
   const plugin: Plugin = {
     name: "p",
     version: "1.0.0",
@@ -14,6 +14,10 @@ function ctxWith(files: Record<string, string>, scope: Scope = "user"): ConfigCt
   return {
     plugin,
     scope,
+    link: false,
+    base: "/work/repo",
+    home: "/home/me",
+    targets: [],
     platform: { os: "linux" },
     read: (rel) => Buffer.from(files[rel] ?? ""),
     files: (ref) =>
@@ -60,9 +64,9 @@ describe("piConfig", () => {
   it("shares ~/.agents/skills with Codex", () => {
     const ctx = ctxWith({ "skills/greet/SKILL.md": "---\nname: greet\n---\n" });
 
-    expect(piConfig.place({ skill: "skills/greet" }, ctx).map((p) => p.path)).toEqual([
-      ".agents/skills/greet/SKILL.md",
-    ]);
+    expect(
+      piConfig.place({ skill: "skills/greet" }, ctx).map((p) => ("path" in p ? p.path : p.reason)),
+    ).toEqual([".agents/skills/greet/SKILL.md"]);
   });
 
   it("has no place for a sub-agent", () => {
@@ -88,7 +92,7 @@ describe("ompConfig", () => {
       ctxWith({ "agents/a.md": "---\nname: a\n---\n" }),
     );
 
-    expect(placed?.path).toBe(".omp/agent/agents/a.md");
+    expect(placed && "path" in placed ? placed.path : placed).toBe(".omp/agent/agents/a.md");
   });
 });
 
@@ -103,7 +107,7 @@ describe("piConfig and ompConfig at project scope", () => {
 
     const placed = piConfig.place({ mcp: "mcp/tldraw" }, ctx);
 
-    expect(placed.map((p) => p.path)).toEqual([".pi/mcp.json"]);
+    expect(placed.map((p) => ("path" in p ? p.path : p.reason))).toEqual([".pi/mcp.json"]);
   });
 
   it("puts omp's skills in .omp/skills", () => {
@@ -111,16 +115,59 @@ describe("piConfig and ompConfig at project scope", () => {
 
     const placed = ompConfig.place({ skill: "skills/greet" }, ctx);
 
-    expect(placed.map((p) => p.path)).toEqual([".omp/skills/greet/SKILL.md"]);
+    expect(placed.map((p) => ("path" in p ? p.path : p.reason))).toEqual([
+      ".omp/skills/greet/SKILL.md",
+    ]);
   });
 
   it("writes both harnesses' instructions to the project's AGENTS.md", () => {
     const ctx = ctxWith({ "AGENTS.md": "Be concise.\n" }, "project");
 
     const paths = [piConfig, ompConfig].flatMap((a) =>
-      a.place({ instructions: "AGENTS.md" }, ctx).map((p) => p.path),
+      a.place({ instructions: "AGENTS.md" }, ctx).map((p) => ("path" in p ? p.path : p.reason)),
     );
 
     expect(paths).toEqual(["AGENTS.md", "AGENTS.md"]);
+  });
+});
+
+describe("pi and omp settings", () => {
+  it("reports that pi can't enforce a permission mode", () => {
+    const ctx = ctxWith({ "settings.yaml": "permissions: { mode: ask }\n" });
+
+    expect(piConfig.place({ settings: "settings.yaml" }, ctx)).toEqual([
+      {
+        kind: "skip",
+        reason: "permissions.mode ask: pi has no approval system and runs every tool",
+      },
+    ]);
+  });
+
+  it("splits pi's model into provider and model", () => {
+    const ctx = ctxWith({ "settings.yaml": "model: { pi: anthropic/claude-opus-5-5 }\n" });
+
+    const placed = piConfig.place({ settings: "settings.yaml" }, ctx);
+
+    expect(placed.map((p) => ("value" in p ? [p.key.join("."), p.value] : p))).toEqual([
+      ["defaultProvider", "anthropic"],
+      ["defaultModel", "claude-opus-5-5"],
+    ]);
+  });
+
+  it("writes omp's approval mode and command rules, deny first", () => {
+    const ctx = ctxWith({
+      "settings.yaml":
+        "permissions:\n  mode: accept-edits\n  allow: [{ shell: go test }]\n  deny: [{ shell: rm }]\n",
+    });
+
+    const placed = ompConfig.place({ settings: "settings.yaml" }, ctx);
+
+    expect(placed.map((p) => ("value" in p ? p.value : p))).toEqual([
+      "write",
+      { match: "rm", approval: "deny" },
+      { match: "rm *", approval: "deny" },
+      { match: "go test", approval: "allow" },
+      { match: "go test *", approval: "allow" },
+    ]);
   });
 });

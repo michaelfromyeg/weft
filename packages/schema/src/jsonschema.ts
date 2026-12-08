@@ -4,6 +4,7 @@ import { HooksFile } from "./hooks";
 import { Lockfile } from "./lockfile";
 import { Marketplace } from "./marketplace";
 import { Plugin } from "./plugin";
+import { Settings } from "./settings";
 
 /** Canonical manifests for which we publish a `$schema` for editor autocomplete. */
 export const SCHEMAS = {
@@ -12,6 +13,7 @@ export const SCHEMAS = {
   "weft.lock": Lockfile,
   "cases.yaml": EvalFile,
   "hooks.json": HooksFile,
+  "settings.yaml": Settings,
 } as const;
 
 export type SchemaName = keyof typeof SCHEMAS;

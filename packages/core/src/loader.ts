@@ -7,6 +7,7 @@ import {
   type ParseResult,
   type Plugin,
 } from "@michaelfromyeg/weft-schema";
+import { expandGlobs } from "./globs";
 
 /** A plugin whose files are available on disk under `root`. */
 export interface FetchedPlugin {
@@ -38,6 +39,16 @@ function walkFiles(root: string, dir: string): string[] {
   return out;
 }
 
+/** Give components without their own `targets` the plugin's. A passthrough names its one target. */
+function withDefaultTargets(plugin: Plugin): Plugin {
+  const { targets } = plugin;
+  if (!targets) return plugin;
+  const components = plugin.components.map((c) =>
+    "passthrough" in c || c.targets ? c : { ...c, targets },
+  );
+  return { ...plugin, components };
+}
+
 const MANIFEST_NAMES = ["weft.yaml", "weft.yml", "weft.json5", "weft.json"];
 
 /** Build `read`/`list` accessors rooted at a directory (used for merged plugins too). */
@@ -63,11 +74,10 @@ export function loadPluginDir(dir: string): ParseResult<FetchedPlugin> {
   const text = readFileSync(manifestPath, "utf8");
   const parsed = loadPlugin(text, { filename: manifestPath });
   if (!parsed.ok) return parsed;
+  const { plugin, issues } = expandGlobs(withDefaultTargets(parsed.value), dir);
+  if (issues.length > 0) return { ok: false, issues };
 
-  return {
-    ok: true,
-    value: { plugin: parsed.value, root: dir, manifestPath, ...fileAccessors(dir) },
-  };
+  return { ok: true, value: { plugin, root: dir, manifestPath, ...fileAccessors(dir) } };
 }
 
 const MARKETPLACE_NAMES = [

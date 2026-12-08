@@ -1,5 +1,12 @@
-import type { Component, HookGroup, Plugin, Scope, Target } from "@michaelfromyeg/weft-schema";
-import { HooksFile } from "@michaelfromyeg/weft-schema";
+import type {
+  Component,
+  ComponentKind,
+  HookGroup,
+  Plugin,
+  Target,
+} from "@michaelfromyeg/weft-schema";
+import { HooksFile, instructionsDirOf, kindOf, refOf, Settings } from "@michaelfromyeg/weft-schema";
+import { parse as parseYaml } from "yaml";
 import type { HarnessCompat } from "./adapter";
 
 /**
@@ -14,10 +21,25 @@ import type { HarnessCompat } from "./adapter";
  * each placement it made, and later edits or deletes only those, never the
  * rest of a file the harness or the user also writes.
  */
-export type Placement = OwnedFile | OwnedEntry | OwnedElement;
+export type Placement = OwnedFile | OwnedLink | OwnedEntry | OwnedElement;
+
+/**
+ * Where apply writes: the user's own config (under $HOME), a project's
+ * committed config, or one developer's config for a project (`local`):
+ * uncommitted files such as `.claude/settings.local.json`, so each developer
+ * picks their own MCP servers, hooks and settings.
+ */
+export type ApplyScope = "user" | "project" | "local";
 
 /** Shared by every placement kind. */
 interface PlacementBase {
+  /**
+   * Place only if git ignores the file. For a local-scope placement in a
+   * project file the harness has no per-developer variant of (Codex's
+   * .codex/config.toml): written when the project keeps it out of git, and
+   * otherwise skipped and reported rather than leaking into a commit.
+   */
+  gitIgnoredOnly?: boolean;
   /**
    * The oldest harness version that reads this placement (e.g. pi's mcp.json
    * arrived in 0.99.0). When the installed harness is older, apply skips it
@@ -34,6 +56,17 @@ export interface OwnedFile extends PlacementBase {
   executable?: boolean;
 }
 
+/**
+ * A symlink weft owns, pointing at a file or directory of the plugin, so the
+ * harness reads the source itself instead of a copy of it.
+ */
+export interface OwnedLink extends PlacementBase {
+  kind: "link";
+  path: string;
+  /** The linked file or directory, relative to the plugin root. */
+  source: string;
+}
+
 /** One key weft owns inside a shared config file, e.g. `mcpServers.<name>` in ~/.claude.json. */
 export interface OwnedEntry extends PlacementBase {
   kind: "entry";
@@ -42,6 +75,11 @@ export interface OwnedEntry extends PlacementBase {
   /** Key path from the document root to the owned value. */
   key: string[];
   value: unknown;
+  /**
+   * A structural value the file needs whoever writes it (Cursor's hooks.json
+   * `version`): set only when absent, never owned, never removed.
+   */
+  shared?: boolean;
 }
 
 /** One element weft owns in an array inside a shared config file, e.g. a hook group. */
@@ -54,7 +92,22 @@ export interface OwnedElement extends PlacementBase {
   value: unknown;
 }
 
-export type ConfigFormat = "json" | "toml";
+export type ConfigFormat = "json" | "toml" | "yaml";
+
+/**
+ * Part of a component a harness can't express faithfully (a permission mode
+ * it lacks, a key it ignores at this scope). Apply reports it with the reason
+ * instead of writing something looser or a file the harness won't read.
+ */
+export interface Skip {
+  kind: "skip";
+  reason: string;
+}
+
+/** What an adapter returns for one component: placements, and skips with reasons. */
+export type PlaceResult = Placement | Skip;
+
+export const skip = (reason: string): Skip => ({ kind: "skip", reason });
 
 /** A file of the plugin, as `ConfigCtx.files` lists it. */
 export interface SourceFile {
@@ -76,9 +129,25 @@ export interface Platform {
 
 export interface ConfigCtx {
   plugin: Plugin;
-  /** User config (under $HOME) or a project's config (under its root). */
-  scope: Scope;
+  scope: ApplyScope;
+  /** The absolute directory relative placement paths resolve against: $HOME, or the project root. */
+  base: string;
+  /** The user's home directory, for project placements that live in user files (Claude's local MCP servers). */
+  home: string;
+  /**
+   * Every target this apply writes for. A harness that also reads another's
+   * config (Cursor runs Claude Code's hooks) uses it to avoid placing the same
+   * thing twice.
+   */
+  targets: readonly Target[];
   platform: Platform;
+  /**
+   * Place verbatim sources (skill directories, Markdown agents and commands)
+   * as symlinks instead of copies. Set for a project whose plugin lives in the
+   * repo it configures, so the committed config doesn't duplicate its files.
+   * `placeTree` and `placeFile` honor it.
+   */
+  link: boolean;
   /** Read one plugin file, relative to the plugin root. */
   read(relPath: string): Buffer;
   /** Every file under a plugin directory (or the single file `ref` names). */
@@ -99,16 +168,87 @@ export interface ConfigAdapter {
    * `--strict`). Omit for harnesses with no version-printing CLI.
    */
   readonly harness?: Pick<HarnessCompat, "name" | "versionCommand" | "range">;
-  place(component: Component, ctx: ConfigCtx): Placement[];
+  place(component: Component, ctx: ConfigCtx): PlaceResult[];
 }
 
-/** Copy every file of a component under `destDir`, keeping its layout and executable bits. */
-export function placeTree(ctx: ConfigCtx, ref: string, destDir: string): OwnedFile[] {
+/**
+ * Place a component's directory at `destDir`: a link to it when `ctx.link`,
+ * otherwise a copy of every file, keeping its layout and executable bits.
+ */
+export function placeTree(ctx: ConfigCtx, ref: string, destDir: string): Placement[] {
+  if (ctx.link) return [{ kind: "link", path: destDir, source: ref }];
   return ctx.files(ref).map((f) => ({
     kind: "file",
     path: `${destDir}/${f.rel}`,
     contents: f.contents,
     ...(f.executable ? { executable: true } : {}),
+  }));
+}
+
+/** Place one plugin file verbatim at `dest`: a link to it when `ctx.link`, otherwise a copy. */
+export function placeFile(ctx: ConfigCtx, ref: string, dest: string): Placement {
+  if (ctx.link) return { kind: "link", path: dest, source: ref };
+  const [file] = ctx.files(ref);
+  return {
+    kind: "file",
+    path: dest,
+    contents: file?.contents ?? ctx.read(ref),
+    ...(file?.executable ? { executable: true } : {}),
+  };
+}
+
+/**
+ * Place instructions for a harness that reads AGENTS.md: `userPath` at the
+ * user scope, the project's AGENTS.md, or for nested instructions the
+ * AGENTS.md of the directory they apply to (no place at the user scope).
+ */
+export function placeAgentsMd(component: Component, ctx: ConfigCtx, userPath: string): Placement[] {
+  const contents = ctx.read(refOf(component));
+  const dir = instructionsDirOf(component);
+  if (dir)
+    return ctx.scope === "user" ? [] : [{ kind: "file", path: `${dir}/AGENTS.md`, contents }];
+  return [{ kind: "file", path: ctx.scope === "user" ? userPath : "AGENTS.md", contents }];
+}
+
+/**
+ * Local-scope placements for a harness with no per-developer variant of its
+ * project files: `kinds` of component go where the project scope puts them,
+ * written only where git ignores the file; anything else has no local place.
+ */
+export function placeInIgnoredProjectFiles(
+  adapter: Pick<ConfigAdapter, "place">,
+  component: Component,
+  ctx: ConfigCtx,
+  kinds: readonly ComponentKind[],
+): PlaceResult[] {
+  if (!kinds.includes(kindOf(component))) return [];
+  return adapter
+    .place(component, { ...ctx, scope: "project" })
+    .map((p) => (p.kind === "skip" ? p : { ...p, gitIgnoredOnly: true }));
+}
+
+/** Read and validate a settings component's file (YAML or JSON). */
+export function readSettings(ctx: ConfigCtx, ref: string): Settings {
+  return Settings.parse(parseYaml(ctx.read(ref).toString("utf8")) ?? {});
+}
+
+/**
+ * One owned entry per key of an object, at `prefix` in a config file: how
+ * passthrough settings and env maps are written, so each key is owned (and
+ * removed) on its own and the user's other keys there are left alone.
+ */
+export function entriesFor(
+  path: string,
+  format: ConfigFormat,
+  prefix: string[],
+  values: Record<string, unknown> | undefined,
+): Placement[] {
+  return Object.entries(values ?? {}).map(([k, value]) => ({
+    kind: "entry",
+    path,
+    format,
+    key: [...prefix, k],
+    value,
   }));
 }
 

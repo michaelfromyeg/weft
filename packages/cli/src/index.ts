@@ -3,6 +3,7 @@ import { createPrivateKey, createPublicKey } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
+import type { ApplyScope } from "@michaelfromyeg/weft-adapter-kit";
 import {
   type ApplyAction,
   appliedSources,
@@ -762,7 +763,7 @@ const uninstallCmd = defineCommand({
 
 /** Print apply's actions as `  op  path [key]`, with the home dir shown as ~. */
 /** Print actions with paths relative to the base: `~/x` for the user scope, `x` in a project. */
-function printApplyActions(actions: ApplyAction[], base: string, scope: Scope): void {
+function printApplyActions(actions: ApplyAction[], base: string, scope: ApplyScope): void {
   const prefix = scope === "user" ? "~/" : "";
   const short = (p: string) =>
     p.startsWith(`${base}/`) ? `${prefix}${p.slice(base.length + 1)}` : p;
@@ -775,9 +776,9 @@ function printApplyActions(actions: ApplyAction[], base: string, scope: Scope): 
   }
 }
 
-function parseApplyScope(arg: string | undefined): Scope {
-  if (arg === "user" || arg === "project") return arg;
-  throw new Error(`--scope must be "user" or "project", not "${arg}"`);
+function parseApplyScope(arg: string | undefined): ApplyScope {
+  if (arg === "user" || arg === "project" || arg === "local") return arg;
+  throw new Error(`--scope must be "user", "project" or "local", not "${arg}"`);
 }
 
 const applyCmd = defineCommand({
@@ -791,12 +792,18 @@ const applyCmd = defineCommand({
     scope: {
       type: "string",
       default: "user",
-      description: "user (under $HOME) | project (a repo's .claude/, .mcp.json, AGENTS.md, ...)",
+      description:
+        "user (under $HOME) | project (a repo's committed .claude/, .mcp.json, AGENTS.md, ...) | local (your own, uncommitted config for a repo: .claude/settings.local.json, Claude's local MCP servers, git-ignored files)",
     },
     into: {
       type: "string",
       description:
-        "Directory to apply into (default: $HOME for user, the current directory for project)",
+        "Directory to apply into (default: $HOME for user, the current directory for project and local)",
+    },
+    only: {
+      type: "string",
+      description:
+        "Comma-separated components to apply (e.g. linear,postgres). Remembered, so a later apply keeps the selection",
     },
     target: { type: "string", description: "Comma-separated harnesses (default: all)" },
     "dry-run": { type: "boolean", description: "Show what would change; write nothing" },
@@ -832,6 +839,7 @@ const applyCmd = defineCommand({
         platform: detectPlatform(),
         detectVersions: true,
         strict: args.strict === true,
+        ...(args.only ? { only: parseList(args.only) ?? [] } : {}),
         ...(harnessVersions ? { harnessVersions } : {}),
         ...(args.target ? { targets: parseTargets(args.target) } : {}),
       });
@@ -848,8 +856,10 @@ const applyCmd = defineCommand({
       }
       reportHarness(res.harnesses);
       printApplyActions(res.actions, base, scope);
-      for (const s of res.skipped)
-        log.debug(`  skip   ${s.component} (${s.kind}): no place in ${s.target}`);
+      for (const s of res.skipped) {
+        if (s.reason) log.warn(`  skip   ${s.component} for ${s.target}: ${s.reason}`);
+        else log.debug(`  skip   ${s.component} (${s.kind}): no place in ${s.target}`);
+      }
       for (const s of res.versionSkips) {
         log.warn(
           `  skip   ${s.component} for ${s.target}: needs ${s.needs}+, ${s.have} is installed`,
@@ -859,7 +869,7 @@ const applyCmd = defineCommand({
       log.info(`${res.id}: ${verb} ${res.actions.length} change(s)`);
       if (check && res.actions.length > 0) {
         log.error(
-          `Out of date: run \`weft apply${scope === "project" ? " --scope project" : ""}\` and commit the result.`,
+          `Out of date: run \`weft apply${scope === "user" ? "" : ` --scope ${scope}`}\`${scope === "project" ? " and commit the result" : ""}.`,
         );
         process.exitCode = 1;
       }
@@ -877,11 +887,11 @@ const unapplyCmd = defineCommand({
   args: {
     id: { type: "positional", required: false, description: "Plugin id; omit to list applied ids" },
     "dry-run": { type: "boolean", description: "Show what would change; write nothing" },
-    scope: { type: "string", default: "user", description: "user | project" },
+    scope: { type: "string", default: "user", description: "user | project | local" },
     into: {
       type: "string",
       description:
-        "Directory applied into (default: $HOME for user, the current directory for project)",
+        "Directory applied into (default: $HOME for user, the current directory for project and local)",
     },
   },
   run({ args }) {
@@ -889,12 +899,12 @@ const unapplyCmd = defineCommand({
       const scope = parseApplyScope(args.scope);
       const base = resolve(args.into ?? defaultBase(scope));
       if (!args.id) {
-        const ids = appliedSources(base);
+        const ids = appliedSources(base, scope);
         log.data({ applied: ids });
         for (const id of ids) log.info(id);
         return;
       }
-      const actions = unapply({ id: args.id, base, dryRun: args["dry-run"] === true });
+      const actions = unapply({ id: args.id, scope, base, dryRun: args["dry-run"] === true });
       log.data({ id: args.id, actions });
       printApplyActions(actions, base, scope);
       log.info(`${args.id}: ${actions.length} change(s)`);

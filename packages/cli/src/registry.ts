@@ -7,7 +7,7 @@ import claudeAdapter, {
 } from "@michaelfromyeg/weft-adapter-claude";
 import codexAdapter, { codexConfig } from "@michaelfromyeg/weft-adapter-codex";
 import copilotAdapter from "@michaelfromyeg/weft-adapter-copilot";
-import cursorAdapter from "@michaelfromyeg/weft-adapter-cursor";
+import cursorAdapter, { cursorConfig } from "@michaelfromyeg/weft-adapter-cursor";
 import {
   type ConfigAdapter,
   genericSkillsAdapter,
@@ -52,7 +52,15 @@ export function buildRegistry(): AdapterRegistry {
 
 /** Every harness `weft apply` can write user config for. */
 export function configAdapters(): ConfigAdapter[] {
-  return [claudeConfig, claudeDesktopConfig, codexConfig, piConfig, ompConfig, antigravityConfig];
+  return [
+    claudeConfig,
+    claudeDesktopConfig,
+    codexConfig,
+    cursorConfig,
+    piConfig,
+    ompConfig,
+    antigravityConfig,
+  ];
 }
 
 /**

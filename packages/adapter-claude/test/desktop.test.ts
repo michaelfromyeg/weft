@@ -13,6 +13,10 @@ function ctxOn(platform: Platform, serverJson: unknown): ConfigCtx {
   return {
     plugin,
     scope: "user",
+    link: false,
+    base: "/work/repo",
+    home: "/home/me",
+    targets: [],
     platform,
     read: () => Buffer.from(JSON.stringify(serverJson)),
     files: () => [],
@@ -40,7 +44,9 @@ describe("claudeDesktopConfig", () => {
       ctxOn({ os: "linux", windowsHome: "/mnt/c/Users/me" }, STDIO),
     );
 
-    expect(placed?.path).toBe("/mnt/c/Users/me/AppData/Roaming/Claude/claude_desktop_config.json");
+    expect(placed && "path" in placed ? placed.path : placed).toBe(
+      "/mnt/c/Users/me/AppData/Roaming/Claude/claude_desktop_config.json",
+    );
   });
 
   it("has no place on plain Linux, where the app doesn't run", () => {

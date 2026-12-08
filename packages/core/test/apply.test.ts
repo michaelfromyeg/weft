@@ -1,17 +1,22 @@
+import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { claudeConfig } from "@michaelfromyeg/weft-adapter-claude";
 import { codexConfig } from "@michaelfromyeg/weft-adapter-codex";
+import { cursorConfig } from "@michaelfromyeg/weft-adapter-cursor";
 import { piConfig } from "@michaelfromyeg/weft-adapter-pi";
 import { afterAll, describe, expect, it } from "vitest";
 import { appliedSources, apply, unapply } from "../src/index";
@@ -314,9 +319,9 @@ describe("apply: dry run and unapply", () => {
 
     expect([
       existsSync(join(home, ".claude/skills")),
-      readJson(join(home, ".claude.json")),
+      existsSync(join(home, ".claude.json")),
       appliedSources(home),
-    ]).toEqual([false, { mcpServers: {} }, []]);
+    ]).toEqual([false, false, []]);
   });
 });
 
@@ -424,6 +429,7 @@ describe("apply: project scope", () => {
         format: "json",
         key: ["mcpServers", "tldraw"],
         value: { type: "http", url: "https://tldraw.example/mcp" },
+        targets: ["claude"],
       },
     ]);
   });
@@ -452,6 +458,487 @@ describe("apply: project scope", () => {
 
     apply({ pluginDir: placed, adapters: [claudeConfig], scope: "project", base: repo });
 
-    expect(read(join(repo, ".weft/.gitignore"))).toBe("backup/\n");
+    expect(read(join(repo, ".weft/.gitignore"))).toBe("backup/\napplied.local.json\n");
+  });
+});
+
+describe("apply: linking a project's own sources", () => {
+  it("links a skill from .claude/skills when the plugin lives in the project", () => {
+    const repo = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(readlinkSync(join(repo, ".claude/skills/greet"))).toBe("../../skills/greet");
+  });
+
+  it("links a Markdown agent as a file", () => {
+    const repo = plugin(["agent: agents/reviewer.md"], {
+      "agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews a diff.\n---\nReview.\n",
+    });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(readlinkSync(join(repo, ".claude/agents/reviewer.md"))).toBe("../../agents/reviewer.md");
+  });
+
+  it("leaves a skill in .agents/skills as the source Codex reads, linking only Claude's copy", () => {
+    const repo = plugin(["skill: .agents/skills/greet"], {
+      ".agents/skills/greet/SKILL.md": SKILL,
+    });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig, codexConfig], scope: "project", base: repo });
+
+    expect([
+      lstatSync(join(repo, ".agents/skills/greet")).isDirectory(),
+      readlinkSync(join(repo, ".claude/skills/greet")),
+    ]).toEqual([true, "../../.agents/skills/greet"]);
+  });
+
+  it("changes nothing when .claude/skills is already a symlink to the skills directory", () => {
+    const repo = plugin(["skill: .agents/skills/greet"], {
+      ".agents/skills/greet/SKILL.md": SKILL,
+    });
+    mkdirSync(join(repo, ".claude"));
+    symlinkSync("../.agents/skills", join(repo, ".claude/skills"));
+
+    const res = apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect([res.actions, read(join(repo, ".agents/skills/greet/SKILL.md"))]).toEqual([[], SKILL]);
+  });
+
+  it("does nothing the second time", () => {
+    const repo = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    const again = apply({
+      pluginDir: repo,
+      adapters: [claudeConfig],
+      scope: "project",
+      base: repo,
+    });
+
+    expect(again.actions).toEqual([]);
+  });
+
+  it("records the link's relative text in the ledger", () => {
+    const repo = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(readJson(join(repo, ".weft/applied.json")).sources["com.me/dots"].placements).toEqual([
+      {
+        kind: "link",
+        path: ".claude/skills/greet",
+        target: "../../skills/greet",
+        targets: ["claude"],
+      },
+    ]);
+  });
+
+  it("removes the link once the skill is no longer declared", () => {
+    const repo = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+    writeFiles(repo, {
+      "weft.yaml":
+        'name: dots\nversion: "1.0.0"\nowner: { name: Me, namespace: com.me }\ncomponents: []\n',
+    });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect([
+      existsSync(join(repo, ".claude")),
+      existsSync(join(repo, "skills/greet/SKILL.md")),
+    ]).toEqual([false, true]);
+  });
+
+  it("backs up a copied skill directory before replacing it with a link", () => {
+    const repo = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    writeFiles(repo, { ".claude/skills/greet/SKILL.md": "an old copy\n" });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect([
+      readlinkSync(join(repo, ".claude/skills/greet")),
+      read(join(repo, ".weft/backup/.claude/skills/greet/SKILL.md")),
+    ]).toEqual(["../../skills/greet", "an old copy\n"]);
+  });
+
+  it("still copies when the plugin lives outside the project", () => {
+    const repo = tempDir("weft-repo-");
+    const src = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+
+    apply({ pluginDir: src, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(lstatSync(join(repo, ".claude/skills/greet")).isDirectory()).toBe(true);
+  });
+});
+
+describe("apply: nested instructions", () => {
+  const NESTED = ['instructions: "**/AGENTS.md"\n    nested: true'];
+
+  it("gives each directory's AGENTS.md a CLAUDE.md that imports it", () => {
+    const repo = plugin(NESTED, { "AGENTS.md": "Root.\n", "frontend/AGENTS.md": "Frontend.\n" });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect([read(join(repo, "CLAUDE.md")), read(join(repo, "frontend/CLAUDE.md"))]).toEqual([
+      "@AGENTS.md\n",
+      "@AGENTS.md\n",
+    ]);
+  });
+
+  it("leaves each AGENTS.md where it is for harnesses that read them natively", () => {
+    const repo = plugin(NESTED, { "AGENTS.md": "Root.\n", "frontend/AGENTS.md": "Frontend.\n" });
+
+    const res = apply({ pluginDir: repo, adapters: [codexConfig], scope: "project", base: repo });
+
+    expect([res.actions, read(join(repo, "frontend/AGENTS.md"))]).toEqual([[], "Frontend.\n"]);
+  });
+
+  it("copies a nested file under another name to its directory's AGENTS.md", () => {
+    const repo = plugin(["instructions: infra/agents.md\n    nested: true"], {
+      "infra/agents.md": "Infra.\n",
+    });
+
+    apply({ pluginDir: repo, adapters: [codexConfig], scope: "project", base: repo });
+
+    expect(read(join(repo, "infra/AGENTS.md"))).toBe("Infra.\n");
+  });
+
+  it("has no place for nested instructions at the user scope", () => {
+    const src = plugin(["instructions: frontend/AGENTS.md\n    nested: true"], {
+      "frontend/AGENTS.md": "Frontend.\n",
+    });
+    const home = tempDir("weft-home-");
+
+    const res = apply({ pluginDir: src, adapters: [claudeConfig], base: home });
+
+    expect(res.skipped).toEqual([
+      { component: "com.me/dots:frontend/AGENTS", kind: "instructions", target: "claude" },
+    ]);
+  });
+
+  it("removes a directory's CLAUDE.md once its AGENTS.md is deleted", () => {
+    const repo = plugin(NESTED, { "AGENTS.md": "Root.\n", "frontend/AGENTS.md": "Frontend.\n" });
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+    rmSync(join(repo, "frontend/AGENTS.md"));
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(existsSync(join(repo, "frontend/CLAUDE.md"))).toBe(false);
+  });
+});
+
+describe("apply: Cursor", () => {
+  const STOP = JSON.stringify({
+    hooks: { Stop: [{ hooks: [{ type: "command", command: "scripts/check.sh" }] }] },
+  });
+
+  it("writes a hook into .cursor/hooks.json with the version Cursor requires", () => {
+    const repo = plugin(["hook: hooks/stop.json"], { "hooks/stop.json": STOP });
+
+    apply({ pluginDir: repo, adapters: [cursorConfig], scope: "project", base: repo });
+
+    expect(readJson(join(repo, ".cursor/hooks.json"))).toEqual({
+      version: 1,
+      hooks: { stop: [{ command: "scripts/check.sh" }] },
+    });
+  });
+
+  it("keeps the version of a hooks.json the user also writes to after unapply", () => {
+    const repo = plugin(["hook: hooks/stop.json"], { "hooks/stop.json": STOP });
+    const mine = { command: "mesa hook run" };
+    writeFiles(repo, {
+      ".cursor/hooks.json": JSON.stringify({ version: 1, hooks: { stop: [mine] } }),
+    });
+    apply({ pluginDir: repo, adapters: [cursorConfig], scope: "project", base: repo });
+
+    unapply({ id: "com.me/dots", scope: "project", base: repo });
+
+    expect(readJson(join(repo, ".cursor/hooks.json"))).toEqual({
+      version: 1,
+      hooks: { stop: [mine] },
+    });
+  });
+
+  it("writes a hook only for Claude Code when both are applied, since Cursor runs Claude's hooks", () => {
+    const repo = plugin(["hook: hooks/stop.json"], { "hooks/stop.json": STOP });
+
+    apply({
+      pluginDir: repo,
+      adapters: [claudeConfig, cursorConfig],
+      scope: "project",
+      base: repo,
+    });
+
+    expect([
+      existsSync(join(repo, ".cursor/hooks.json")),
+      readJson(join(repo, ".claude/settings.json")).hooks.Stop,
+    ]).toEqual([false, [{ hooks: [{ type: "command", command: "scripts/check.sh" }] }]]);
+  });
+});
+
+describe("apply: local scope (one developer's config for a project)", () => {
+  const LINEAR = JSON.stringify({
+    name: "app.linear/linear",
+    description: "Linear issues.",
+    remotes: [{ type: "streamable-http", url: "https://mcp.linear.app/mcp" }],
+  });
+  const PG = JSON.stringify({
+    name: "com.me/postgres",
+    description: "Query the local database.",
+    command: "npx",
+    args: ["pg-mcp"],
+  });
+  const servers = () =>
+    plugin(["mcp: mcp/linear", "mcp: mcp/postgres"], {
+      "mcp/linear/server.json": LINEAR,
+      "mcp/postgres/server.json": PG,
+    });
+
+  it("puts a Claude MCP server in Claude's local scope, under the project's path", () => {
+    const repo = servers();
+    const home = tempDir("weft-home-");
+
+    apply({
+      pluginDir: repo,
+      adapters: [claudeConfig],
+      scope: "local",
+      base: repo,
+      home,
+      only: ["linear"],
+    });
+
+    expect(readJson(join(home, ".claude.json")).projects[repo].mcpServers).toEqual({
+      linear: { type: "http", url: "https://mcp.linear.app/mcp" },
+    });
+  });
+
+  it("remembers the selection, so a later apply refreshes the same servers", () => {
+    const repo = servers();
+    const home = tempDir("weft-home-");
+    apply({
+      pluginDir: repo,
+      adapters: [claudeConfig],
+      scope: "local",
+      base: repo,
+      home,
+      only: ["postgres"],
+    });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "local", base: repo, home });
+
+    expect(Object.keys(readJson(join(home, ".claude.json")).projects[repo].mcpServers)).toEqual([
+      "postgres",
+    ]);
+  });
+
+  it("keeps its ledger out of git", () => {
+    const repo = servers();
+    const home = tempDir("weft-home-");
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "local", base: repo, home });
+
+    expect([
+      existsSync(join(repo, ".weft/applied.json")),
+      read(join(repo, ".weft/.gitignore")),
+    ]).toEqual([false, "backup/\napplied.local.json\n"]);
+  });
+
+  it("writes Codex's .codex/config.toml when the project git-ignores it", () => {
+    const repo = servers();
+    writeFiles(repo, { ".gitignore": ".codex/config.toml\n" });
+    execFileSync("git", ["init", "-q"], { cwd: repo });
+
+    apply({
+      pluginDir: repo,
+      adapters: [codexConfig],
+      scope: "local",
+      base: repo,
+      only: ["postgres"],
+    });
+
+    expect(read(join(repo, ".codex/config.toml"))).toBe(
+      '[mcp_servers.postgres]\ncommand = "npx"\nargs = [ "pg-mcp" ]\n',
+    );
+  });
+
+  it("skips and explains a Codex server when .codex/config.toml would be committed", () => {
+    const repo = servers();
+    execFileSync("git", ["init", "-q"], { cwd: repo });
+
+    const res = apply({
+      pluginDir: repo,
+      adapters: [codexConfig],
+      scope: "local",
+      base: repo,
+      only: ["postgres"],
+    });
+
+    expect(res.skipped).toEqual([
+      {
+        component: "com.me/dots:postgres",
+        kind: "mcp",
+        target: "codex",
+        reason:
+          ".codex/config.toml isn't git-ignored, so a per-developer change would be committed",
+      },
+    ]);
+  });
+
+  it("puts a Claude hook in settings.local.json", () => {
+    const repo = plugin(["hook: hooks/agent-env.json"], { "hooks/agent-env.json": AGENT_ENV_HOOK });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "local", base: repo });
+
+    expect(readJson(join(repo, ".claude/settings.local.json")).hooks.SessionStart).toEqual([
+      { hooks: [{ type: "command", command: "$HOME/bin/agent-env", timeout: 10 }] },
+    ]);
+  });
+
+  it("rejects a component name the plugin doesn't have", () => {
+    const repo = servers();
+
+    expect(() =>
+      apply({
+        pluginDir: repo,
+        adapters: [claudeConfig],
+        scope: "local",
+        base: repo,
+        only: ["sentry"],
+      }),
+    ).toThrow("unknown component");
+  });
+});
+
+describe("apply: cleaning up after removals", () => {
+  it("deletes a hooks file once weft removes the last hook it holds", () => {
+    const src = plugin(["hook: hooks/agent-env.json"], { "hooks/agent-env.json": AGENT_ENV_HOOK });
+    const home = tempDir("weft-home-");
+    apply({ pluginDir: src, adapters: [codexConfig], base: home });
+
+    unapply({ id: "com.me/dots", base: home });
+
+    expect(existsSync(join(home, ".codex/hooks.json"))).toBe(false);
+  });
+
+  it("drops an emptied hooks key but keeps the rest of settings.json", () => {
+    const src = plugin(["hook: hooks/agent-env.json"], { "hooks/agent-env.json": AGENT_ENV_HOOK });
+    const home = tempDir("weft-home-");
+    writeFiles(home, { ".claude/settings.json": JSON.stringify({ model: "opus" }) });
+    apply({ pluginDir: src, adapters: [claudeConfig], base: home });
+
+    unapply({ id: "com.me/dots", base: home });
+
+    expect(readJson(join(home, ".claude/settings.json"))).toEqual({ model: "opus" });
+  });
+});
+
+describe("apply: settings", () => {
+  const SETTINGS =
+    "permissions:\n  mode: bypass\n  deny: [{ shell: rm -rf }]\nmodel: { codex: gpt-6 }\n";
+
+  it("writes Codex's mode keys into config.toml, keeping the user's keys and comments", () => {
+    const home = tempDir("weft-home-");
+    writeFiles(home, {
+      ".codex/config.toml": '# mine\nmodel_verbosity = "low"\n\n[tui]\ntheme = "dark"\n',
+    });
+    const src = plugin(["settings: settings.yaml"], { "settings.yaml": SETTINGS });
+
+    apply({ pluginDir: src, adapters: [codexConfig], base: home });
+
+    expect(read(join(home, ".codex/config.toml"))).toBe(
+      '# mine\nmodel_verbosity = "low"\napproval_policy = "never"\nsandbox_mode = "danger-full-access"\nmodel = "gpt-6"\n\n[tui]\ntheme = "dark"\n',
+    );
+  });
+
+  it("removes what it set once the settings are unapplied", () => {
+    const home = tempDir("weft-home-");
+    writeFiles(home, { ".codex/config.toml": 'model_verbosity = "low"\n' });
+    const src = plugin(["settings: settings.yaml"], { "settings.yaml": SETTINGS });
+    apply({ pluginDir: src, adapters: [codexConfig], base: home });
+
+    unapply({ id: "com.me/dots", base: home });
+
+    expect([
+      read(join(home, ".codex/config.toml")),
+      existsSync(join(home, ".codex/rules/dots.rules")),
+    ]).toEqual(['model_verbosity = "low"\n', false]);
+  });
+
+  it("reports what a harness can't express, with the reason", () => {
+    const home = tempDir("weft-home-");
+    const src = plugin(["settings: settings.yaml"], {
+      "settings.yaml": "permissions: { mode: accept-edits }\n",
+    });
+
+    const res = apply({ pluginDir: src, adapters: [codexConfig], base: home });
+
+    expect(res.skipped.map((s) => s.reason)).toEqual([
+      "permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)",
+    ]);
+  });
+
+  it("rejects a settings file with an unknown permission mode", () => {
+    const src = plugin(["settings: settings.yaml"], {
+      "settings.yaml": "permissions: { mode: yolo }\n",
+    });
+
+    expect(() =>
+      apply({ pluginDir: src, adapters: [claudeConfig], base: tempDir("weft-home-") }),
+    ).toThrow("validation failed");
+  });
+});
+
+describe("apply: limited to some targets", () => {
+  it("leaves another harness's placements alone", () => {
+    const src = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    const home = tempDir("weft-home-");
+    apply({ pluginDir: src, adapters: [claudeConfig, codexConfig], base: home });
+
+    apply({
+      pluginDir: src,
+      adapters: [claudeConfig, codexConfig],
+      base: home,
+      targets: ["codex"],
+    });
+
+    expect(read(join(home, ".claude/skills/greet/SKILL.md"))).toBe(SKILL);
+  });
+
+  it("still removes what the limited target no longer places", () => {
+    const src = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    const home = tempDir("weft-home-");
+    apply({ pluginDir: src, adapters: [claudeConfig, codexConfig], base: home });
+    writeFiles(src, {
+      "weft.yaml":
+        'name: dots\nversion: "1.0.0"\nowner: { name: Me, namespace: com.me }\ncomponents: []\n',
+    });
+
+    apply({
+      pluginDir: src,
+      adapters: [claudeConfig, codexConfig],
+      base: home,
+      targets: ["codex"],
+    });
+
+    expect([
+      existsSync(join(home, ".agents/skills/greet")),
+      existsSync(join(home, ".claude/skills/greet/SKILL.md")),
+    ]).toEqual([false, true]);
+  });
+
+  it("keeps a placement two targets share while one of them still wants it", () => {
+    const src = plugin(["skill: skills/greet"], { "skills/greet/SKILL.md": SKILL });
+    const home = tempDir("weft-home-");
+    apply({ pluginDir: src, adapters: [codexConfig, piConfig], base: home });
+    writeFiles(src, {
+      "weft.yaml":
+        'name: dots\nversion: "1.0.0"\nowner: { name: Me, namespace: com.me }\ncomponents:\n  - skill: skills/greet\n    targets: [pi]\n',
+    });
+
+    apply({ pluginDir: src, adapters: [codexConfig, piConfig], base: home, targets: ["codex"] });
+
+    expect(read(join(home, ".agents/skills/greet/SKILL.md"))).toBe(SKILL);
   });
 });

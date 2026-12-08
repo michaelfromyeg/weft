@@ -63,6 +63,7 @@ export const COMPONENT_KINDS = [
   "hook",
   "command",
   "instructions",
+  "settings",
   "passthrough",
 ] as const;
 export type ComponentKind = (typeof COMPONENT_KINDS)[number];
@@ -80,7 +81,19 @@ export const CommandComponent = z.strictObject({ ...commonFields, command: z.str
  * Always-on agent instructions: one Markdown file (the AGENTS.md convention),
  * placed under each harness's own name for it (CLAUDE.md, GEMINI.md, ...).
  */
-export const InstructionsComponent = z.strictObject({ ...commonFields, instructions: z.string() });
+export const InstructionsComponent = z.strictObject({
+  ...commonFields,
+  instructions: z.string(),
+  /**
+   * The file applies to the directory it lives in, not the whole project: in a
+   * project it stays where it is (e.g. frontend/AGENTS.md), each harness reads
+   * it when working in that subtree, and it has no place at the user scope.
+   */
+  nested: z.boolean().optional(),
+});
+
+/** Agent settings (permission mode and rules, model, effort, env, ...): a YAML or JSON file. */
+export const SettingsComponent = z.strictObject({ ...commonFields, settings: z.string() });
 
 /** A verbatim executable artifact bound to a single harness. Placed DISABLED. */
 export const PassthroughComponent = z.strictObject({
@@ -99,6 +112,7 @@ export const Component = z.union([
   HookComponent,
   CommandComponent,
   InstructionsComponent,
+  SettingsComponent,
   PassthroughComponent,
 ]);
 export type Component = z.infer<typeof Component>;
@@ -127,6 +141,8 @@ export const Plugin = z.object({
   description: z.string().optional(),
   license: z.string().optional(),
   weft_min_version: z.string().optional(),
+  /** Default `targets` for components that don't name their own. */
+  targets: z.array(Target).optional(),
   components: z.array(Component),
   depends: z.array(Dependency).optional(),
   trust: Trust.optional(),

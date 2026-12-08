@@ -1,10 +1,10 @@
-import type { ConfigCtx } from "@michaelfromyeg/weft-adapter-kit";
-import type { Plugin, Scope } from "@michaelfromyeg/weft-schema";
+import type { ApplyScope, ConfigCtx } from "@michaelfromyeg/weft-adapter-kit";
+import type { Plugin } from "@michaelfromyeg/weft-schema";
 import { describe, expect, it } from "vitest";
 import { claudeConfig } from "../src/index";
 
 /** A ConfigCtx over in-memory plugin files (path -> contents). */
-function ctxWith(files: Record<string, string>, scope: Scope = "user"): ConfigCtx {
+function ctxWith(files: Record<string, string>, scope: ApplyScope = "user"): ConfigCtx {
   const plugin: Plugin = {
     name: "p",
     version: "1.0.0",
@@ -14,6 +14,10 @@ function ctxWith(files: Record<string, string>, scope: Scope = "user"): ConfigCt
   return {
     plugin,
     scope,
+    link: false,
+    base: "/work/repo",
+    home: "/home/me",
+    targets: [],
     platform: { os: "linux" },
     read: (rel) => Buffer.from(files[rel] ?? ""),
     files: (ref) =>
@@ -66,7 +70,9 @@ describe("claudeConfig", () => {
 
     const placed = claudeConfig.place({ hook: "hooks/guard.json" }, ctx);
 
-    expect(placed.map((p) => (p.kind === "element" ? p.key : p.path))).toEqual([
+    expect(
+      placed.map((p) => (p.kind === "element" ? p.key : "path" in p ? p.path : p.reason)),
+    ).toEqual([
       ["hooks", "PreToolUse"],
       ["hooks", "Stop"],
     ]);
@@ -77,7 +83,9 @@ describe("claudeConfig", () => {
 
     const [placed] = claudeConfig.place({ agent: "agents/test-quality.md" }, ctx);
 
-    expect(placed?.path).toBe(".claude/agents/test-quality.md");
+    expect(placed && "path" in placed ? placed.path : placed).toBe(
+      ".claude/agents/test-quality.md",
+    );
   });
 });
 
@@ -114,6 +122,93 @@ describe("claudeConfig at project scope", () => {
         key: ["mcpServers", "tldraw"],
         value: { type: "http", url: "https://tldraw.example/mcp" },
       },
+    ]);
+  });
+});
+
+describe("claudeConfig settings", () => {
+  const SETTINGS = [
+    "permissions:",
+    "  mode: accept-edits",
+    "  allow: [{ shell: git diff }]",
+    "  deny: [{ read: ./.env }, { mcp: github/delete_repo }]",
+    "model: { claude: claude-opus-5-5 }",
+    "env: { CI: '1' }",
+    "attribution: false",
+    "",
+  ].join("\n");
+
+  it("writes mode, rules, model, env and attribution to .claude/settings.json", () => {
+    const ctx = ctxWith({ "settings.yaml": SETTINGS }, "project");
+
+    const placed = claudeConfig.place({ settings: "settings.yaml" }, ctx);
+
+    expect(placed.map((p) => ("value" in p ? [p.key.join("."), p.value] : p))).toEqual([
+      ["permissions.defaultMode", "acceptEdits"],
+      ["permissions.allow", "Bash(git diff)"],
+      ["permissions.allow", "Bash(git diff *)"],
+      ["permissions.deny", "Read(./.env)"],
+      ["permissions.deny", "mcp__github__delete_repo"],
+      ["model", "claude-opus-5-5"],
+      ["env.CI", "1"],
+      ["attribution", false],
+    ]);
+  });
+
+  it("writes to settings.local.json at the local scope", () => {
+    const ctx = ctxWith({ "settings.yaml": "model: { claude: claude-opus-5-5 }\n" }, "local");
+
+    const [placed] = claudeConfig.place({ settings: "settings.yaml" }, ctx);
+
+    expect(placed && "path" in placed ? placed.path : placed).toBe(".claude/settings.local.json");
+  });
+
+  it("skips bypass in a project, since Claude reads it only from user settings", () => {
+    const ctx = ctxWith({ "settings.yaml": "permissions: { mode: bypass }\n" }, "project");
+
+    expect(claudeConfig.place({ settings: "settings.yaml" }, ctx)).toEqual([
+      {
+        kind: "skip",
+        reason:
+          "permissions.mode bypass: Claude Code reads bypassPermissions only from user settings",
+      },
+    ]);
+  });
+
+  it("writes bypass at the user scope", () => {
+    const ctx = ctxWith({ "settings.yaml": "permissions: { mode: bypass }\n" }, "user");
+
+    expect(claudeConfig.place({ settings: "settings.yaml" }, ctx)).toEqual([
+      {
+        kind: "entry",
+        path: ".claude/settings.json",
+        format: "json",
+        key: ["permissions", "defaultMode"],
+        value: "bypassPermissions",
+      },
+    ]);
+  });
+
+  it("puts a user-scope effort under the model's own settings", () => {
+    const ctx = ctxWith(
+      { "settings.yaml": "model: { claude: claude-opus-5-5 }\neffort: high\n" },
+      "user",
+    );
+
+    const placed = claudeConfig.place({ settings: "settings.yaml" }, ctx);
+
+    expect(placed[1] && "key" in placed[1] ? placed[1].key : placed[1]).toEqual([
+      "modelSettings",
+      "claude-opus-5-5",
+      "effortLevel",
+    ]);
+  });
+
+  it("skips effort max, which Claude doesn't have", () => {
+    const ctx = ctxWith({ "settings.yaml": "effort: max\n" }, "project");
+
+    expect(claudeConfig.place({ settings: "settings.yaml" }, ctx)).toEqual([
+      { kind: "skip", reason: "effort max: Claude Code's highest effort level is xhigh" },
     ]);
   });
 });

@@ -2,6 +2,7 @@ export type { DetectedKind } from "./component";
 export {
   detectComponentKind,
   fqid,
+  instructionsDirOf,
   kindOf,
   leafNameOf,
   refOf,
@@ -47,3 +48,5 @@ export {
   Target,
   Trust,
 } from "./plugin";
+export type { Effort, PermissionMode, PermissionRule } from "./settings";
+export { Settings } from "./settings";

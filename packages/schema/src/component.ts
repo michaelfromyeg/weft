@@ -7,6 +7,7 @@ import {
   InstructionsComponent,
   McpComponent,
   PassthroughComponent,
+  SettingsComponent,
   SkillComponent,
 } from "./plugin";
 
@@ -18,6 +19,7 @@ const KIND_KEYS: Record<ComponentKind, string> = {
   hook: "hook",
   command: "command",
   instructions: "instructions",
+  settings: "settings",
   passthrough: "passthrough",
 };
 
@@ -28,6 +30,7 @@ const VARIANT_SCHEMAS = {
   hook: HookComponent,
   command: CommandComponent,
   instructions: InstructionsComponent,
+  settings: SettingsComponent,
   passthrough: PassthroughComponent,
 } as const;
 
@@ -93,8 +96,21 @@ export function withRef(component: Component, ref: string): Component {
  */
 export function leafNameOf(component: Component): string {
   const ref = refOf(component);
+  // Nested instructions share a file name (frontend/AGENTS.md, infra/AGENTS.md),
+  // so their directory is what tells them apart.
+  if (instructionsDirOf(component)) return ref.replace(/\.md$/i, "");
   const base = ref.split("/").filter(Boolean).pop() ?? ref;
   return base.replace(/\.(md|json|toml|ya?ml|ts|js|sh)$/i, "");
+}
+
+/**
+ * The project directory a nested instructions file applies to (its own
+ * directory), or "" for instructions that apply to the whole project.
+ */
+export function instructionsDirOf(component: Component): string {
+  if (!("instructions" in component && component.nested)) return "";
+  const slash = component.instructions.lastIndexOf("/");
+  return slash === -1 ? "" : component.instructions.slice(0, slash);
 }
 
 /** Harnesses this component targets, defaulting to all when unspecified. */

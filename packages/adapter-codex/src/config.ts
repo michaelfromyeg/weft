@@ -2,6 +2,9 @@ import {
   type ConfigAdapter,
   type McpLaunch,
   parseFrontmatter,
+  placeAgentsMd,
+  placeFile,
+  placeInIgnoredProjectFiles,
   placeTree,
   readHookGroups,
   readMcpServer,
@@ -9,6 +12,7 @@ import {
 import { kindOf, leafNameOf, refOf } from "@michaelfromyeg/weft-schema";
 import { renderAgentToml } from "./agent";
 import { CODEX_CLI } from "./harness";
+import { codexSettings } from "./settings";
 
 /**
  * Codex's `[mcp_servers.<name>]` table. Codex speaks stdio and streamable
@@ -39,6 +43,11 @@ export const codexConfig: ConfigAdapter = {
   name: "Codex",
   harness: CODEX_CLI,
   place(component, ctx) {
+    // Codex has no per-developer config file (no config.local.toml), and
+    // AGENTS.override.md replaces AGENTS.md rather than adding to it.
+    if (ctx.scope === "local") {
+      return placeInIgnoredProjectFiles(codexConfig, component, ctx, ["mcp", "hook", "settings"]);
+    }
     const ref = refOf(component);
     const leaf = leafNameOf(component);
     switch (kindOf(component)) {
@@ -61,18 +70,10 @@ export const codexConfig: ConfigAdapter = {
       case "command": {
         const files = ctx.files(ref);
         if (ctx.scope !== "user" || files.length !== 1) return [];
-        return [
-          { kind: "file", path: `.codex/prompts/${leaf}.md`, contents: files[0]?.contents ?? "" },
-        ];
+        return [placeFile(ctx, ref, `.codex/prompts/${leaf}.md`)];
       }
       case "instructions":
-        return [
-          {
-            kind: "file",
-            path: ctx.scope === "user" ? ".codex/AGENTS.md" : "AGENTS.md",
-            contents: ctx.read(ref),
-          },
-        ];
+        return placeAgentsMd(component, ctx, ".codex/AGENTS.md");
       case "mcp": {
         const server = readMcpServer(ctx, ref);
         const table = server && codexMcpTable(server.launch);
@@ -96,6 +97,8 @@ export const codexConfig: ConfigAdapter = {
           key: ["hooks", event],
           value: group,
         }));
+      case "settings":
+        return codexSettings(ctx, ref);
       default:
         return [];
     }

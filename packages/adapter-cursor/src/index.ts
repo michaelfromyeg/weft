@@ -192,4 +192,5 @@ const cursorAdapter: HarnessAdapter = {
   importNative: importCursor,
 };
 
+export { cursorConfig } from "./config";
 export default cursorAdapter;

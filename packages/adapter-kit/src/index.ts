@@ -3,6 +3,7 @@ export type { ArtifactKind, CompiledArtifact } from "./artifact";
 export { artifact } from "./artifact";
 export type { CatalogEntry, ResolvedMarketplace } from "./catalog";
 export type {
+  ApplyScope,
   ConfigAdapter,
   ConfigCtx,
   ConfigFormat,
@@ -11,11 +12,24 @@ export type {
   OwnedElement,
   OwnedEntry,
   OwnedFile,
+  OwnedLink,
   Placement,
+  PlaceResult,
   Platform,
+  Skip,
   SourceFile,
 } from "./config";
-export { placeTree, readHookGroups, readMcpServer } from "./config";
+export {
+  entriesFor,
+  placeAgentsMd,
+  placeFile,
+  placeInIgnoredProjectFiles,
+  placeTree,
+  readHookGroups,
+  readMcpServer,
+  readSettings,
+  skip,
+} from "./config";
 export type { HarnessDriver, RunOptions, ToolCall, Transcript } from "./driver";
 export type { Frontmatter } from "./frontmatter";
 export { parseFrontmatter, withFrontmatter } from "./frontmatter";
