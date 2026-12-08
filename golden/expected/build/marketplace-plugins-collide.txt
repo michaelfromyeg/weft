@@ -1,0 +1,15 @@
+# build/marketplace-plugins-collide
+
+$ weft build mkt --target claude --no-harness-check
+exit 1
+-- stderr
+|
+| two marketplace entries are named "dup": ./a and ./b; a catalog lists each plugin once
++ work/.weft-out/claude/plugins/dup/.claude-plugin/plugin.json
+| {
+|   "name": "dup",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme"
+|   }
+| }
