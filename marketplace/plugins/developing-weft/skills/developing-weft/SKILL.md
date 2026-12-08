@@ -24,8 +24,8 @@ names a concrete adapter.
   MCP-Registry federation, badges and the publish gate.
 - `cli` wires it all together with clap; it is the only module that prints.
 - `json`, `yaml`, `path`, `js` reproduce JavaScript's JSON, the `yaml` package, Node paths and
-  JavaScript key order, so output stays byte-identical to weft 1.x. Use them, not serde's
-  defaults, for anything weft writes.
+  JavaScript key order: the one format weft writes, pinned by the golden corpus. Use them,
+  not serde's defaults, for anything weft writes.
 
 ## The adapter contract
 

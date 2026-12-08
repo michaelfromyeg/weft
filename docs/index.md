@@ -22,7 +22,6 @@ weft publish my-plugin         # deterministic trust gate (valid + scan + evals)
 - [Authoring plugins](authoring.md). `weft.yaml` / `marketplace.yaml` / `cases.yaml`.
 - [Writing an adapter](writing-adapters.md). The public contract.
 - [Harness research](harness-research.md). Verified per-harness facts.
-- [Roadmap](roadmap.md). Phased plan and acceptance status (all phases done).
 
 ## Why
 

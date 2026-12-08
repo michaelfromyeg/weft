@@ -37,10 +37,10 @@ CI runs `cargo xtask check` on Linux and macOS, and builds every release binary.
 - The golden corpus (`golden/cases/*.yaml`, expected output in `golden/expected/`) is
   the CLI's end-to-end spec. A change to what the CLI prints or writes re-records it
   (`cargo xtask golden --update <filter>`) in the same PR; review the diff.
-- Files weft writes stay byte-identical to what weft 1.x wrote (see docs/rust-port.md):
-  JSON as `JSON.stringify` writes it, YAML as the `yaml` package does, Node path
-  semantics, JavaScript's key order. Helpers for these live in `json`, `yaml`, `path`
-  and `js`; use them rather than serde's defaults.
+- Files weft writes have one fixed format, which the golden corpus pins: JSON as
+  `JSON.stringify` writes it, YAML as the `yaml` package does, Node path semantics,
+  JavaScript's key order. Helpers for these live in `json`, `yaml`, `path` and `js`; use
+  them rather than serde's defaults.
 - Tests run real code against temp directories and real files. Don't mock the thing
   under test; assert on outputs and resulting files.
 - Facts about a harness (file locations, formats, version where a feature arrived) must

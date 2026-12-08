@@ -7,7 +7,7 @@ A runnable script lives at
 bash examples/demo.sh
 ```
 
-It needs Bun (the dev runtime) and this repo; the optional eval step also needs an
+It needs a Rust toolchain and this repo; the optional eval step also needs an
 authenticated `claude` CLI. Everything else runs offline. Below is the actual output,
 annotated.
 

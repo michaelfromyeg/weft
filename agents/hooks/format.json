@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/@michaelfromyeg/weft-schema@1/dist/schemas/hooks-json.schema.json",
+  "$schema": "https://unpkg.com/@michaelfromyeg/weft-schema@2/dist/schemas/hooks-json.schema.json",
   "description": "rustfmt each Rust file Claude Code edits (Claude's tool names and payload, so Claude only).",
   "hooks": {
     "PostToolUse": [

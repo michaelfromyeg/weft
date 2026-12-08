@@ -24,8 +24,8 @@ schema  <-  core  <-  (adapters/*, eval, index)  <-  cli
 - `cli` sits at the top and gets the adapter set from `adapters::registry()`. Core
   never names a concrete adapter, which keeps the dependency direction one-way.
 - `json`, `yaml`, `path` and `js` reproduce JavaScript's JSON, the `yaml` package's
-  YAML, Node's path semantics and JavaScript's key order, so every file weft writes is
-  byte-identical to what weft 1.x (TypeScript) wrote. See [rust-port.md](rust-port.md).
+  YAML, Node's path semantics and JavaScript's key order: the one format every file weft
+  writes uses, pinned by the golden corpus.
 
 ## The compile pipeline (`core`)
 

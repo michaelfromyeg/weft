@@ -3,9 +3,7 @@
 A harness adapter is the "compiler backend" that turns canonical components into one
 harness's native format. Adapters are Rust modules under `crates/weft/src/adapters/`,
 one per harness; core only sees the traits in `crates/weft/src/kit/`, so adding a
-harness never means changing core. (Weft 1.x published the adapter contract to npm as
-`@michaelfromyeg/weft-adapter-kit`; nobody built on it outside this repo, so 2.0 dropped
-it.)
+harness never means changing core.
 
 There are two traits, for weft's two modes:
 
