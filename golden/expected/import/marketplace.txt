@@ -88,6 +88,8 @@ $ weft import native --out imported
 exit 0
 -- stdout
 | Imported marketplace "acme-tools" -> imported/marketplace.yaml
+|   plugin "code-tools" -> imported/plugins/code-tools (1 component file(s))
+|   plugin "weather-tools" -> imported/plugins/weather-tools (1 component file(s))
 |   next: weft build imported
 + work/imported/marketplace.yaml
 | name: acme-tools
@@ -105,3 +107,132 @@ exit 0
 |       - quality
 |   - plugin: ./plugins/weather-tools
 |     version: 0.2.0
++ work/imported/plugins/code-tools/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/imported/plugins/code-tools/weft.yaml
+| name: code-tools
+| version: 1.0.0
+| owner:
+|   name: Acme Tools
+|   namespace: com.imported
+| description: Linting and review helpers.
+| components:
+|   - skill: skills/lint
++ work/imported/plugins/weather-tools/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.imported/weather",
+|   "description": "Imported weather MCP server.",
+|   "version": "0.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": {
+|         "type": "stdio"
+|       }
+|     }
+|   ]
+| }
++ work/imported/plugins/weather-tools/weft.yaml
+| name: weather-tools
+| version: 0.2.0
+| owner:
+|   name: Acme Tools
+|   namespace: com.imported
+| description: Weather lookup tooling.
+| components:
+|   - mcp: mcp/weather
+
+$ weft build imported --target claude --out again --no-harness-check
+exit 0
+-- stdout
+| Built marketplace acme-tools (2 plugins) -> again/
+|   claude: 5 files
++ work/again/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "acme-tools",
+|   "owner": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "code-tools",
+|       "source": "./plugins/code-tools",
+|       "description": "Linting and review helpers.",
+|       "version": "1.0.0",
+|       "category": "review",
+|       "tags": [
+|         "code",
+|         "quality"
+|       ]
+|     },
+|     {
+|       "name": "weather-tools",
+|       "source": "./plugins/weather-tools",
+|       "description": "Weather lookup tooling.",
+|       "version": "0.2.0"
+|     }
+|   ],
+|   "description": "Acme's internal marketplace -- code and weather tooling for every harness."
+| }
++ work/again/claude/plugins/code-tools/.claude-plugin/plugin.json
+| {
+|   "name": "code-tools",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Linting and review helpers."
+| }
++ work/again/claude/plugins/code-tools/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/again/claude/plugins/weather-tools/.claude-plugin/plugin.json
+| {
+|   "name": "weather-tools",
+|   "version": "0.2.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Weather lookup tooling.",
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/again/claude/plugins/weather-tools/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.imported/weather",
+|   "description": "Imported weather MCP server.",
+|   "version": "0.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": {
+|         "type": "stdio"
+|       }
+|     }
+|   ]
+| }

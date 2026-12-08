@@ -13,6 +13,10 @@
     - weft: import .weft-out/cursor --from cursor --out from-cursor
     - weft: import .weft-out/copilot --from copilot --out from-copilot
     - weft: import .weft-out/opencode --from opencode --out from-opencode
+    - weft: build from-codex --target codex --out again-codex --no-harness-check
+    - weft: build from-cursor --target cursor --out again-cursor --no-harness-check
+    - weft: build from-copilot --target copilot --out again-copilot --no-harness-check
+    - weft: build from-opencode --target opencode --out again-opencode --no-harness-check
 
 - name: single-plugin-dir
   fixtures: { work/plugin: fixtures/sample-plugin }
@@ -25,6 +29,7 @@
   steps:
     - weft: build mkt --target claude --out native --bare --no-harness-check
     - weft: import native --out imported
+    - weft: build imported --target claude --out again --no-harness-check
 
 - name: not-native
   steps:

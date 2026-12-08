@@ -22,6 +22,9 @@ pub const MCP_SCHEMA: &str =
 pub struct ImportOptions {
     /// Reverse-DNS namespace to assign (native plugins have no weft namespace).
     pub namespace: Option<String>,
+    /// Import `dir` as a plugin even when it also holds a marketplace catalog, as a
+    /// marketplace's plugin at its own root does.
+    pub plugin_only: bool,
 }
 
 impl ImportOptions {
@@ -36,9 +39,40 @@ impl ImportOptions {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ImportResult {
     /// A `weft.yaml` document and the component files to write under the output root.
-    Plugin { plugin: Value, files: Vec<Artifact> },
-    /// A `marketplace.yaml` document.
-    Marketplace { marketplace: Value },
+    Plugin {
+        plugin: Value,
+        files: Vec<Artifact>,
+    },
+    Marketplace(ImportedMarketplace),
+}
+
+/// A native marketplace catalog. Its plugins aren't imported yet: the caller imports
+/// each local one and decides what the `marketplace.yaml` entry points at.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImportedMarketplace {
+    /// `marketplace.yaml` without its `plugins`: `name, owner, description?`.
+    pub header: Map<String, Value>,
+    pub plugins: Vec<CatalogEntry>,
+}
+
+/// One plugin listed in a native marketplace.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CatalogEntry {
+    /// The entry's `name`, for messages.
+    pub name: String,
+    pub source: PluginSource,
+    /// The entry's other `marketplace.yaml` fields (`version`, `category`, `tags`).
+    pub fields: Map<String, Value>,
+}
+
+/// Where a marketplace entry's plugin lives.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PluginSource {
+    /// A directory relative to the native marketplace's root.
+    Local(String),
+    /// A weft source string (`github:...`, a git URL, `npm:...`) that can't be imported
+    /// from disk, kept as a reference.
+    Remote(String),
 }
 
 /// An adapter's importer: `None` when `dir` holds nothing it recognizes.
@@ -249,34 +283,31 @@ pub fn description(manifest: Option<&Value>) -> Option<String> {
     js::truthy(d).then(|| js::to_string_or_undefined(d))
 }
 
-/// The imported marketplace: `name, owner, description?, plugins`. The description is
-/// written as-is when truthy.
+/// The imported marketplace: `name, owner, description?` and its plugins. The
+/// description is written as-is when truthy.
 pub fn marketplace(
     name: String,
     owner: Value,
     description: Option<&Value>,
-    plugins: Vec<Value>,
+    plugins: Vec<CatalogEntry>,
 ) -> ImportResult {
-    let mut m = Map::new();
-    m.insert("name".into(), name.into());
-    m.insert("owner".into(), owner);
+    let mut header = Map::new();
+    header.insert("name".into(), name.into());
+    header.insert("owner".into(), owner);
     if js::truthy(description) {
-        m.insert(
+        header.insert(
             "description".into(),
             description.cloned().unwrap_or(Value::Null),
         );
     }
-    m.insert("plugins".into(), plugins.into());
-    ImportResult::Marketplace {
-        marketplace: Value::Object(m),
-    }
+    ImportResult::Marketplace(ImportedMarketplace { header, plugins })
 }
 
 /// `(manifest.plugins ?? []).map(entry)`.
 pub fn map_plugins(
     manifest: &Value,
-    entry: impl Fn(&Value) -> Result<Value>,
-) -> Result<Vec<Value>> {
+    entry: impl Fn(&Value) -> Result<CatalogEntry>,
+) -> Result<Vec<CatalogEntry>> {
     match js::non_nullish(js::prop(Some(manifest), "plugins")) {
         None => Ok(Vec::new()),
         Some(Value::Array(items)) => items
@@ -292,29 +323,37 @@ pub fn map_plugins(
     }
 }
 
-/// A marketplace entry in the common shape: `plugin`, then `version`, `category`
-/// (each `String(...)` when truthy) and `tags` (when an array).
-pub fn catalog_entry(p: &Value, plugin: String) -> Value {
-    let mut entry = Map::new();
-    entry.insert("plugin".into(), plugin.into());
+/// A marketplace entry in the common shape: `version`, `category` (each `String(...)`
+/// when truthy) and `tags` (when an array).
+pub fn catalog_entry(p: &Value, source: PluginSource) -> CatalogEntry {
+    let mut fields = Map::new();
     for key in ["version", "category"] {
         let v = js::prop(Some(p), key);
         if js::truthy(v) {
-            entry.insert(key.into(), js::to_string_or_undefined(v).into());
+            fields.insert(key.into(), js::to_string_or_undefined(v).into());
         }
     }
     if let Some(tags @ Value::Array(_)) = js::prop(Some(p), "tags") {
-        entry.insert("tags".into(), tags.clone());
+        fields.insert("tags".into(), tags.clone());
     }
-    Value::Object(entry)
+    CatalogEntry {
+        name: js::to_string_or_undefined(js::prop(Some(p), "name")),
+        source,
+        fields,
+    }
 }
 
-/// A weft source string from a Claude-style marketplace `source` (a string, or an
-/// object discriminated by `source`).
-pub fn source_to_string(source: Option<&Value>) -> String {
-    if let Some(Value::String(s)) = source {
-        return s.clone();
+/// A Claude-style marketplace `source`: a string is a path from the marketplace root,
+/// an object (discriminated by `source`) a remote.
+pub fn plugin_source(source: Option<&Value>) -> PluginSource {
+    match source {
+        Some(Value::String(s)) => PluginSource::Local(s.clone()),
+        other => PluginSource::Remote(source_to_string(other)),
     }
+}
+
+/// A weft source string from a Claude-style remote `source` object.
+fn source_to_string(source: Option<&Value>) -> String {
     let field = |key| js::prop(source, key);
     let str_of = |key| js::to_string_or_undefined(field(key));
     let suffix = |key, sep: &str| {
@@ -509,6 +548,12 @@ mod tests {
     #[test]
     fn map_plugins_rejects_a_non_array_like_javascript() {
         let manifest = json!({ "plugins": "nope" });
-        assert!(map_plugins(&manifest, |p| Ok(p.clone())).is_err());
+        assert!(
+            map_plugins(&manifest, |p| Ok(catalog_entry(
+                p,
+                PluginSource::Local(String::new())
+            )))
+            .is_err()
+        );
     }
 }

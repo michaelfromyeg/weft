@@ -8,8 +8,8 @@ use crate::js;
 use crate::kit::ArtifactKind;
 use crate::kit::import::{
     Components, ImportOptions, ImportResult, catalog_entry, copy_tree, description, header_list,
-    local_server, map_plugins, marketplace, null_property, owner, read_json, server_base,
-    source_to_string, subdirs_with,
+    local_server, map_plugins, marketplace, null_property, owner, plugin_source, read_json,
+    server_base, subdirs_with,
 };
 use crate::path;
 
@@ -74,10 +74,7 @@ fn import_plugin(dir: &str, manifest: &Value, namespace: &str) -> Result<ImportR
 
 fn import_marketplace(manifest: &Value, namespace: &str) -> Result<ImportResult> {
     let plugins = map_plugins(manifest, |p| {
-        Ok(catalog_entry(
-            p,
-            source_to_string(js::prop(Some(p), "source")),
-        ))
+        Ok(catalog_entry(p, plugin_source(js::prop(Some(p), "source"))))
     })?;
     // The marketplace description nests under `metadata` (top-level is the legacy form).
     let nested = js::non_nullish(js::prop(
@@ -96,7 +93,9 @@ fn import_marketplace(manifest: &Value, namespace: &str) -> Result<ImportResult>
 pub fn import_cursor(dir: &str, opts: &ImportOptions) -> Result<Option<ImportResult>> {
     let namespace = opts.namespace();
     let catalog = read_json(&path::join(&[dir, ".cursor-plugin", "marketplace.json"]));
-    if let Some(catalog) = catalog.filter(|c| js::truthy(Some(c))) {
+    if !opts.plugin_only
+        && let Some(catalog) = catalog.filter(|c| js::truthy(Some(c)))
+    {
         return import_marketplace(&catalog, namespace).map(Some);
     }
 

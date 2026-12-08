@@ -11,8 +11,8 @@ use crate::js;
 use crate::kit::Artifact;
 use crate::kit::ArtifactKind;
 use crate::kit::import::{
-    Components, ImportOptions, ImportResult, description, is_dir, local_server, map_plugins,
-    marketplace, owner, read_file, read_json, server_base, subdirs_with,
+    Components, ImportOptions, ImportResult, PluginSource, catalog_entry, description, is_dir,
+    local_server, map_plugins, marketplace, owner, read_file, read_json, server_base, subdirs_with,
 };
 use crate::path;
 
@@ -21,7 +21,17 @@ static GITHUB_URL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"github\.com/([^/]+)/([^\n\r\x{2028}\x{2029}]+?)(?:\.git)?$").unwrap()
 });
 
-/// A weft source string from a Codex marketplace entry's `source` object.
+/// Where a Codex marketplace entry's `source` object points.
+fn plugin_source(source: Option<&Value>) -> PluginSource {
+    let field = |key| js::prop(source, key);
+    let or_empty = |key| js::non_nullish(field(key)).map_or_else(String::new, js::to_string);
+    match field("source").and_then(Value::as_str) {
+        Some("local") => PluginSource::Local(or_empty("path")),
+        _ => PluginSource::Remote(source_to_string(source)),
+    }
+}
+
+/// A weft source string from a Codex marketplace entry's remote `source` object.
 fn source_to_string(source: Option<&Value>) -> String {
     if let Some(Value::String(s)) = source {
         return s.clone();
@@ -29,7 +39,6 @@ fn source_to_string(source: Option<&Value>) -> String {
     let field = |key| js::prop(source, key);
     let or_empty = |key| js::non_nullish(field(key)).map_or_else(String::new, js::to_string);
     match field("source").and_then(Value::as_str) {
-        Some("local") => or_empty("path"),
         Some("git-subdir") => {
             let url = or_empty("url");
             let Some(gh) = GITHUB_URL.captures(&url) else {
@@ -142,17 +151,7 @@ fn import_marketplace(manifest: &Value, namespace: &str) -> Result<ImportResult>
         .cloned()
         .unwrap_or_else(|| name.clone().into());
     let plugins = map_plugins(manifest, |p| {
-        let mut entry = Map::new();
-        let source = source_to_string(js::prop(Some(p), "source"));
-        entry.insert("plugin".into(), source.into());
-        let category = js::prop(Some(p), "category");
-        if js::truthy(category) {
-            entry.insert(
-                "category".into(),
-                js::to_string_or_undefined(category).into(),
-            );
-        }
-        Ok(Value::Object(entry))
+        Ok(catalog_entry(p, plugin_source(js::prop(Some(p), "source"))))
     })?;
     let owner = json!({ "name": owner_name, "namespace": namespace });
     Ok(marketplace(name, owner, None, plugins))
@@ -169,7 +168,9 @@ pub fn import_codex(dir: &str, opts: &ImportOptions) -> Result<Option<ImportResu
         "plugins",
         "marketplace.json",
     ]));
-    if let Some(catalog) = catalog.filter(|c| js::truthy(Some(c))) {
+    if !opts.plugin_only
+        && let Some(catalog) = catalog.filter(|c| js::truthy(Some(c)))
+    {
         return import_marketplace(&catalog, namespace).map(Some);
     }
 
@@ -223,6 +224,9 @@ mod tests {
 
     #[test]
     fn a_local_source_without_a_path_is_empty() {
-        assert_eq!(source_to_string(Some(&json!({ "source": "local" }))), "");
+        assert_eq!(
+            plugin_source(Some(&json!({ "source": "local" }))),
+            PluginSource::Local(String::new())
+        );
     }
 }

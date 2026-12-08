@@ -8,8 +8,8 @@ use crate::core::fsx;
 use crate::js;
 use crate::kit::import::{
     Components, ImportOptions, ImportResult, catalog_entry, description, header_list, map_plugins,
-    marketplace, npx_package, null_property, owner, read_file, read_json, server_base,
-    source_to_string, subdirs_with,
+    marketplace, npx_package, null_property, owner, plugin_source, read_file, read_json,
+    server_base, subdirs_with,
 };
 use crate::kit::{Artifact, ArtifactKind};
 use crate::path;
@@ -113,10 +113,7 @@ fn import_plugin(dir: &str, namespace: &str) -> Result<ImportResult> {
 
 fn import_marketplace(manifest: &Value, namespace: &str) -> Result<ImportResult> {
     let plugins = map_plugins(manifest, |p| {
-        Ok(catalog_entry(
-            p,
-            source_to_string(js::prop(Some(p), "source")),
-        ))
+        Ok(catalog_entry(p, plugin_source(js::prop(Some(p), "source"))))
     })?;
     let name = js::to_string_or_undefined(js::prop(Some(manifest), "name"));
     let owner = owner(js::prop(Some(manifest), "owner"), &name, namespace);
@@ -130,7 +127,9 @@ pub fn import_opencode(dir: &str, opts: &ImportOptions) -> Result<Option<ImportR
 
     // OpenCode has no native marketplace; the adapter emits a weft-only catalog.
     let catalog = read_json(&path::join2(dir, "weft-marketplace.json"));
-    if let Some(catalog) = catalog.filter(|c| js::truthy(Some(c))) {
+    if !opts.plugin_only
+        && let Some(catalog) = catalog.filter(|c| js::truthy(Some(c)))
+    {
         return import_marketplace(&catalog, namespace).map(Some);
     }
 

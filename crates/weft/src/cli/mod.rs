@@ -434,8 +434,20 @@ fn import(dir: &str, from: &str, out: &str, namespace: Option<&str>) -> Result<(
     });
     if is_plugin {
         data["files"] = json!(res.file_count);
+    } else {
+        let plugins: Vec<Value> = res
+            .plugins
+            .iter()
+            .map(|p| json!({ "name": p.name, "out": p.out_dir, "files": p.file_count }))
+            .collect();
+        data["plugins"] = json!(plugins);
+        data["remote"] = json!(res.remote);
+        data["warnings"] = json!(res.warnings);
     }
     log::data(&data);
+    for warning in &res.warnings {
+        log::warn(&format!("! {warning}"));
+    }
     log::info(&format!(
         "Imported {} \"{}\" -> {}",
         res.kind.as_str(),
@@ -444,6 +456,17 @@ fn import(dir: &str, from: &str, out: &str, namespace: Option<&str>) -> Result<(
     ));
     if is_plugin {
         log::info(&format!("  {} component file(s)", res.file_count));
+    }
+    for p in &res.plugins {
+        log::info(&format!(
+            "  plugin \"{}\" -> {} ({} component file(s))",
+            p.name, p.out_dir, p.file_count
+        ));
+    }
+    for source in &res.remote {
+        log::info(&format!(
+            "  plugin {source} is remote: kept as a reference, not imported"
+        ));
     }
     log::info(&format!("  next: weft build {}", res.out_dir));
     Ok(())
