@@ -9,7 +9,7 @@ exit 0
 -- stderr
 | ! a prompt hook on UserPromptSubmit isn't a command hook; skipped
 | ! a hook runs ${CLAUDE_PLUGIN_ROOT}/scripts/notify.sh, which weft only ships from hooks/; move it there
-+ work/imported/hooks/guard.sh
++ work/imported/hooks/guard.sh (executable)
 | #!/bin/sh
 | exit 0
 + work/imported/hooks/hooks.json
@@ -89,7 +89,7 @@ exit 0
 |   },
 |   "description": "A Claude plugin with hooks in every form the plugin format allows."
 | }
-+ work/.weft-out/claude/plugins/guarded/hooks/guard.sh
++ work/.weft-out/claude/plugins/guarded/hooks/guard.sh (executable)
 | #!/bin/sh
 | exit 0
 + work/.weft-out/claude/plugins/guarded/hooks/hooks.json

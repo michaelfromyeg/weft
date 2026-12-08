@@ -99,11 +99,11 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
-+ work/imported/plugins/all-kinds/hooks/demo-hook.sh
++ work/imported/plugins/all-kinds/hooks/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"
-+ work/imported/plugins/all-kinds/hooks/demo-pass.sh
++ work/imported/plugins/all-kinds/hooks/demo-pass.sh (executable)
 | #!/bin/sh
 | echo "passthrough-ran" > "${1:-pass.marker}"
 + work/imported/plugins/all-kinds/mcp/demo-mcp/server.json
@@ -195,11 +195,11 @@ exit 0
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
-+ work/again/claude/plugins/all-kinds/hooks/demo-hook.sh
++ work/again/claude/plugins/all-kinds/hooks/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"
-+ work/again/claude/plugins/all-kinds/hooks/demo-pass.sh
++ work/again/claude/plugins/all-kinds/hooks/demo-pass.sh (executable)
 | #!/bin/sh
 | echo "passthrough-ran" > "${1:-pass.marker}"
 + work/again/claude/plugins/all-kinds/mcp/demo-mcp/server.json
