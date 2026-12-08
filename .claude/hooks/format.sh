@@ -9,5 +9,5 @@ case "$file" in
   *) exit 0 ;;
 esac
 [ -f "$file" ] || exit 0
-rustfmt --edition 2024 "$file" >/dev/null 2>&1 || true
+rustfmt --edition 2024 "$file" > /dev/null 2>&1 || true
 exit 0

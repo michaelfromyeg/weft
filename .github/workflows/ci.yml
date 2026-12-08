@@ -37,6 +37,14 @@ jobs:
           sudo mkdir -p /private/tmp
           sudo chmod 1777 /private/tmp
 
+      # shellcheck ships on GitHub's Ubuntu runners; shfmt, pinned to a release, doesn't.
+      - name: Install shfmt
+        if: runner.os == 'Linux'
+        run: |
+          curl -sSfL -o "${RUNNER_TEMP}/shfmt" "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_amd64"
+          chmod +x "${RUNNER_TEMP}/shfmt"
+          echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
+
       # Everything local `cargo xtask check` runs: format, lint, tests, the golden
       # corpus, the generated CLI reference, and this repo's agent config (applied from
       # weft.yaml) being current.

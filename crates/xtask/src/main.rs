@@ -84,6 +84,9 @@ fn check() -> anyhow::Result<bool> {
             return Ok(false);
         }
     }
+    if !shell(false)? {
+        return Ok(false);
+    }
     eprintln!("$ cargo xtask golden");
     if !golden::run(&[])? {
         return Ok(false);
@@ -124,6 +127,57 @@ fn fix() -> anyhow::Result<bool> {
     ];
     for (program, args) in steps {
         if !step(program, args)? {
+            return Ok(false);
+        }
+    }
+    shell(true)
+}
+
+/// The repo's shell scripts: tracked files with a shell shebang.
+fn shell_scripts() -> anyhow::Result<Vec<String>> {
+    let out = Command::new("git")
+        .arg("ls-files")
+        .current_dir(root())
+        .output()?;
+    let files = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter(|f| {
+            std::fs::read(root().join(f)).is_ok_and(|bytes| {
+                let first = bytes.split(|b| *b == b'\n').next().unwrap_or_default();
+                let first = String::from_utf8_lossy(first);
+                first.starts_with("#!") && ["/sh", "bash", "zsh"].iter().any(|s| first.contains(s))
+            })
+        })
+        .map(String::from)
+        .collect();
+    Ok(files)
+}
+
+/// shellcheck every script; check (or with `write`, apply) shfmt's formatting, with its
+/// flags from .editorconfig. Fixture scripts are test data whose bytes the golden
+/// corpus records, so shfmt leaves them as they are. A tool that isn't installed is
+/// skipped with a note (CI has both).
+fn shell(write: bool) -> anyhow::Result<bool> {
+    let scripts = shell_scripts()?;
+    let formatted: Vec<&str> = scripts
+        .iter()
+        .map(String::as_str)
+        .filter(|f| !f.starts_with("fixtures/") && !f.starts_with("golden/fixtures/"))
+        .collect();
+    let script_refs: Vec<&str> = scripts.iter().map(String::as_str).collect();
+    let runs: [(&str, Vec<&str>); 2] = [
+        ("shellcheck", script_refs),
+        (
+            "shfmt",
+            [&[if write { "-w" } else { "-d" }][..], &formatted].concat(),
+        ),
+    ];
+    for (tool, args) in runs {
+        if Command::new(tool).arg("--version").output().is_err() {
+            eprintln!("note: {tool} isn't installed; skipped");
+            continue;
+        }
+        if !step(tool, &args)? {
             return Ok(false);
         }
     }

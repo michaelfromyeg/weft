@@ -1,0 +1,39 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.rs]
+indent_style = space
+indent_size = 4
+
+# Shell scripts (shfmt reads these): two spaces, indented case branches.
+[*.sh]
+indent_style = space
+indent_size = 2
+switch_case_indent = true
+space_redirects = true
+
+[.githooks/*]
+indent_style = space
+indent_size = 2
+switch_case_indent = true
+space_redirects = true
+
+[golden/bin/*]
+indent_style = space
+indent_size = 2
+switch_case_indent = true
+space_redirects = true
+
+[*.{md,yml,yaml,json,toml}]
+indent_style = space
+indent_size = 2
+
+# Expected output is byte-exact; leave it alone.
+[golden/expected/**]
+trim_trailing_whitespace = false
+insert_final_newline = unset

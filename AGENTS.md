@@ -17,7 +17,7 @@ core. `crates/xtask` holds the golden-corpus runner and the JSON Schema emitter.
 ## Commands
 
 ```sh
-cargo xtask check                     # everything CI checks; run before pushing
+cargo xtask check                     # everything CI checks (shellcheck, shfmt if installed)
 cargo xtask fix                       # format, clippy's fixes, regenerate docs/cli.md
 cargo build -p weft                   # the CLI, at target/debug/weft
 cargo test -p weft --lib <name>       # unit tests whose name contains <name>
