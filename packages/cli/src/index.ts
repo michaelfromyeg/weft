@@ -158,14 +158,18 @@ const initCmd = defineCommand({
     namespace: { type: "string", description: "Reverse-DNS namespace, e.g. com.acme" },
   },
   run({ args }) {
-    const created = scaffoldPlugin({
-      dir: args.dir,
-      name: args.name,
-      namespace: args.namespace,
-    });
-    log.info(`Scaffolded plugin "${created.name}" in ${created.dir}`);
-    for (const f of created.files) log.info(`  + ${f}`);
-    log.info(`\nNext: weft validate ${args.dir} && weft build ${args.dir}`);
+    try {
+      const created = scaffoldPlugin({
+        dir: args.dir,
+        name: args.name,
+        namespace: args.namespace,
+      });
+      log.info(`Scaffolded plugin "${created.name}" in ${created.dir}`);
+      for (const f of created.files) log.info(`  + ${f}`);
+      log.info(`\nNext: weft validate ${args.dir} && weft build ${args.dir}`);
+    } catch (err) {
+      fail(err);
+    }
   },
 });
 
