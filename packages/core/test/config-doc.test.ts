@@ -60,3 +60,87 @@ describe("JSON config docs", () => {
     );
   });
 });
+
+describe("TOML scalar keys", () => {
+  it("adds a root key before the first table, keeping comments", () => {
+    const doc = openConfigDoc(
+      "toml",
+      '# mine\nmodel = "gpt-5"\n\n[tui]\ntheme = "dark"\n',
+      "c.toml",
+    );
+
+    doc.set(["approval_policy"], "never");
+
+    expect(doc.serialize()).toBe(
+      '# mine\nmodel = "gpt-5"\napproval_policy = "never"\n\n[tui]\ntheme = "dark"\n',
+    );
+  });
+
+  it("replaces an existing key's line in place", () => {
+    const doc = openConfigDoc(
+      "toml",
+      'model = "gpt-5" # pinned\n\n[tui]\ntheme = "dark"\n',
+      "c.toml",
+    );
+
+    doc.set(["model"], "gpt-6");
+
+    expect(doc.serialize()).toBe('model = "gpt-6"\n\n[tui]\ntheme = "dark"\n');
+  });
+
+  it("adds a key to an existing table's section", () => {
+    const doc = openConfigDoc(
+      "toml",
+      '[shell_environment_policy.set]\nA = "1"\n\n[tui]\nx = 1\n',
+      "c.toml",
+    );
+
+    doc.set(["shell_environment_policy", "set", "B"], "2");
+
+    expect(doc.serialize()).toBe(
+      '[shell_environment_policy.set]\nA = "1"\nB = "2"\n\n[tui]\nx = 1\n',
+    );
+  });
+
+  it("creates the table when it has no header yet", () => {
+    const doc = openConfigDoc("toml", 'model = "gpt-5"\n', "c.toml");
+
+    doc.set(["shell_environment_policy", "set", "A"], "1");
+
+    expect(doc.serialize()).toBe('model = "gpt-5"\n\n[shell_environment_policy.set]\nA = "1"\n');
+  });
+
+  it("removes only the key's line", () => {
+    const doc = openConfigDoc("toml", 'model = "gpt-5"\napproval_policy = "never"\n', "c.toml");
+
+    doc.unset(["approval_policy"]);
+
+    expect(doc.serialize()).toBe('model = "gpt-5"\n');
+  });
+
+  it("refuses a key set through a dotted key elsewhere", () => {
+    const doc = openConfigDoc("toml", "sandbox_workspace_write.network_access = true\n", "c.toml");
+
+    expect(() => doc.set(["sandbox_workspace_write", "network_access"], false)).toThrow(
+      /plain `key = value` line/,
+    );
+  });
+});
+
+describe("YAML config docs", () => {
+  it("sets a nested key and keeps the user's comments", () => {
+    const doc = openConfigDoc("yaml", "# my omp config\ntheme: dark\n", "config.yml");
+
+    doc.set(["tools", "approvalMode"], "write");
+
+    expect(doc.serialize()).toBe("# my omp config\ntheme: dark\ntools:\n  approvalMode: write\n");
+  });
+
+  it("removes a key", () => {
+    const doc = openConfigDoc("yaml", "theme: dark\ntools:\n  approvalMode: write\n", "config.yml");
+
+    doc.unset(["tools", "approvalMode"]);
+
+    expect(doc.get(["tools", "approvalMode"])).toBe(undefined);
+  });
+});

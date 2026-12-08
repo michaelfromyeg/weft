@@ -192,6 +192,9 @@ importers:
       smol-toml:
         specifier: ^1.9.1
         version: 1.9.1
+      yaml:
+        specifier: ^2.9.0
+        version: 2.9.0
     devDependencies:
       '@types/picomatch':
         specifier: ^4.0.3

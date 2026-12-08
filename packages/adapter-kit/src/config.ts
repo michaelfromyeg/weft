@@ -91,7 +91,7 @@ export interface OwnedElement extends PlacementBase {
   value: unknown;
 }
 
-export type ConfigFormat = "json" | "toml";
+export type ConfigFormat = "json" | "toml" | "yaml";
 
 /** A file of the plugin, as `ConfigCtx.files` lists it. */
 export interface SourceFile {
