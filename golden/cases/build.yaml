@@ -320,3 +320,24 @@
         - native: { claude: { source: { source: command, command: "echo /tmp" } } }
   steps:
     - weft: build mkt --no-harness-check
+
+- name: marketplace-plugins-collide
+  files:
+    work/mkt/marketplace.yaml: |
+      name: mkt
+      owner: { name: Acme, namespace: com.acme }
+      plugins:
+        - plugin: ./a
+        - plugin: ./b
+    work/mkt/a/weft.yaml: |
+      name: dup
+      version: 1.0.0
+      owner: { name: Acme, namespace: com.acme }
+      components: []
+    work/mkt/b/weft.yaml: |
+      name: dup
+      version: 2.0.0
+      owner: { name: Acme, namespace: com.acme }
+      components: []
+  steps:
+    - weft: build mkt --target claude --no-harness-check

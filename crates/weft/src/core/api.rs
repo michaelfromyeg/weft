@@ -345,9 +345,10 @@ pub fn build_marketplace<'r>(
         }
     };
 
-    let mut output = StreamedOutput::new(opts.out_dir, opts.check)?;
+    let mut output = StreamedOutput::new(opts.check);
     let mut warnings = Vec::new();
     let mut plugins = Vec::new();
+    let mut names: HashMap<String, String> = HashMap::new();
     // Per target: the catalog's entries, and (for a flat target, one skills directory
     // for everything) which plugin owns each top-level path: the first wins.
     let mut catalogs: Vec<Vec<CatalogEntry>> = vec![Vec::new(); adapters.len()];
@@ -378,12 +379,16 @@ pub fn build_marketplace<'r>(
                     warnings.push(format!("left out \"{}\": {}", entry.plugin, err.detailed()));
                     continue;
                 }
-                Err(err) => {
-                    output.abandon();
-                    return Err(err);
-                }
+                Err(err) => return Err(err),
             };
             let p = result.fb.plugin.clone();
+            // Each plugin is placed at plugins/<name>, which a catalog lists once.
+            if let Some(first) = names.insert(p.name.clone(), entry.plugin.clone()) {
+                return Err(Error::msg(format!(
+                    "two marketplace entries are named \"{}\": {first} and {}; a catalog lists each plugin once",
+                    p.name, entry.plugin
+                )));
+            }
             for (i, adapter) in adapters.iter().enumerate() {
                 let target = adapter.target();
                 let Some(target_output) = result.targets.iter_mut().find(|t| t.target == target)
@@ -497,18 +502,14 @@ fn compile_in_parallel<T: Sync, R: Send>(
         .collect()
 }
 
-/// A marketplace build's files, written as each plugin is handled: into a staging
-/// directory beside the output, moved into place only once the whole build has no
-/// conflicts, so a failed build writes nothing. Only hashes are kept. `--check`
-/// compares each file with what is on disk instead.
+/// A marketplace build's files, written as each plugin is handled, so only hashes are
+/// kept. A path two plugins (or targets) write with different content fails the build;
+/// files already written by then stay, all of them correct output. `--check` compares
+/// each file with what is on disk instead.
 struct StreamedOutput {
-    out_dir: String,
-    staging: String,
     check: bool,
-    /// Every planned path: its hash and relative path.
-    seen: HashMap<String, (String, String)>,
-    /// Staged files, (staged path, final path), in order.
-    staged: Vec<(String, String)>,
+    /// Every planned path, with its hash.
+    seen: HashMap<String, String>,
     conflicts: std::collections::BTreeSet<String>,
     written: Vec<Written>,
     missing: Vec<String>,
@@ -516,33 +517,28 @@ struct StreamedOutput {
 }
 
 impl StreamedOutput {
-    fn new(out_dir: &str, check: bool) -> Result<Self> {
-        let staging = path::join2(out_dir, &format!(".weft-staging-{}", std::process::id()));
-        Ok(StreamedOutput {
-            out_dir: out_dir.to_string(),
-            staging,
+    fn new(check: bool) -> Self {
+        StreamedOutput {
             check,
             seen: HashMap::new(),
-            staged: Vec::new(),
             conflicts: Default::default(),
             written: Vec::new(),
             missing: Vec::new(),
             stale: Vec::new(),
-        })
+        }
     }
 
     fn add(&mut self, writes: Vec<PlannedWrite>) -> Result<()> {
         for w in writes {
             match self.seen.get(&w.abs) {
-                Some((hash, _)) if *hash != w.hash => {
+                Some(hash) if *hash != w.hash => {
                     self.conflicts.insert(w.rel_path.clone());
                     continue;
                 }
                 Some(_) => continue,
                 None => {}
             }
-            self.seen
-                .insert(w.abs.clone(), (w.hash.clone(), w.rel_path.clone()));
+            self.seen.insert(w.abs.clone(), w.hash.clone());
             self.written.push(Written {
                 target: w.target.clone(),
             });
@@ -552,44 +548,30 @@ impl StreamedOutput {
                     Ok(bytes) if crate::core::place::sha256(&bytes) == w.hash => {}
                     _ => self.stale.push(w.rel_path),
                 }
-                continue;
+            } else if self.conflicts.is_empty() {
+                crate::core::fsx::write_mode(&w.abs, &w.contents, w.executable).map_err(io)?;
             }
-            let staged = path::join2(&self.staging, &path::relative(&self.out_dir, &w.abs));
-            crate::core::fsx::write_mode(&staged, &w.contents, w.executable).map_err(io)?;
-            self.staged.push((staged, w.abs));
         }
         Ok(())
     }
 
-    fn abandon(&self) {
-        let _ = std::fs::remove_dir_all(&self.staging);
-    }
-
     fn finish(self) -> Result<(Vec<Written>, Option<DriftReport>)> {
         if !self.conflicts.is_empty() {
-            self.abandon();
             return Err(conflict_error(self.conflicts.into_iter().collect()));
         }
-        if self.check {
-            let checked = self.written.len();
-            return Ok((
-                self.written,
-                Some(DriftReport {
-                    clean: self.missing.is_empty() && self.stale.is_empty(),
-                    missing: self.missing,
-                    stale: self.stale,
-                    checked,
-                }),
-            ));
+        if !self.check {
+            return Ok((self.written, None));
         }
-        for (staged, abs) in &self.staged {
-            if let Some(parent) = std::path::Path::new(abs).parent() {
-                std::fs::create_dir_all(parent).map_err(io)?;
-            }
-            std::fs::rename(staged, abs).map_err(io)?;
-        }
-        self.abandon();
-        Ok((self.written, None))
+        let checked = self.written.len();
+        Ok((
+            self.written,
+            Some(DriftReport {
+                clean: self.missing.is_empty() && self.stale.is_empty(),
+                missing: self.missing,
+                stale: self.stale,
+                checked,
+            }),
+        ))
     }
 }
 
