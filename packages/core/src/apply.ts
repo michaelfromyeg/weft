@@ -37,7 +37,7 @@ import {
 } from "@michaelfromyeg/weft-schema";
 import semver from "semver";
 import { staticPass } from "./compile";
-import { addElement, hasElement, openConfigDoc, removeElement } from "./config-doc";
+import { addElement, type ConfigDoc, hasElement, openConfigDoc, removeElement } from "./config-doc";
 import { CompileError, type Diagnostic } from "./diagnostics";
 import { checkHarness, type HarnessCheck } from "./harness";
 import { sha256 } from "./hash";
@@ -747,6 +747,12 @@ function editConfigFiles(
         });
       }
     }
+    if (format === "json") for (const r of drop) pruneEmptyParents(doc, r.key);
+    if (format === "json" && before !== null && drop.length > 0 && isEmptyObject(doc.get([]))) {
+      // Everything left was emptied by weft's own removals: the file goes too.
+      io.remove(path, dirname(path));
+      continue;
+    }
     const after = doc.serialize();
     if (after !== (before ?? "")) io.write(path, Buffer.from(after, "utf8"));
   }
@@ -765,6 +771,18 @@ function ignoreLocalState(base: string): void {
   if (missing.length === 0) return;
   mkdirSync(dirname(ignore), { recursive: true });
   writeFileSync(ignore, `${[...lines, ...missing].join("\n")}\n`);
+}
+
+const isEmptyObject = (v: unknown): boolean =>
+  typeof v === "object" && v !== null && !Array.isArray(v) && Object.keys(v).length === 0;
+
+/** Remove the objects a removal left empty, from `key`'s parent up (`hooks` once its last event goes). */
+function pruneEmptyParents(doc: ConfigDoc, key: string[]): void {
+  for (let depth = key.length - 1; depth > 0; depth--) {
+    const parent = key.slice(0, depth);
+    if (!isEmptyObject(doc.get(parent))) return;
+    doc.unset(parent);
+  }
 }
 
 /** Read the ledger for a scope in `base`, with every path made absolute. */

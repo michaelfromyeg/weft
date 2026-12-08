@@ -319,9 +319,9 @@ describe("apply: dry run and unapply", () => {
 
     expect([
       existsSync(join(home, ".claude/skills")),
-      readJson(join(home, ".claude.json")),
+      existsSync(join(home, ".claude.json")),
       appliedSources(home),
-    ]).toEqual([false, { mcpServers: {} }, []]);
+    ]).toEqual([false, false, []]);
   });
 });
 
@@ -802,5 +802,28 @@ describe("apply: local scope (one developer's config for a project)", () => {
         only: ["sentry"],
       }),
     ).toThrow("unknown component");
+  });
+});
+
+describe("apply: cleaning up after removals", () => {
+  it("deletes a hooks file once weft removes the last hook it holds", () => {
+    const src = plugin(["hook: hooks/agent-env.json"], { "hooks/agent-env.json": AGENT_ENV_HOOK });
+    const home = tempDir("weft-home-");
+    apply({ pluginDir: src, adapters: [codexConfig], base: home });
+
+    unapply({ id: "com.me/dots", base: home });
+
+    expect(existsSync(join(home, ".codex/hooks.json"))).toBe(false);
+  });
+
+  it("drops an emptied hooks key but keeps the rest of settings.json", () => {
+    const src = plugin(["hook: hooks/agent-env.json"], { "hooks/agent-env.json": AGENT_ENV_HOOK });
+    const home = tempDir("weft-home-");
+    writeFiles(home, { ".claude/settings.json": JSON.stringify({ model: "opus" }) });
+    apply({ pluginDir: src, adapters: [claudeConfig], base: home });
+
+    unapply({ id: "com.me/dots", base: home });
+
+    expect(readJson(join(home, ".claude/settings.json"))).toEqual({ model: "opus" });
   });
 });
