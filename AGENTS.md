@@ -17,17 +17,18 @@ core. `crates/xtask` holds the golden-corpus runner and the JSON Schema emitter.
 ## Commands
 
 ```sh
+cargo xtask check                     # everything CI checks (shellcheck, shfmt if installed)
+cargo xtask fix                       # format, clippy's fixes, regenerate docs/cli.md
 cargo build -p weft                   # the CLI, at target/debug/weft
-cargo test --workspace                # unit tests, and differential tests in crates/weft/tests
-cargo clippy --workspace --all-targets -- -D warnings
-cargo fmt --all
-cargo xtask golden                    # end-to-end golden corpus; --update re-records
-target/debug/weft docs --out docs/cli.md   # after changing CLI commands or flags
-git config core.hooksPath .githooks   # once: fmt on commit; lint, tests, corpus on push
+cargo test -p weft --lib <name>       # unit tests whose name contains <name>
+cargo test -p weft --test zod         # one differential test file (crates/weft/tests)
+cargo xtask golden <filter>           # golden cases whose group/name contains <filter>
+cargo xtask golden --update <filter>  # re-record them; review the diff
+pre-commit install                    # once: fmt and shell checks on commit
+pre-commit install --hook-type pre-push   # once: cargo xtask check before pushing
 ```
 
-CI runs all of these on Linux and macOS, checks docs/cli.md is current, and checks this
-repo's agent config is in sync with `weft.yaml`.
+CI runs `cargo xtask check` on Linux and macOS, and builds every release binary.
 
 ## Conventions
 
@@ -36,10 +37,10 @@ repo's agent config is in sync with `weft.yaml`.
 - The golden corpus (`golden/cases/*.yaml`, expected output in `golden/expected/`) is
   the CLI's end-to-end spec. A change to what the CLI prints or writes re-records it
   (`cargo xtask golden --update <filter>`) in the same PR; review the diff.
-- Files weft writes stay byte-identical to what weft 1.x wrote (see docs/rust-port.md):
-  JSON as `JSON.stringify` writes it, YAML as the `yaml` package does, Node path
-  semantics, JavaScript's key order. Helpers for these live in `json`, `yaml`, `path`
-  and `js`; use them rather than serde's defaults.
+- Files weft writes have one fixed format, which the golden corpus pins: JSON as
+  `JSON.stringify` writes it, YAML as the `yaml` package does, Node path semantics,
+  JavaScript's key order. Helpers for these live in `json`, `yaml`, `path` and `js`; use
+  them rather than serde's defaults.
 - Tests run real code against temp directories and real files. Don't mock the thing
   under test; assert on outputs and resulting files.
 - Facts about a harness (file locations, formats, version where a feature arrived) must

@@ -1,0 +1,8 @@
+* text=auto eol=lf
+
+# Generated: collapsed in diffs and left out of language stats. Regenerate rather than
+# edit (see AGENTS.md).
+docs/cli.md linguist-generated=true
+golden/expected/** linguist-generated=true
+crates/weft/tests/data/** linguist-generated=true
+.weft/applied.json linguist-generated=true

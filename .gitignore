@@ -1,4 +1,7 @@
 .DS_Store
+node_modules/
+# the TypeScript workspace (removed in 2.0); keep its leftovers out
+packages/
 *.log
 
 # Weft build output / local install artifacts in test sandboxes

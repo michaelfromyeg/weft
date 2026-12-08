@@ -4,7 +4,7 @@
 #
 # Usage: render-formula.sh <version> <base-url> <dist-dir>
 #   base-url: where the tarballs are downloadable, e.g.
-#     https://github.com/michaelfromyeg/weft/releases/download/v1.6.0
+#     https://github.com/michaelfromyeg/weft/releases/download/v2.0.0
 set -euo pipefail
 
 if [ "$#" -ne 3 ]; then
@@ -23,7 +23,7 @@ sha256_of() {
     echo "missing $file" >&2
     exit 1
   fi
-  if command -v sha256sum >/dev/null; then
+  if command -v sha256sum > /dev/null; then
     sha256sum "$file" | cut -d' ' -f1
   else
     shasum -a 256 "$file" | cut -d' ' -f1

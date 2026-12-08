@@ -8,9 +8,10 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request supersedes its runs; every push to main is checked.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -20,40 +21,35 @@ jobs:
         # macOS too: its /tmp is a symlink, which keeps path handling honest.
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      - name: Format and lint
+      # The golden corpus runs cases under /private/tmp, the real path of macOS's /tmp,
+      # so hashed absolute paths match on every machine.
+      - name: Make /private/tmp
+        if: runner.os == 'Linux'
         run: |
-          cargo fmt --all --check
-          cargo clippy --workspace --all-targets -- -D warnings
+          sudo mkdir -p /private/tmp
+          sudo chmod 1777 /private/tmp
 
-      - name: Tests
-        run: cargo test --workspace
-
-      # End-to-end: every CLI command in a sandbox, byte for byte against golden/expected.
-      # Cases run under /private/tmp, the real path of macOS's /tmp, so hashed absolute
-      # paths match on every machine.
-      - name: Golden corpus
+      # shellcheck ships on GitHub's Ubuntu runners; shfmt, pinned to a release, doesn't.
+      - name: Install shfmt
+        if: runner.os == 'Linux'
         run: |
-          if [ ! -d /private/tmp ]; then
-            sudo mkdir -p /private/tmp
-            sudo chmod 1777 /private/tmp
-          fi
-          cargo build -q -p weft
-          cargo xtask golden
+          curl -sSfL -o "${RUNNER_TEMP}/shfmt" "https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_amd64"
+          chmod +x "${RUNNER_TEMP}/shfmt"
+          echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
 
-      - name: CLI reference is up to date
-        run: |
-          ./target/debug/weft docs --out docs/cli.md
-          git diff --exit-code docs/cli.md
-
-      # Dogfood: this repo's agent config (AGENTS.md, CLAUDE.md, the Claude hook) is
-      # applied from weft.yaml. Fails if it was edited by hand or not re-applied.
-      - name: Agent config in sync with weft.yaml
-        run: ./target/debug/weft apply --scope project --check
+      # Everything local `cargo xtask check` runs: format, lint, tests, the golden
+      # corpus, the generated CLI reference, and this repo's agent config (applied from
+      # weft.yaml) being current.
+      - name: cargo xtask check
+        run: cargo xtask check
 
       - name: Release binary builds and reports its version
         run: |
@@ -82,9 +78,12 @@ jobs:
             platforms: linux-arm64
             native: linux-arm64
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install musl
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
@@ -107,3 +106,47 @@ jobs:
         run: |
           tar -xzf "dist/weft-ci-${{ matrix.native }}.tar.gz" -C "${RUNNER_TEMP}"
           file "${RUNNER_TEMP}/weft" | grep -Eq "statically linked|static-pie linked"
+
+  # The workflows themselves: actionlint (syntax, expressions, shellcheck on run:
+  # blocks) and zizmor (security: injection, permissions, unpinned actions).
+  workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: actionlint
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
+          ./actionlint -color
+      # Low-severity hints (the `$/` self-repository syntax for the local publish
+      # action) don't block.
+      - name: zizmor
+        run: pipx run zizmor==1.33.1 --offline --min-severity medium .github/
+
+  # Dependencies: RustSec advisories, licenses and sources (deny.toml), and no unused
+  # crates.
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-deny@0.22.3,cargo-shear@1.14.1
+      - run: cargo deny check
+      - run: cargo shear
+
+  # The one check a ruleset should require: it passes only when every job above did.
+  ci-ok:
+    if: always()
+    needs: [check, release-build, workflows, dependencies]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: echo "${NEEDS}" | jq -e 'all(.[]; .result == "success")'
