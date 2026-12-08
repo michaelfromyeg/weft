@@ -1446,7 +1446,10 @@ pub fn render_cli_reference() -> String {
     for sub in root.get_subcommands() {
         commands.push((sub.get_name().to_string(), sub.clone()));
         for nested in sub.get_subcommands() {
-            commands.push((format!("{} {}", sub.get_name(), nested.get_name()), nested.clone()));
+            commands.push((
+                format!("{} {}", sub.get_name(), nested.get_name()),
+                nested.clone(),
+            ));
         }
     }
     commands.sort_by(|a, b| a.0.cmp(&b.0));

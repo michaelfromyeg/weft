@@ -1,7 +1,3 @@
-node_modules/
-dist/
-*.tsbuildinfo
-coverage/
 .DS_Store
 *.log
 
@@ -14,8 +10,8 @@ coverage/
 .env.*
 !.env.example
 
-# generated JSON schemas (regenerated on build)
-packages/schema/schemas/
+# generated JSON schemas (cargo xtask schemas)
+npm/weft-schema/dist/
 
 # fixture install artifacts (never commit; machine-specific paths)
 fixtures/**/weft.lock

@@ -14,93 +14,53 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS too: its /tmp is a symlink, which keeps path handling honest.
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Lint (Biome)
-        run: pnpm lint
-
-      - name: Knip (unused files/exports/deps)
-        run: pnpm knip
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Test + coverage
-        run: pnpm test:coverage
-
-      - name: Build
-        run: pnpm build
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
-
-      # The Homebrew formula ships a Bun-compiled binary; catch anything that breaks
-      # standalone compilation before a release does.
-      - name: Standalone binary compiles and runs
-        run: |
-          bash packaging/homebrew/build-binaries.sh ci "${RUNNER_TEMP}/dist" linux-x64
-          tar -xzf "${RUNNER_TEMP}/dist/weft-ci-linux-x64.tar.gz" -C "${RUNNER_TEMP}"
-          expected="$(node -p "require('./packages/cli/package.json').version")"
-          actual="$("${RUNNER_TEMP}/weft" --version)"
-          if [ "${actual}" != "${expected}" ]; then
-            echo "::error::weft --version printed '${actual}', expected '${expected}'"
-            exit 1
-          fi
-
-      # Dogfood: this repo's agent config (AGENTS.md, CLAUDE.md, the Claude hook) is
-      # applied from weft.yaml. Fails if it was edited by hand or not re-applied.
-      - name: Agent config in sync with weft.yaml
-        run: node packages/cli/dist/index.js apply --scope project --check
-
-  # The golden corpus (golden/) records what the CLI does, end to end, for the Rust
-  # port to match. Fails if the TypeScript CLI's behavior changes without re-recording.
-  golden:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Rust format and lint
+      - name: Format and lint
         run: |
           cargo fmt --all --check
           cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: Rust tests
+      - name: Tests
         run: cargo test --workspace
 
-      # Cases run under /private/tmp so absolute paths match macOS, where /tmp links there.
+      # End-to-end: every CLI command in a sandbox, byte for byte against golden/expected.
+      # Cases run under /private/tmp, the real path of macOS's /tmp, so hashed absolute
+      # paths match on every machine.
       - name: Golden corpus
         run: |
-          sudo mkdir -p /private/tmp
-          sudo chmod 1777 /private/tmp
-          pnpm golden
+          if [ ! -d /private/tmp ]; then
+            sudo mkdir -p /private/tmp
+            sudo chmod 1777 /private/tmp
+          fi
+          cargo build -q -p weft
+          cargo xtask golden
 
-      # The cases the Rust port covers so far (see golden:rust in package.json).
-      - name: Golden corpus, Rust CLI
-        run: pnpm golden:rust
+      - name: CLI reference is up to date
+        run: |
+          ./target/debug/weft docs --out docs/cli.md
+          git diff --exit-code docs/cli.md
+
+      # Dogfood: this repo's agent config (AGENTS.md, CLAUDE.md, the Claude hook) is
+      # applied from weft.yaml. Fails if it was edited by hand or not re-applied.
+      - name: Agent config in sync with weft.yaml
+        run: ./target/debug/weft apply --scope project --check
+
+      - name: Release binary builds and reports its version
+        run: |
+          cargo build --release -p weft --locked
+          expected="$(cargo pkgid -p weft | sed 's/.*[#@]//')"
+          actual="$(./target/release/weft --version)"
+          if [ "${actual}" != "${expected}" ]; then
+            echo "::error::weft --version printed '${actual}', expected '${expected}'"
+            exit 1
+          fi

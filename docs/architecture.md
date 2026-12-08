@@ -1,47 +1,49 @@
 # Architecture
 
-Weft is a compiler, not a platform. The primary artifact is an importable library
-(`@michaelfromyeg/weft-core`) with a thin CLI on top. Everything tool-specific lives behind a versioned
-adapter, so an upstream manifest change touches one adapter, not your plugins.
+Weft is a compiler, not a platform: one binary (`crates/weft`, a Rust library with a
+thin CLI on top). Everything tool-specific lives behind a versioned adapter, so an
+upstream manifest change touches one adapter, not your plugins.
 
-## Packages and dependency direction
+## Modules and dependency direction
 
 ```
-schema  <-  core  <-  (adapter-*, eval, index)  <-  cli
+schema  <-  core  <-  (adapters/*, eval, index)  <-  cli
                 ^
-          adapter-kit  (the public contract adapters implement)
+              kit  (the traits adapters implement, and their helpers)
 ```
 
-- `@michaelfromyeg/weft-schema` is the canonical data model. It holds Zod schemas for `weft.yaml`,
-  `marketplace.yaml`, `weft.lock`, and `cases.yaml`; inferred types; a JSON-Schema export
-  for editor autocomplete; and the YAML-1.2 / JSON5 parse path.
-- `@michaelfromyeg/weft-adapter-kit` is the `HarnessAdapter` and `HarnessDriver` interfaces plus
-  shared helpers (frontmatter, paths, artifact builder). A community adapter depends only
-  on this + `@michaelfromyeg/weft-schema`.
-- `@michaelfromyeg/weft-core` is the compile pipeline, the adapter registry, namespacing/aliases,
-  placement (build vs install), and the lockfile.
-- `@michaelfromyeg/weft-adapter-*` is one package per harness. Each implements `HarnessAdapter`.
-- `@michaelfromyeg/weft-cli` sits at the top of the graph and wires concrete adapters into a
-  registry. Core never imports a concrete adapter, which keeps the dependency direction
-  one-way and lets community adapters slot in.
+- `schema` is the canonical data model: the manifests (`weft.yaml`, `marketplace.yaml`,
+  `weft.lock`, `cases.yaml`, `hooks.json`, settings), validated with zod's semantics
+  for path-precise errors, the YAML 1.2 / JSON5 parse path, and the JSON Schema export
+  for editor autocomplete.
+- `kit` is the `HarnessAdapter` and `ConfigAdapter` traits plus shared helpers
+  (frontmatter, artifacts, MCP configs, placements).
+- `core` is the compile pipeline, namespacing and aliases, placement (build vs
+  install), the lockfile, and the `weft apply` engine.
+- `adapters/*` is one module per harness, implementing the `kit` traits.
+- `cli` sits at the top and gets the adapter set from `adapters::registry()`. Core
+  never names a concrete adapter, which keeps the dependency direction one-way.
+- `json`, `yaml`, `path` and `js` reproduce JavaScript's JSON, the `yaml` package's
+  YAML, Node's path semantics and JavaScript's key order, so every file weft writes is
+  byte-identical to what weft 1.x (TypeScript) wrote. See [rust-port.md](rust-port.md).
 
-## The compile pipeline (`@michaelfromyeg/weft-core`)
+## The compile pipeline (`core`)
 
-`compile(fetchedPlugin, { registry, targets })` runs the canonical-to-native transform
+`core::compile::compile(fetched_plugin, registry, targets, only)` runs the canonical-to-native transform
 (spec §9.1). Placement and the lockfile are deliberately separate so `build` can produce
 inspectable output without touching any harness install directory.
 
-1. Load and validate. `weft.yaml` is parsed (YAML 1.2-strict | JSON5) and validated by
-   Zod with path-precise errors. `weft_min_version` is enforced.
-2. Static validation (`staticPass`) confirms that referenced files exist, skill/agent
+1. Load and validate. `weft.yaml` is parsed (YAML 1.2-strict | JSON5) and validated
+   with path-precise errors. `weft_min_version` is enforced.
+2. Static validation (`static_pass`) confirms that referenced files exist, skill/agent
    frontmatter is well-formed, `server.json` parses, and descriptions clear a quality bar.
    This is the deterministic "is this plugin valid?" pass behind the valid badge.
 3. Namespace and alias resolution. Each component gets a fully-qualified id
    `{namespace}/{plugin}:{leaf}`; a leaf used by exactly one component earns the bare
    alias, and a shared leaf surfaces as a collision (never silent last-wins).
 4. Transform. For each `(component x target)`, the adapter's `transform` produces
-   native artifacts; `emitManifest` produces the plugin-level manifest (e.g. Claude
-   `plugin.json`); `emitCatalog` produces the marketplace catalog.
+   native artifacts; `emit_manifest` produces the plugin-level manifest (e.g. Claude
+   `plugin.json`); `emit_catalog` produces the marketplace catalog.
 5. Place. `build` writes `outDir/<target>/` in marketplace+plugin layout; `install`
    copies the plugin tree into the scope's dirs and records every file.
 6. Lockfile. `install` writes `weft.lock` with content hashes, scope/paths, adapter
@@ -52,23 +54,22 @@ Diagnostics are accumulated, not thrown, so the caller can render every problem 
 
 ## The adapter seam
 
-```ts
-interface HarnessAdapter {
-  readonly target: Target;
-  readonly version: string;       // adapter package version (versioning axis 3)
-  readonly targetSchema: string;  // the harness manifest schema version it emits
-  readonly harness?: HarnessCompat;  // upstream harness CLI + supported range (axis 4)
-  detect(scope, cwd): InstallPaths;
-  transform(component, ctx): CompiledArtifact[];
-  emitManifest(plugin, ctx): CompiledArtifact[];
-  emitCatalog(marketplace): CompiledArtifact[];   // marketplace is fully resolved
-  driver?: HarnessDriver;         // present iff headless eval is supported
+```rust
+pub trait HarnessAdapter: Sync {
+    fn target(&self) -> &'static str;
+    fn version(&self) -> &'static str;         // adapter version (versioning axis 3)
+    fn target_schema(&self) -> &'static str;   // the harness manifest schema it emits
+    fn harness(&self) -> Option<&HarnessCompat>; // harness CLI + supported range (axis 4)
+    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths;
+    fn transform(&self, component: &Component, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
+    fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
+    fn emit_catalog(&self, marketplace: &ResolvedMarketplace) -> Vec<Artifact>;
 }
 ```
 
 Every harness-specific fact (manifest field names, install paths, headless flags) lives
-behind `targetSchema`. When an upstream tool changes its format, that is a new adapter
-release with a bumped `targetSchema`, and plugins are untouched. See
+behind `target_schema`. When an upstream tool changes its format, that is an adapter
+change with a bumped `target_schema`, and plugins are untouched. See
 [docs/harness-research.md](harness-research.md) for the verified per-harness facts.
 
 ## Versioning (four independent axes)

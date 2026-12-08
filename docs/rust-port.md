@@ -1,118 +1,88 @@
 # Porting weft to Rust
 
-Weft is moving from TypeScript (a 90MB Bun-compiled binary) to Rust, for a small native
-binary and fast startup. This is the plan and its status. The port keeps every command
-and behaves the same, byte for byte, so an upgrade changes nothing on disk.
+Weft 1.x was TypeScript, shipped as npm packages and a 90MB Bun-compiled binary. Weft 2.0
+is the same CLI in Rust: one small static binary that starts instantly. Every command
+behaves the same, byte for byte, so upgrading changes nothing on disk. This is how the
+port was done and what to know about it.
+
+## The compatibility contract
+
+Upgrading from 1.x churns nothing: `weft apply --check` reports no changes against an
+existing `.weft/applied.json`, `weft update` re-places nothing, and `weft verify` accepts
+existing keys and signatures. So every file weft writes, and every hash it records, is
+byte-identical to 1.x, and CLI messages are the same too. The exceptions are `--help`
+and argument-parsing errors, which now come from clap, and a few third-party parser
+error messages (serde_json's wording instead of JavaScriptCore's for a malformed
+`server.json`, for example).
+
+The modules that make this possible, and that new code should use for anything weft
+writes:
+
+- `json`: `JSON.stringify`'s exact output (indentation, JavaScript number formatting),
+  and `json::parse`, which gives objects JavaScript's key order (integer-like keys first).
+- `yaml`: YAML 1.2 core parsing (Norway-safe, duplicate keys rejected with the `yaml`
+  package's message), and a line-for-line port of the `yaml` package's stringify.
+- `schema::zod`: a validator with zod 4's semantics: the same issue paths, order and
+  union resolution, defaults applied and unknown keys handled in schema key order.
+  Messages are the schema's own, else "Invalid input", which is what the shipped 1.x
+  binary printed (Bun's bundle dropped zod's locale). `schema::jsonschema` emits the
+  published JSON Schemas from the same definitions, byte-identical to zod's.
+- `path`: Node's `path.join`, `resolve` and `relative`.
+- `js`: JavaScript truthiness, `String()`, `trim`, deep equality.
+- TOML is edited line by line with a port of smol-toml's stringify, so a user's comments
+  and layout survive exactly as before.
+
+Differential tests in `crates/weft/tests` hold data recorded from the TypeScript
+libraries: 1500 values through `YAML.stringify`, 1555 documents through `YAML.parse`,
+2800 valid and mutated manifests through the zod schemas, and the six published JSON
+Schemas. One known difference: the `yaml` package rejects tab-indented lines, and the
+Rust parser accepts them.
 
 ## Decisions
 
-- One crate, `crates/weft` (library + binary), with modules in place of today's
-  packages: `schema`, `core`, `adapters/*`, `eval`, `index`, `cli`. Module privacy keeps
-  the dependency direction (adapters see the adapter trait and the model, not core).
-- `adapter-kit` goes away. Nobody outside this repo builds on it, so adapters become a
-  Rust trait. If a third-party adapter is ever wanted, a subprocess speaking JSON over
-  stdio is the boundary to add.
-- Manifests are validated by `schema::zod`, a small validator with zod 4's semantics:
-  the same issue paths, order and union resolution, defaults applied and unknown keys
-  handled in schema key order. Messages are the schema's own, else "Invalid input",
-  which is what the shipped binary printed (Bun's bundle drops zod's locale). The
-  schema definitions in `schema::defs` mirror the zod ones field for field, and the
-  JSON Schemas will be emitted from them. A differential test (`tests/zod.rs`) checks
-  2800 valid and mutated manifests against the TypeScript schemas.
-- npm keeps one package, `@michaelfromyeg/weft-schema`, holding only the JSON Schemas,
-  so the unpkg `$schema` URLs in existing `weft.yaml` files keep working. The other npm
-  packages are deprecated in favour of the binary.
-- Releases come from `dist` (cargo-dist): tarballs, the Homebrew formula in
-  `michaelfromyeg/homebrew-tap` (same name, so `brew upgrade` moves people over) and a
-  shell installer. The Rust release is weft 2.0.0, since the library API is gone.
-- `eval` and `index` are ported along with everything else.
-- TypeScript is feature-frozen until the cutover. A fix that changes behavior re-records
-  the golden corpus in the same PR.
-
-| need | crate |
-|------|-------|
-| CLI | `clap` (`docs/cli.md` generated from its command tree) |
-| YAML 1.2 core, duplicate keys rejected | `saphyr-parser`, with a port of the `yaml` package's emitter |
-| TOML edited in place | `toml_edit` |
-| JSON, JSON5 | `serde_json` (`preserve_order`), `json5` |
-| globs | `globset` (still `git ls-files` in a checkout) |
-| versions | `semver` |
-| hashes, signatures | `sha2`, `ed25519-dalek` (PKCS#8/SPKI PEM, as Node writes them) |
-| HTTP (MCP Registry, telemetry) | `ureq` with rustls; no async runtime |
-
-## Compatibility contract
-
-Upgrading from the TypeScript weft must not churn anything: `weft apply --check` reports
-no changes against an existing `.weft/applied.json`, `weft update` re-places nothing,
-and `weft verify` accepts existing signatures. So every file weft writes, and every hash
-it records, is byte-identical. Generated YAML from `weft import` is the one place the
-formatting may differ, and the release notes will say so. CLI messages stay the same too,
-except `--help` and argument-parsing errors, which come from clap.
+- One crate, `crates/weft`, with modules in place of the old packages. The
+  `adapter-kit` npm contract is gone: nobody outside this repo built on it, so adapters
+  are a Rust trait. If a third-party adapter is ever wanted, a subprocess speaking JSON
+  over stdio is the boundary to add.
+- npm keeps one package, `@michaelfromyeg/weft-schema`, holding only the JSON Schemas
+  (`cargo xtask schemas`), so `$schema` URLs keep working. Old 1.x URLs (`@1`) keep
+  resolving to the 1.x publishes. The other npm packages are deprecated.
+- Releases keep the 1.x pipeline (`.github/workflows/release.yml` and
+  `packaging/homebrew/`) with Rust builds per platform in place of `bun build
+  --compile`: static musl binaries on Linux, so the Homebrew formula and tap are
+  unchanged and `brew upgrade` moves people over. That pipeline was already verified end
+  to end, so it was kept rather than switching to cargo-dist.
+- No async runtime: `ureq` with rustls for the MCP Registry, blocking subprocesses for
+  harness CLIs.
 
 ## The golden corpus
 
 `golden/` holds end-to-end cases that run the CLI in a sandbox (its own `HOME`, a
 working directory, a PATH with only git and fake harness CLIs) and record the exit code,
-stdout, stderr and every file added, changed or removed. They were recorded from the
-TypeScript CLI; the Rust binary is checked against the same files.
+stdout, stderr and every file added, changed or removed. It was recorded from the
+TypeScript CLI, the Rust port was built until it matched every case, and it was then
+re-recorded from Rust for 2.0.0 (the only differences: the version and one parse-error
+message). It is now the CLI's end-to-end spec.
 
 ```sh
-pnpm golden                                  # check the TypeScript CLI against the corpus
-pnpm golden --update                         # re-record after an intended change
-cargo xtask golden --cli target/debug/weft   # check the Rust CLI
-cargo xtask golden apply/                    # only cases whose id contains "apply/"
+cargo build -p weft && cargo xtask golden    # check every case
+cargo xtask golden --update apply/           # re-record cases whose id contains "apply/"
 ```
 
 Cases live in `golden/cases/<group>.yaml`; fixtures in `fixtures/` and
-`golden/fixtures/`; `golden/bin/fake-harness` stands in for `claude`, `codex` and the
-rest (it prints a version, logs any other call, and prints the canned transcript named by
-`$FAKE_<NAME>_OUTPUT`, which is how the `eval/` cases script headless runs). Cases run at
+`golden/fixtures/`. `golden/bin/fake-harness` stands in for `claude`, `codex` and the
+rest: it prints a version, logs any other call, and prints the canned transcript named by
+`$FAKE_<NAME>_OUTPUT`, which is how the `eval/` cases script headless runs. Cases run at
 `/private/tmp/weft-golden/<group>/<case>`, a fixed path because weft hashes files that
 contain absolute paths. On Linux, create it once:
 `sudo mkdir -p /private/tmp && sudo chmod 1777 /private/tmp`.
 
-Where the Rust CLI deliberately differs, the case has a reviewed `<case>.rust.txt` next
-to its `<case>.txt`, written with `cargo xtask golden --cli target/debug/weft --variant
-rust --update`, and `pnpm golden:rust` checks against it. So far the differences are
-parse-error wording: JavaScriptCore's `JSON.parse` messages vs serde_json's.
+Not covered by the corpus: `--help` output, `weft docs` (CI checks docs/cli.md is
+current), and `weft index --federate` (network; unit-tested on a canned response).
 
-YAML is written by a port of the `yaml` package's stringify, since frontmatter and
-imported manifests are re-emitted and hashed; `tests/yaml_stringify.rs` and
-`tests/yaml_parse.rs` hold 1500 generated values and documents checked against the
-package. One known difference: the `yaml` package rejects tab-indented lines, and the
-Rust parser accepts them.
+## Known bugs carried over from 1.x
 
-Not covered by the corpus, and checked by unit tests instead: `--help` output, `weft
-docs` and `weft index --federate` (network).
-
-## PR stack
-
-Each PR ends with its slice of the corpus passing against the Rust binary.
-
-1. Golden corpus and runner (`cargo xtask golden`), recorded from TypeScript. CI checks
-   the TypeScript CLI against it.
-2. `crates/weft` skeleton: clap command tree, `--version`, output funnel, CI job that
-   runs the corpus cases the port covers so far.
-3. Schema: serde types, YAML/JSON5 parsing, validation with path-precise issues, JSON
-   Schema emission. `weft validate`.
-4. Build pipeline: loader, globs, static validation, namespaces and aliases, hashing,
-   placement, `--bare`, `--check`, harness version checks; the adapter trait and the
-   Claude adapter. `weft build` for claude.
-5. Remaining build adapters: codex, cursor, copilot, opencode, the generic skills
-   adapter.
-6. Install, update, uninstall, the lockfile, dependencies, remote sources (git, npm),
-   secrets, managed mode.
-7. Apply: in-place config editing (JSON, TOML, YAML), the ledger, user/project/local
-   scopes, symlinks, nested instructions, settings, every config adapter. `weft apply`,
-   `weft unapply`.
-8. `weft import` for every harness; `weft sign`, `weft verify`; `weft marketplace`.
-9. Eval (drivers, runner, judge, baselines, `--compare`), index, publish, badges, scan.
-10. Cutover: `dist` releases, CI and the publish action on the binary, `docs/cli.md`
-    from clap, delete `packages/`, schemas-only npm package, weft 2.0.0.
-
-## Known TypeScript bugs the corpus records
-
-Ported as-is so the corpus stays a faithful oracle, and fixed after the cutover:
+Ported as-is so the corpus stayed a faithful oracle; each is worth fixing now:
 
 - `weft import` of a marketplace writes a `marketplace.yaml` whose entries point at
   `./plugins/<name>` under the output directory, but never imports those plugins, so
@@ -126,4 +96,12 @@ Ported as-is so the corpus stays a faithful oracle, and fixed after the cutover:
 - `weft eval --compare <ref>` leaves its temp worktree directory behind when
   `git worktree add` fails (`golden/expected/eval/compare-git.txt`).
 - `weft publish` on an invalid plugin skips the scan but prints `scan: 0 finding(s)`
-  (`golden/expected/eval/publish-invalid.txt`).
+  (`golden/expected/eval/publish-invalid.txt`), and passes the gate when every harness
+  is untested.
+- opencode drops a bare-command MCP server whose `args` isn't an array, and spreads a
+  string `args` into characters.
+- Codex emits two artifacts at the same path when a skill already contains
+  `agents/openai.yaml`, and writes an empty-string category as `""` rather than its
+  default.
+- An empty `env: {}` in settings is reported as unsupported for Cursor, Antigravity, pi
+  and omp (an empty object is truthy in JavaScript).

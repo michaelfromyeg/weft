@@ -3,7 +3,9 @@
 Weft is built in phase order. Each phase has explicit acceptance criteria, and a later
 phase's packages are not started before the current phase's acceptance passes.
 
-Status: released as **weft 1.1.0** on npm (`@michaelfromyeg/weft-*`), renamed from "loom".
+Status: **weft 2.0** is a single Rust binary (`brew install michaelfromyeg/tap/weft`); 1.x
+was TypeScript on npm (`@michaelfromyeg/weft-*`), renamed from "loom". The phases below
+record how 1.x was built, in its package names; see [rust-port.md](rust-port.md) for 2.0.
 Phases 0-4 plus the post-v1 work in Phase 5 are done; everything under "Beyond v1" is the
 honest not-yet-built boundary.
 
@@ -219,11 +221,6 @@ marketplace nested in the source (e.g. `weft install github:owner/repo//marketpl
   and on-disk state.
 - Opt-in auto-update with channels, and a real telemetry transport (the data model and the
   deterministic gate already exist).
-
-### Distribution
-
-- Standalone single-file binaries (`bun build --compile`) per platform, attached to GitHub
-  releases, so `weft` installs without a Node toolchain.
 
 ## Invariants held throughout
 

@@ -1,60 +1,54 @@
 ---
 name: developing-weft
-description: Work on Weft itself, covering the pnpm monorepo layout, the HarnessAdapter seam, adding a new harness adapter, and the test/coverage gates. Use when contributing to the Weft compiler rather than authoring a plugin.
+description: Work on Weft itself, covering the Rust crate layout, the HarnessAdapter and ConfigAdapter seams, adding a new harness adapter, and the golden corpus. Use when contributing to the Weft compiler rather than authoring a plugin.
 ---
 
-Weft is a pnpm + Bun monorepo. Every package publishes as `@michaelfromyeg/weft-*` and is
-meant to be depended on independently, so the dependency direction is strict: adapters depend
-only on `adapter-kit` + `schema`, never on `core`.
+Weft is a Cargo workspace: `crates/weft` is the CLI and library, `crates/xtask` the
+golden-corpus runner and JSON Schema emitter. The dependency direction is strict: adapters
+depend only on the `kit` traits and `schema`, never on `core` internals, and core never
+names a concrete adapter.
 
-## Packages
+## Modules
 
-- `schema` is the source of truth: Zod schemas + inferred types + JSON-Schema export. YAML is
-  parsed in 1.2 "core" mode so `country: NO` stays a string (the Norway problem).
+- `schema` is the source of truth: the manifests, validated with zod's semantics, and their
+  JSON Schema export. YAML is parsed in 1.2 "core" mode so `country: NO` stays a string (the
+  Norway problem).
 - `core` is the compile pipeline: load -> static pass (validate, namespace/alias) ->
-  transform/emitManifest/emitCatalog per adapter -> place (build vs install) -> a
-  content-addressed `weft.lock`. Also resolve (git/file refs), deps, config/secrets,
-  managed-mode, and ed25519 signing.
-- `adapter-kit` is the `HarnessAdapter` interface and helpers. This is the seam.
-- `adapter-claude|codex|cursor|copilot|opencode` are the compiler backends, one per harness.
-- `eval` is the runner plus a headless `HarnessDriver` per harness.
-- `index` is metadata + MCP-Registry federation + badges + the publish gate.
-- `cli` wires it all together with citty; it is the only package that prints (via its logger).
+  transform/emit_manifest/emit_catalog per adapter -> place (build vs install) -> a
+  content-addressed `weft.lock`. Also resolve (git/npm refs), deps, secrets, managed mode,
+  ed25519 signing, and the `weft apply` engine.
+- `kit` holds the `HarnessAdapter` (build) and `ConfigAdapter` (apply) traits and helpers.
+  This is the seam.
+- `adapters/*` are the backends, one module per harness.
+- `eval` is the runner plus a headless driver per harness; `index` is metadata,
+  MCP-Registry federation, badges and the publish gate.
+- `cli` wires it all together with clap; it is the only module that prints.
+- `json`, `yaml`, `path`, `js` reproduce JavaScript's JSON, the `yaml` package, Node paths and
+  JavaScript key order, so output stays byte-identical to weft 1.x. Use them, not serde's
+  defaults, for anything weft writes.
 
 ## The adapter contract
 
-An adapter is a plain object. Everything harness-specific hides behind `targetSchema`, so an
-upstream format change is a version bump in one package, not a change to any plugin:
+Everything harness-specific hides behind `target_schema`, so an upstream format change is a
+change to one module, not to any plugin. `adapters/claude/mod.rs` is the reference
+`HarnessAdapter`, `adapters/claude/config.rs` the reference `ConfigAdapter`.
 
-```ts
-export const myAdapter: HarnessAdapter = {
-  target: "myharness",
-  version: "0.1.0",
-  targetSchema: "myharness/1.0",
-  detect(scope, cwd) { /* InstallPaths per scope */ },
-  transform(component, ctx) { /* one component -> native artifacts */ },
-  emitManifest(plugin, ctx) { /* plugin-level manifest, or [] */ },
-  emitCatalog(marketplace) { /* native catalog */ },
-  driver: { /* optional headless eval support */ },
-};
-```
-
-To add a harness: create `packages/adapter-<name>`, implement the contract, register it in
-the CLI's registry, and add a driver only if the harness has a usable headless mode. If it
-has no structured trace, set `traceUnavailable` so the eval runner degrades honestly instead
-of faking a pass.
+To add a harness: add a module under `crates/weft/src/adapters/`, implement the trait(s),
+register it in `adapters::registry()` or `adapters::config_adapters()`, and add a driver in
+`eval/drivers.rs` only if the harness has a usable headless mode. If it has no structured
+trace, mark transcripts `trace_unavailable` so the eval runner degrades honestly instead of
+faking a pass.
 
 ## Working in the repo
 
 ```sh
-pnpm install
-pnpm typecheck        # tsc across the workspace
-pnpm test             # vitest
-pnpm test:coverage    # enforces the 80% gate (all metrics)
-pnpm lint             # biome (no import cycles, no console outside the CLI logger, etc.)
-pnpm build            # tsup, Node-compatible ESM
+cargo test --workspace                                  # unit + differential tests
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all
+cargo build -p weft && cargo xtask golden               # every command, end to end
 ```
 
-No fake tests: a test must assert on real output, not just that a function ran. New behavior
-needs coverage that keeps every metric above 80%. Lint forbids `export *` (barrels use
-explicit named re-exports) and `console` outside the CLI's logger module.
+The golden corpus (`golden/cases`, expected output in `golden/expected`) is the CLI's
+end-to-end spec: a change to what weft prints or writes re-records it with `cargo xtask
+golden --update <filter>` in the same PR. No fake tests: a test must assert on real output,
+not just that a function ran.

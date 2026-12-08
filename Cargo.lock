@@ -1290,6 +1290,7 @@ dependencies = [
  "sha2",
  "similar",
  "walkdir",
+ "weft",
 ]
 
 [[package]]
