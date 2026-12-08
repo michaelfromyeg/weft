@@ -2,6 +2,7 @@ export type { DetectedKind } from "./component";
 export {
   detectComponentKind,
   fqid,
+  instructionsDirOf,
   kindOf,
   leafNameOf,
   refOf,

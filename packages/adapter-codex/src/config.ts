@@ -2,6 +2,7 @@ import {
   type ConfigAdapter,
   type McpLaunch,
   parseFrontmatter,
+  placeAgentsMd,
   placeFile,
   placeTree,
   readHookGroups,
@@ -65,13 +66,7 @@ export const codexConfig: ConfigAdapter = {
         return [placeFile(ctx, ref, `.codex/prompts/${leaf}.md`)];
       }
       case "instructions":
-        return [
-          {
-            kind: "file",
-            path: ctx.scope === "user" ? ".codex/AGENTS.md" : "AGENTS.md",
-            contents: ctx.read(ref),
-          },
-        ];
+        return placeAgentsMd(component, ctx, ".codex/AGENTS.md");
       case "mcp": {
         const server = readMcpServer(ctx, ref);
         const table = server && codexMcpTable(server.launch);

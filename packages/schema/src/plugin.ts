@@ -80,7 +80,16 @@ export const CommandComponent = z.strictObject({ ...commonFields, command: z.str
  * Always-on agent instructions: one Markdown file (the AGENTS.md convention),
  * placed under each harness's own name for it (CLAUDE.md, GEMINI.md, ...).
  */
-export const InstructionsComponent = z.strictObject({ ...commonFields, instructions: z.string() });
+export const InstructionsComponent = z.strictObject({
+  ...commonFields,
+  instructions: z.string(),
+  /**
+   * The file applies to the directory it lives in, not the whole project: in a
+   * project it stays where it is (e.g. frontend/AGENTS.md), each harness reads
+   * it when working in that subtree, and it has no place at the user scope.
+   */
+  nested: z.boolean().optional(),
+});
 
 /** A verbatim executable artifact bound to a single harness. Placed DISABLED. */
 export const PassthroughComponent = z.strictObject({

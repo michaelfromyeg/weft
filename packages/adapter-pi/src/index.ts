@@ -3,6 +3,7 @@ import {
   type ConfigCtx,
   type McpLaunch,
   type Placement,
+  placeAgentsMd,
   placeFile,
   placeTree,
   readMcpServer,
@@ -52,10 +53,6 @@ function ompMcpEntry(launch: McpLaunch): Record<string, unknown> {
 }
 
 /** Both read the AGENTS.md in their agent dir, and a project's at its root. */
-function instructionsPath(ctx: ConfigCtx, root: string): string {
-  return ctx.scope === "user" ? `${root}/AGENTS.md` : "AGENTS.md";
-}
-
 /**
  * pi's config, in ~/.pi/agent or a project's .pi: prompt templates in
  * prompts/, MCP servers in mcp.json, and skills on the shared .agents/skills
@@ -77,7 +74,7 @@ export const piConfig: ConfigAdapter = {
       case "command":
         return placeMarkdownFile(ctx, component, `${root}/prompts`);
       case "instructions":
-        return [{ kind: "file", path: instructionsPath(ctx, root), contents: ctx.read(ref) }];
+        return placeAgentsMd(component, ctx, `${root}/AGENTS.md`);
       case "mcp":
         // Built-in MCP support (and mcp.json) arrived in pi 0.99.0.
         return mcpEntry(ctx, ref, `${root}/mcp.json`, piMcpEntry).map((p) => ({
@@ -113,7 +110,7 @@ export const ompConfig: ConfigAdapter = {
       case "command":
         return placeMarkdownFile(ctx, component, `${root}/commands`);
       case "instructions":
-        return [{ kind: "file", path: instructionsPath(ctx, root), contents: ctx.read(ref) }];
+        return placeAgentsMd(component, ctx, `${root}/AGENTS.md`);
       case "mcp":
         return mcpEntry(ctx, ref, `${root}/mcp.json`, ompMcpEntry);
       default:

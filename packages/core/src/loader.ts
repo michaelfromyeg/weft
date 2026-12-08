@@ -7,6 +7,7 @@ import {
   type ParseResult,
   type Plugin,
 } from "@michaelfromyeg/weft-schema";
+import { expandGlobs } from "./globs";
 
 /** A plugin whose files are available on disk under `root`. */
 export interface FetchedPlugin {
@@ -63,11 +64,10 @@ export function loadPluginDir(dir: string): ParseResult<FetchedPlugin> {
   const text = readFileSync(manifestPath, "utf8");
   const parsed = loadPlugin(text, { filename: manifestPath });
   if (!parsed.ok) return parsed;
+  const { plugin, issues } = expandGlobs(parsed.value, dir);
+  if (issues.length > 0) return { ok: false, issues };
 
-  return {
-    ok: true,
-    value: { plugin: parsed.value, root: dir, manifestPath, ...fileAccessors(dir) },
-  };
+  return { ok: true, value: { plugin, root: dir, manifestPath, ...fileAccessors(dir) } };
 }
 
 const MARKETPLACE_NAMES = [

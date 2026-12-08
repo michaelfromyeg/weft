@@ -1,5 +1,5 @@
 import type { Component, HookGroup, Plugin, Scope, Target } from "@michaelfromyeg/weft-schema";
-import { HooksFile } from "@michaelfromyeg/weft-schema";
+import { HooksFile, instructionsDirOf, refOf } from "@michaelfromyeg/weft-schema";
 import type { HarnessCompat } from "./adapter";
 
 /**
@@ -144,6 +144,19 @@ export function placeFile(ctx: ConfigCtx, ref: string, dest: string): Placement 
     contents: file?.contents ?? ctx.read(ref),
     ...(file?.executable ? { executable: true } : {}),
   };
+}
+
+/**
+ * Place instructions for a harness that reads AGENTS.md: `userPath` at the
+ * user scope, the project's AGENTS.md, or for nested instructions the
+ * AGENTS.md of the directory they apply to (no place at the user scope).
+ */
+export function placeAgentsMd(component: Component, ctx: ConfigCtx, userPath: string): Placement[] {
+  const contents = ctx.read(refOf(component));
+  const dir = instructionsDirOf(component);
+  if (dir)
+    return ctx.scope === "user" ? [] : [{ kind: "file", path: `${dir}/AGENTS.md`, contents }];
+  return [{ kind: "file", path: ctx.scope === "user" ? userPath : "AGENTS.md", contents }];
 }
 
 /**

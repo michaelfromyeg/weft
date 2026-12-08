@@ -564,3 +564,59 @@ describe("apply: linking a project's own sources", () => {
     expect(lstatSync(join(repo, ".claude/skills/greet")).isDirectory()).toBe(true);
   });
 });
+
+describe("apply: nested instructions", () => {
+  const NESTED = ['instructions: "**/AGENTS.md"\n    nested: true'];
+
+  it("gives each directory's AGENTS.md a CLAUDE.md that imports it", () => {
+    const repo = plugin(NESTED, { "AGENTS.md": "Root.\n", "frontend/AGENTS.md": "Frontend.\n" });
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect([read(join(repo, "CLAUDE.md")), read(join(repo, "frontend/CLAUDE.md"))]).toEqual([
+      "@AGENTS.md\n",
+      "@AGENTS.md\n",
+    ]);
+  });
+
+  it("leaves each AGENTS.md where it is for harnesses that read them natively", () => {
+    const repo = plugin(NESTED, { "AGENTS.md": "Root.\n", "frontend/AGENTS.md": "Frontend.\n" });
+
+    const res = apply({ pluginDir: repo, adapters: [codexConfig], scope: "project", base: repo });
+
+    expect([res.actions, read(join(repo, "frontend/AGENTS.md"))]).toEqual([[], "Frontend.\n"]);
+  });
+
+  it("copies a nested file under another name to its directory's AGENTS.md", () => {
+    const repo = plugin(["instructions: infra/agents.md\n    nested: true"], {
+      "infra/agents.md": "Infra.\n",
+    });
+
+    apply({ pluginDir: repo, adapters: [codexConfig], scope: "project", base: repo });
+
+    expect(read(join(repo, "infra/AGENTS.md"))).toBe("Infra.\n");
+  });
+
+  it("has no place for nested instructions at the user scope", () => {
+    const src = plugin(["instructions: frontend/AGENTS.md\n    nested: true"], {
+      "frontend/AGENTS.md": "Frontend.\n",
+    });
+    const home = tempDir("weft-home-");
+
+    const res = apply({ pluginDir: src, adapters: [claudeConfig], base: home });
+
+    expect(res.skipped).toEqual([
+      { component: "com.me/dots:frontend/AGENTS", kind: "instructions", target: "claude" },
+    ]);
+  });
+
+  it("removes a directory's CLAUDE.md once its AGENTS.md is deleted", () => {
+    const repo = plugin(NESTED, { "AGENTS.md": "Root.\n", "frontend/AGENTS.md": "Frontend.\n" });
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+    rmSync(join(repo, "frontend/AGENTS.md"));
+
+    apply({ pluginDir: repo, adapters: [claudeConfig], scope: "project", base: repo });
+
+    expect(existsSync(join(repo, "frontend/CLAUDE.md"))).toBe(false);
+  });
+});

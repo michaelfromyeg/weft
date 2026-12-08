@@ -16,7 +16,7 @@ export type {
   Platform,
   SourceFile,
 } from "./config";
-export { placeFile, placeTree, readHookGroups, readMcpServer } from "./config";
+export { placeAgentsMd, placeFile, placeTree, readHookGroups, readMcpServer } from "./config";
 export type { HarnessDriver, RunOptions, ToolCall, Transcript } from "./driver";
 export type { Frontmatter } from "./frontmatter";
 export { parseFrontmatter, withFrontmatter } from "./frontmatter";

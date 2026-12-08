@@ -22,10 +22,12 @@
     "@michaelfromyeg/weft-adapter-kit": "workspace:*",
     "@michaelfromyeg/weft-schema": "workspace:*",
     "execa": "^9.5.2",
+    "picomatch": "^4.0.4",
     "semver": "^7.6.3",
     "smol-toml": "^1.9.1"
   },
   "devDependencies": {
+    "@types/picomatch": "^4.0.3",
     "@types/semver": "^7.5.8"
   },
   "license": "MIT",

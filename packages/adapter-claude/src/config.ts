@@ -8,7 +8,13 @@ import {
   readHookGroups,
   readMcpServer,
 } from "@michaelfromyeg/weft-adapter-kit";
-import { type Component, kindOf, leafNameOf, refOf } from "@michaelfromyeg/weft-schema";
+import {
+  type Component,
+  instructionsDirOf,
+  kindOf,
+  leafNameOf,
+  refOf,
+} from "@michaelfromyeg/weft-schema";
 import { CLAUDE_CODE } from "./harness";
 
 /** Claude Code's `mcpServers` entry shape (as `claude mcp add-json` writes it). */
@@ -52,14 +58,17 @@ export const claudeConfig: ConfigAdapter = {
         return placeMarkdown(ctx, component, ".claude/agents");
       case "command":
         return placeMarkdown(ctx, component, ".claude/commands");
-      case "instructions":
+      case "instructions": {
+        const dir = instructionsDirOf(component);
         if (ctx.scope === "user") {
-          return [{ kind: "file", path: ".claude/CLAUDE.md", contents: ctx.read(ref) }];
+          return dir ? [] : [{ kind: "file", path: ".claude/CLAUDE.md", contents: ctx.read(ref) }];
         }
+        const prefix = dir ? `${dir}/` : "";
         return [
-          { kind: "file", path: "AGENTS.md", contents: ctx.read(ref) },
-          { kind: "file", path: "CLAUDE.md", contents: "@AGENTS.md\n" },
+          { kind: "file", path: `${prefix}AGENTS.md`, contents: ctx.read(ref) },
+          { kind: "file", path: `${prefix}CLAUDE.md`, contents: "@AGENTS.md\n" },
         ];
+      }
       case "mcp": {
         const server = readMcpServer(ctx, ref);
         if (!server) return [];
