@@ -158,17 +158,22 @@ type Parsed = Result<(String, Vec<ToolCall>), String>;
 
 /// Split NDJSON/JSONL into parsed values, skipping blank and non-JSON lines.
 ///
-/// A `null` line is an error: the TypeScript parsers read `evt.type` on every value,
-/// which throws on null, and the runner reported that as the harness's failure.
+/// A `null` line is an error rather than skipped: it's valid JSON, so it means the
+/// harness's output format isn't what the parser expects.
 fn parse_lines(raw: &str) -> Result<Vec<Value>, String> {
     let mut out = Vec::new();
-    for line in raw.split('\n') {
+    for (i, line) in raw.split('\n').enumerate() {
         let t = js::trim(line);
         if t.is_empty() {
             continue;
         }
         match crate::json::parse(t) {
-            Ok(Value::Null) => return Err("null is not an object (evaluating 'evt.type')".into()),
+            Ok(Value::Null) => {
+                return Err(format!(
+                    "unexpected transcript: line {} is JSON null, not an event",
+                    i + 1
+                ));
+            }
             Ok(v) => out.push(v),
             Err(_) => {}
         }
@@ -333,8 +338,8 @@ mod tests {
     #[test]
     fn parse_lines_fails_on_a_null_line() {
         assert_eq!(
-            parse_lines("null").unwrap_err(),
-            "null is not an object (evaluating 'evt.type')"
+            parse_lines("{}\nnull").unwrap_err(),
+            "unexpected transcript: line 2 is JSON null, not an event"
         );
     }
 

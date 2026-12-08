@@ -36,6 +36,31 @@
     - weft: eval p
     - weft: eval p --json
 
+# A harness that can't be tested says why: its install failed, or a case couldn't run.
+- name: untested-failures
+  fixtures:
+    work/p: fixtures/sample-plugin
+    work/broken: fixtures/sample-plugin
+  harnesses: [claude]
+  files:
+    work/broken/weft.yaml: |
+      name: sample-plugin
+      version: 0.1.0
+      owner: { name: Acme Tools, namespace: com.acme }
+      components:
+        - skill: skills/code-review
+          evals: evals/code-review.cases.yaml
+      depends:
+        - plugin: ../nowhere
+    t/claude.jsonl: |
+      {"type":"system","subtype":"init","session_id":"s1"}
+      null
+  env: { FAKE_CLAUDE_OUTPUT: <SB>/t/claude.jsonl }
+  steps:
+    - weft: eval broken
+    - weft: eval p
+    - weft: eval p --json
+
 - name: all-kinds
   fixtures: { work/b: fixtures/all-kinds }
   harnesses: [claude]

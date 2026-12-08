@@ -12,6 +12,7 @@ use super::process::sh;
 use super::{Assertion, Case, EvalFile};
 use crate::adapters::Registry;
 use crate::core::api::{self, InstallOptions};
+use crate::core::diagnostics::Error;
 use crate::core::fsx;
 use crate::kit::Scope;
 use crate::path;
@@ -30,7 +31,7 @@ pub struct CaseResult {
 pub struct HarnessReport {
     pub harness: String,
     pub tested: bool,
-    /// Why a harness was not tested (no driver, CLI absent, install failed).
+    /// Why a harness was not tested (no driver, CLI absent, install or run failed).
     pub reason: Option<String>,
     pub cases: Vec<CaseResult>,
     /// Mean case score (snapshotted as the next release's baseline).
@@ -189,7 +190,8 @@ fn untested(harness: &str, reason: String) -> HarnessReport {
 }
 
 /// Install the component into a scratch project for `driver`'s harness (keeping the
-/// eval lock out of the source plugin) and run every case there.
+/// eval lock out of the source plugin) and run every case there. The error is why the
+/// harness couldn't be tested: the install failed, or a case couldn't be run.
 fn run_harness(
     opts: &RunEvalOptions,
     driver: &Driver,
@@ -203,29 +205,18 @@ fn run_harness(
         opts.registry,
         scratch,
     )
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| format!("install failed: {e}"))?;
     let mut cases = Vec::new();
     for c in &opts.eval_file.cases {
-        cases.push(run_case(c, driver, scratch, baseline_score)?);
+        let result = run_case(c, driver, scratch, baseline_score)
+            .map_err(|e| format!("run failed in case \"{}\": {e}", c.name))?;
+        cases.push(result);
     }
     let score = if cases.is_empty() {
         1.0
     } else {
         cases.iter().fold(0.0, |s, c| s + c.score) / cases.len() as f64
     };
-    if opts.snapshot_baselines {
-        let snapshot = Baseline {
-            version: "current".into(),
-            score,
-        };
-        write_baseline(
-            opts.plugin_dir,
-            &opts.eval_file.component,
-            driver.target,
-            &snapshot,
-        )
-        .map_err(|e| e.to_string())?;
-    }
     Ok((cases, score))
 }
 
@@ -273,16 +264,33 @@ pub fn run_eval(opts: &RunEvalOptions) -> crate::core::diagnostics::Result<EvalR
         let scratch = scratch_dir(&format!("weft-eval-{harness}-"))?;
         let outcome = run_harness(opts, &driver, &scratch, baseline_score);
         let _ = std::fs::remove_dir_all(&scratch);
-        harnesses.push(match outcome {
-            Ok((cases, score)) => HarnessReport {
-                harness: harness.clone(),
-                tested: true,
-                reason: None,
-                pass: cases.iter().all(|c| c.pass),
-                cases,
+        let (cases, score) = match outcome {
+            Ok(tested) => tested,
+            Err(reason) => {
+                harnesses.push(untested(harness, reason));
+                continue;
+            }
+        };
+        if opts.snapshot_baselines {
+            let snapshot = Baseline {
+                version: "current".into(),
                 score,
-            },
-            Err(message) => untested(harness, format!("install failed: {message}")),
+            };
+            write_baseline(
+                opts.plugin_dir,
+                &opts.eval_file.component,
+                driver.target,
+                &snapshot,
+            )
+            .map_err(|e| Error::msg(format!("could not write the {harness} baseline: {e}")))?;
+        }
+        harnesses.push(HarnessReport {
+            harness: harness.clone(),
+            tested: true,
+            reason: None,
+            pass: cases.iter().all(|c| c.pass),
+            cases,
+            score,
         });
     }
     Ok(EvalReport {
