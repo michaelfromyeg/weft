@@ -269,7 +269,7 @@ exit 0
 | When asked, reply with the word DEMO.
 + work/weft.lock
 | {
-|   "weftVersion": "1.6.0",
+|   "weftVersion": "2.0.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {

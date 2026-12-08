@@ -125,7 +125,7 @@ exit 0
 |   tools: []
 + work/weft.lock
 | {
-|   "weftVersion": "1.6.0",
+|   "weftVersion": "2.0.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
@@ -242,7 +242,7 @@ exit 0
 | Updated com.acme/sample-plugin: 0 artifact(s) changed
 ~ work/weft.lock
 | {
-|   "weftVersion": "1.6.0",
+|   "weftVersion": "2.0.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
@@ -408,7 +408,7 @@ exit 0
 | Also check error handling.
 ~ work/weft.lock
 | {
-|   "weftVersion": "1.6.0",
+|   "weftVersion": "2.0.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
@@ -525,7 +525,7 @@ exit 0
 | {"id":"com.acme/sample-plugin","changed":[]}
 ~ work/weft.lock
 | {
-|   "weftVersion": "1.6.0",
+|   "weftVersion": "2.0.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {

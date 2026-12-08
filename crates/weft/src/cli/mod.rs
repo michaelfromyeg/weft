@@ -111,6 +111,37 @@ enum Command {
         #[arg(long)]
         plugin: Option<String>,
     },
+    /// Write a plugin into every harness's own config (skills, agents, instructions, MCP servers, hooks), for the user or a project, removing what an earlier apply placed that it no longer declares
+    Apply(ApplyArgs),
+    /// Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots)
+    Unapply {
+        /// Plugin id; omit to list applied ids
+        id: Option<String>,
+        /// Show what would change; write nothing
+        #[arg(long)]
+        dry_run: bool,
+        /// user | project | local
+        #[arg(long, default_value = "user")]
+        scope: String,
+        /// Directory applied into (default: $HOME for user, the current directory for project and local)
+        #[arg(long)]
+        into: Option<String>,
+    },
+    /// Re-resolve refs, recompile, and re-place only artifacts whose hash changed
+    Update {
+        /// Plugin directory
+        #[arg(default_value = ".")]
+        dir: String,
+        /// user | project
+        #[arg(long, default_value = "project")]
+        scope: String,
+        /// Comma-separated targets (default: all registered)
+        #[arg(long)]
+        target: Option<String>,
+        /// Project root for project-scope placement (default: cwd)
+        #[arg(long)]
+        cwd: Option<String>,
+    },
     /// Reverse-compile an existing native plugin/marketplace into a Weft plugin
     Import {
         /// Dir with an existing native plugin or marketplace
@@ -129,34 +160,6 @@ enum Command {
     /// Drive each harness's native marketplace CLI (register/install everywhere)
     #[command(subcommand)]
     Marketplace(MarketplaceCommand),
-    /// Sign weft.lock's artifact set (ed25519) -> weft.sig + weft.pub (the signed badge)
-    Sign {
-        /// Plugin dir with weft.lock
-        #[arg(default_value = ".")]
-        dir: String,
-    },
-    /// Verify weft.sig against weft.lock and the on-disk artifacts
-    Verify {
-        /// Plugin dir with weft.lock
-        #[arg(default_value = ".")]
-        dir: String,
-    },
-    /// Write a plugin into every harness's own config (skills, agents, instructions, MCP servers, hooks), for the user or a project, removing what an earlier apply placed that it no longer declares
-    Apply(ApplyArgs),
-    /// Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots)
-    Unapply {
-        /// Plugin id; omit to list applied ids
-        id: Option<String>,
-        /// Show what would change; write nothing
-        #[arg(long)]
-        dry_run: bool,
-        /// user | project | local
-        #[arg(long, default_value = "user")]
-        scope: String,
-        /// Directory applied into (default: $HOME for user, the current directory for project and local)
-        #[arg(long)]
-        into: Option<String>,
-    },
     /// Run a component's evals against the real harnesses (reports UNTESTED honestly)
     Eval {
         /// Plugin directory
@@ -181,6 +184,18 @@ enum Command {
         #[arg(long)]
         snapshot: bool,
     },
+    /// Sign weft.lock's artifact set (ed25519) -> weft.sig + weft.pub (the signed badge)
+    Sign {
+        /// Plugin dir with weft.lock
+        #[arg(default_value = ".")]
+        dir: String,
+    },
+    /// Verify weft.sig against weft.lock and the on-disk artifacts
+    Verify {
+        /// Plugin dir with weft.lock
+        #[arg(default_value = ".")]
+        dir: String,
+    },
     /// Build a metadata index from plugin dirs (optionally federating the MCP Registry)
     Index {
         /// Plugin directories
@@ -193,20 +208,11 @@ enum Command {
         #[arg(long)]
         federate: bool,
     },
-    /// Re-resolve refs, recompile, and re-place only artifacts whose hash changed
-    Update {
-        /// Plugin directory
-        #[arg(default_value = ".")]
-        dir: String,
-        /// user | project
-        #[arg(long, default_value = "project")]
-        scope: String,
-        /// Comma-separated targets (default: all registered)
+    /// Print the full CLI reference (a CLI map), generated from the command tree
+    Docs {
+        /// Write the Markdown reference to this file instead of stdout
         #[arg(long)]
-        target: Option<String>,
-        /// Project root for project-scope placement (default: cwd)
-        #[arg(long)]
-        cwd: Option<String>,
+        out: Option<String>,
     },
 }
 
@@ -321,6 +327,7 @@ fn run(command: Command) -> Result<()> {
             namespace,
         } => init(&dir, name.as_deref(), namespace.as_deref()),
         Command::Validate { dir } => validate(&dir),
+        Command::Docs { out } => docs(out.as_deref()),
         Command::Build(args) => build(&args),
         Command::Install {
             dir,
@@ -1415,5 +1422,58 @@ fn index(dirs: &[String], out: &str, federate: bool) -> Result<()> {
     };
     log::data(&json!({ "plugins": plugins, "federated": federated, "out": out }));
     log::info(&format!("Wrote index ({plugins} plugins{fed}) -> {out}"));
+    Ok(())
+}
+
+/// The Markdown CLI reference, rendered from the command tree so it can't drift.
+pub fn render_cli_reference() -> String {
+    use clap::CommandFactory;
+    let mut root = Cli::command().term_width(100);
+    let mut out = vec![
+        "# Weft CLI reference".to_string(),
+        String::new(),
+        "_Generated from the CLI definition by `weft docs` -- do not edit by hand._".to_string(),
+        String::new(),
+        "## `weft`".to_string(),
+        String::new(),
+        "```".to_string(),
+        root.render_help().to_string().trim_end().to_string(),
+        "```".to_string(),
+        String::new(),
+    ];
+    root.build();
+    let mut commands: Vec<(String, clap::Command)> = Vec::new();
+    for sub in root.get_subcommands() {
+        commands.push((sub.get_name().to_string(), sub.clone()));
+        for nested in sub.get_subcommands() {
+            commands.push((format!("{} {}", sub.get_name(), nested.get_name()), nested.clone()));
+        }
+    }
+    commands.sort_by(|a, b| a.0.cmp(&b.0));
+    for (name, mut cmd) in commands {
+        out.push(format!("## `weft {name}`"));
+        out.push(String::new());
+        if let Some(about) = cmd.get_about() {
+            out.push(about.to_string());
+            out.push(String::new());
+        }
+        let mut cmd = std::mem::take(&mut cmd).bin_name(format!("weft {name}"));
+        out.push("```".to_string());
+        out.push(cmd.render_help().to_string().trim_end().to_string());
+        out.push("```".to_string());
+        out.push(String::new());
+    }
+    format!("{}\n", out.join("\n"))
+}
+
+fn docs(out: Option<&str>) -> Result<()> {
+    let md = render_cli_reference();
+    match out {
+        Some(p) => {
+            std::fs::write(p, md).map_err(|e| Error::msg(e.to_string()))?;
+            log::info(&format!("Wrote CLI reference to {p}"));
+        }
+        None => print!("{md}"),
+    }
     Ok(())
 }

@@ -128,7 +128,7 @@ exit 0
 | }
 + work/weft.lock
 | {
-|   "weftVersion": "1.6.0",
+|   "weftVersion": "2.0.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
@@ -279,7 +279,7 @@ exit 0
 - work/.codex/plugins/weather-tools/mcp/weather/server.json
 ~ work/weft.lock
 | {
-|   "weftVersion": "1.6.0",
+|   "weftVersion": "2.0.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {

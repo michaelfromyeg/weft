@@ -115,7 +115,7 @@ exit 0
 |   tools: []
 + home/.weft/weft.lock
 | {
-|   "weftVersion": "1.6.0",
+|   "weftVersion": "2.0.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
