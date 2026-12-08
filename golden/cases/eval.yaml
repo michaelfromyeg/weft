@@ -175,6 +175,61 @@
     - weft: eval p
     - weft: eval p --json
 
+# `jsonSchema` validates the final text: inline schema text, or a file in the plugin.
+- name: output-schema
+  fixtures:
+    work/p: fixtures/sample-plugin
+    work/missing: fixtures/sample-plugin
+    work/invalid: fixtures/sample-plugin
+  harnesses: [claude]
+  files:
+    work/p/evals/code-review.cases.yaml: |
+      component: com.acme/sample-plugin:code-review
+      harnesses: [claude]
+      cases:
+        - name: reports
+          prompt: "Report the bugs as JSON."
+          assert:
+            - kind: output
+              jsonSchema: '{"type": "object", "required": ["bugs"]}'
+            - kind: output
+              jsonSchema: evals/report.schema.json
+    work/p/evals/report.schema.json: |
+      {
+        "type": "object",
+        "properties": {
+          "bugs": {
+            "type": "array",
+            "items": { "type": "object", "required": ["file", "line"] }
+          }
+        }
+      }
+    work/missing/evals/code-review.cases.yaml: |
+      component: com.acme/sample-plugin:code-review
+      harnesses: [claude]
+      cases:
+        - name: reports
+          prompt: "Report the bugs as JSON."
+          assert:
+            - kind: output
+              jsonSchema: evals/nowhere.schema.json
+    work/invalid/evals/code-review.cases.yaml: |
+      component: com.acme/sample-plugin:code-review
+      harnesses: [claude]
+      cases:
+        - name: reports
+          prompt: "Report the bugs as JSON."
+          assert:
+            - kind: output
+              jsonSchema: '{"type": "no-such-type"}'
+    t/claude.jsonl: |
+      {"type":"result","subtype":"success","result":"{\"bugs\": [{\"file\": \"math.py\"}]}"}
+  env: { FAKE_CLAUDE_OUTPUT: <SB>/t/claude.jsonl }
+  steps:
+    - weft: eval p
+    - weft: eval missing
+    - weft: eval invalid
+
 - name: harness-filter
   fixtures: { work/p: fixtures/sample-plugin }
   harnesses: [codex]

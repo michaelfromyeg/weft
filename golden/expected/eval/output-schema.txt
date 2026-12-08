@@ -1,0 +1,25 @@
+# eval/output-schema
+
+$ weft eval p
+exit 1
+-- stdout
+|
+| Eval: com.acme/sample-plugin:code-review
+|   claude: FAIL
+|     - reports: fail
+|         output: pass (1/1 samples matched (minPassRate 1))
+|         output: fail (0/1 samples matched (minPassRate 1); sample 1: /bugs/0: "line" is a required property (schema /properties/bugs/items/required))
++ home/.fake-harness.log
+| claude -p Report the bugs as JSON. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+
+$ weft eval missing
+exit 1
+-- stderr
+|
+| invalid evals "evals/code-review.cases.yaml": case "reports": jsonSchema could not be read (ENOENT: no such file or directory, open 'missing/evals/nowhere.schema.json')
+
+$ weft eval invalid
+exit 1
+-- stderr
+|
+| invalid evals "evals/code-review.cases.yaml": case "reports": jsonSchema is not a valid JSON Schema: "no-such-type" is not valid under any of the schemas listed in the 'anyOf' keyword

@@ -92,12 +92,3 @@ Ported as-is so the corpus stayed a faithful oracle; each is worth fixing now:
 - `weft import` of a marketplace writes a `marketplace.yaml` whose entries point at
   `./plugins/<name>` under the output directory, but never imports those plugins, so
   the result doesn't build (`golden/expected/import/round-trip-claude.txt`).
-- The `output` assertion's `jsonSchema` only checks that the final text parses as JSON;
-  the schema itself is ignored (`golden/expected/eval/drivers.txt`).
-- Any error while running a harness's cases (not just installing) is reported as
-  `UNTESTED (install failed: ...)`, e.g. a transcript line that is JSON `null`.
-- `weft eval --compare <ref>` leaves its temp worktree directory behind when
-  `git worktree add` fails (`golden/expected/eval/compare-git.txt`).
-- `weft publish` on an invalid plugin skips the scan but prints `scan: 0 finding(s)`
-  (`golden/expected/eval/publish-invalid.txt`), and passes the gate when every harness
-  is untested.

@@ -213,6 +213,13 @@ Assertion kinds and their gating defaults are documented in the spec (§12). `tr
 assertions degrade to `output` assertions on harnesses that expose no structured trace
 (e.g. GitHub Copilot today).
 
+An `output` assertion checks the final text with any of `equals` (compared trimmed),
+`matches` (a regular expression; a leading `(?i)` sets flags) and `jsonSchema`. A
+`jsonSchema` is either inline schema text (`'{"type": "object", "required": ["bugs"]}'`)
+or a path to a schema file relative to the plugin (`evals/report.schema.json`). The text
+must parse as JSON and validate against the schema; a failure names the first constraint
+it broke. A missing file or an invalid schema fails loading the evals.
+
 Evals work for every component kind, in one of two ways:
 
 - Prompt-driven (skill, mcp, agent, command): a prompt makes the harness activate the

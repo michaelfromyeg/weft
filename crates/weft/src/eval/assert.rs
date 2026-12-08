@@ -188,21 +188,37 @@ fn compile_regex(pattern: &str) -> Option<fancy_regex::Regex> {
     fancy_regex::Regex::new(&source).ok()
 }
 
-fn output_sample_passes(a: &OutputAssert, t: &Transcript) -> bool {
-    let text = &t.final_text;
+fn output_text_passes(a: &OutputAssert, text: &str) -> bool {
     if let Some(equals) = &a.equals
         && crate::js::trim(text) != crate::js::trim(equals)
     {
         return false;
     }
     if let Some(pattern) = &a.matches {
-        let matched = compile_regex(pattern).is_some_and(|re| re.is_match(text).unwrap_or(false));
-        if !matched {
-            return false;
-        }
+        return compile_regex(pattern).is_some_and(|re| re.is_match(text).unwrap_or(false));
     }
-    // The schema itself isn't checked yet; the text only has to be JSON.
-    a.json_schema.is_none() || serde_json::from_str::<serde::de::IgnoredAny>(text).is_ok()
+    true
+}
+
+/// Why `text` fails `schema`: not JSON, or the first constraint it breaks.
+fn json_schema_error(schema: &Value, text: &str) -> Option<String> {
+    let instance: Value = match serde_json::from_str(text) {
+        Ok(v) => v,
+        Err(e) => return Some(format!("output is not JSON ({e})")),
+    };
+    let validator = match jsonschema::validator_for(schema) {
+        Ok(v) => v,
+        Err(e) => return Some(format!("invalid JSON Schema ({e})")),
+    };
+    let error = validator.iter_errors(&instance).next()?;
+    let at = match error.instance_path().as_str() {
+        "" => "the output".to_string(),
+        pointer => pointer.to_string(),
+    };
+    Some(format!(
+        "{at}: {error} (schema {})",
+        error.schema_path().as_str()
+    ))
 }
 
 fn evaluate_output(a: &OutputAssert, transcripts: &[Transcript]) -> AssertResult {
@@ -213,18 +229,31 @@ fn evaluate_output(a: &OutputAssert, transcripts: &[Transcript]) -> AssertResult
             detail: "no samples".into(),
         };
     }
-    let passes = transcripts
-        .iter()
-        .filter(|t| output_sample_passes(a, t))
-        .count();
+    let mut passes = 0;
+    let mut first_schema_error = None;
+    for (i, t) in transcripts.iter().enumerate() {
+        let schema_error = a
+            .json_schema
+            .as_ref()
+            .and_then(|schema| json_schema_error(schema, &t.final_text));
+        if output_text_passes(a, &t.final_text) && schema_error.is_none() {
+            passes += 1;
+        }
+        if first_schema_error.is_none()
+            && let Some(e) = schema_error
+        {
+            first_schema_error = Some(format!("; sample {}: {e}", i + 1));
+        }
+    }
     let rate = passes as f64 / transcripts.len() as f64;
     AssertResult {
         kind: "output",
         status: pass_or_fail(rate >= a.min_pass_rate),
         detail: format!(
-            "{passes}/{} samples matched (minPassRate {})",
+            "{passes}/{} samples matched (minPassRate {}){}",
             transcripts.len(),
-            js_number(a.min_pass_rate)
+            js_number(a.min_pass_rate),
+            first_schema_error.unwrap_or_default()
         ),
     }
 }
@@ -484,14 +513,61 @@ mod tests {
         assert_eq!(r.status, AssertStatus::Pass);
     }
 
-    #[test]
-    fn output_json_schema_only_requires_valid_json() {
-        let a = OutputAssert {
-            json_schema: Some("{}".into()),
+    fn schema_output(schema: Value) -> Assertion {
+        Assertion::Output(OutputAssert {
+            json_schema: Some(schema),
             ..output(None)
-        };
-        let r = run(Assertion::Output(a), &[transcript(" [1, 2] ", &[])]);
-        assert_eq!(r.status, AssertStatus::Pass);
+        })
+    }
+
+    #[test]
+    fn output_json_schema_passes_a_conforming_sample() {
+        let schema = json!({ "type": "object", "required": ["bugs"] });
+        let r = run(
+            schema_output(schema),
+            &[transcript(r#" {"bugs": []} "#, &[])],
+        );
+        assert_eq!(r.detail, "1/1 samples matched (minPassRate 1)");
+    }
+
+    #[test]
+    fn output_json_schema_names_the_constraint_that_failed() {
+        let schema = json!({
+            "type": "object",
+            "properties": { "count": { "type": "integer" } }
+        });
+        let r = run(
+            schema_output(schema),
+            &[
+                transcript(r#"{"count": 1}"#, &[]),
+                transcript(r#"{"count": "two"}"#, &[]),
+            ],
+        );
+        assert_eq!(
+            r.detail,
+            r#"1/2 samples matched (minPassRate 1); sample 2: /count: "two" is not of type "integer" (schema /properties/count/type)"#
+        );
+    }
+
+    #[test]
+    fn output_json_schema_violation_at_the_root_fails() {
+        let r = run(
+            schema_output(json!({ "type": "array" })),
+            &[transcript("{}", &[])],
+        );
+        assert_eq!(
+            r.detail,
+            "0/1 samples matched (minPassRate 1); sample 1: the output: {} is not of type \"array\" (schema /type)"
+        );
+    }
+
+    #[test]
+    fn output_json_schema_fails_text_that_is_not_json() {
+        let r = run(schema_output(json!({})), &[transcript("Bug: x", &[])]);
+        assert_eq!(
+            r.detail,
+            "0/1 samples matched (minPassRate 1); sample 1: output is not JSON (expected value at line 1 column 1)"
+        );
     }
 
     fn judge(gate: bool) -> Assertion {

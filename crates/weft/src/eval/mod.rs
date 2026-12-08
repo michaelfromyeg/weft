@@ -9,10 +9,11 @@ mod process;
 mod runner;
 
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::core::diagnostics::{Error, Result};
 use crate::core::fsx;
-use crate::core::loader::load_plugin_dir;
+use crate::core::loader::{FetchedPlugin, load_plugin_dir};
 use crate::path;
 use crate::schema::{defs, load_manifest};
 
@@ -79,7 +80,9 @@ pub struct TraceAssert {
 pub struct OutputAssert {
     pub equals: Option<String>,
     pub matches: Option<String>,
-    pub json_schema: Option<String>,
+    /// Authored as a string: inline JSON Schema text, or a path to a schema file
+    /// relative to the plugin. `discover_evals` replaces it with the schema itself.
+    pub json_schema: Option<Value>,
     pub min_pass_rate: f64,
 }
 
@@ -135,8 +138,10 @@ pub fn discover_evals(plugin_dir: &str) -> Result<Vec<DiscoveredEval>> {
                 messages.join("; ")
             ))
         })?;
-        let eval_file: EvalFile =
+        let mut eval_file: EvalFile =
             serde_json::from_value(parsed).map_err(|e| Error::msg(e.to_string()))?;
+        resolve_json_schemas(&mut eval_file, &fb)
+            .map_err(|message| Error::msg(format!("invalid evals \"{evals_rel}\": {message}")))?;
         out.push(DiscoveredEval {
             component_leaf: c.leaf_name(),
             evals_path: evals_rel.to_string(),
@@ -144,4 +149,40 @@ pub fn discover_evals(plugin_dir: &str) -> Result<Vec<DiscoveredEval>> {
         });
     }
     Ok(out)
+}
+
+/// Replace each output assertion's authored `jsonSchema` string with the schema it
+/// names, so a missing file or an invalid schema fails loading rather than every sample.
+fn resolve_json_schemas(
+    eval_file: &mut EvalFile,
+    fb: &FetchedPlugin,
+) -> std::result::Result<(), String> {
+    for c in &mut eval_file.cases {
+        for a in &mut c.assert {
+            let Assertion::Output(o) = a else { continue };
+            let Some(Value::String(authored)) = &o.json_schema else {
+                continue;
+            };
+            let schema = load_json_schema(authored, fb)
+                .map_err(|e| format!("case \"{}\": jsonSchema {e}", c.name))?;
+            o.json_schema = Some(schema);
+        }
+    }
+    Ok(())
+}
+
+/// Inline schema text is a JSON object or boolean; anything else is a file path.
+fn load_json_schema(authored: &str, fb: &FetchedPlugin) -> std::result::Result<Value, String> {
+    let schema = match serde_json::from_str::<Value>(authored) {
+        Ok(v @ (Value::Object(_) | Value::Bool(_))) => v,
+        _ => {
+            let text = fb.read_string(authored).map_err(|e| {
+                let reason = fsx::node_error(&e, "open", &path::join2(&fb.root, authored));
+                format!("could not be read ({reason})")
+            })?;
+            serde_json::from_str(&text).map_err(|e| format!("\"{authored}\" is not JSON: {e}"))?
+        }
+    };
+    jsonschema::validator_for(&schema).map_err(|e| format!("is not a valid JSON Schema: {e}"))?;
+    Ok(schema)
 }
