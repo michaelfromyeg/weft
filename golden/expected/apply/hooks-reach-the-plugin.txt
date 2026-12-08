@@ -1,0 +1,183 @@
+# apply/hooks-reach-the-plugin
+
+$ weft apply agents --target claude,codex
+exit 0
+-- stdout
+|   add    ~/.claude/settings.json hooks.PreToolUse
+|   add    ~/.codex/hooks.json hooks.PreToolUse
+| com.acme/guard: made 2 change(s)
++ home/.claude/settings.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "sh \"<SB>/work/repo/agents/hooks/guard.sh\""
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ home/.codex/hooks.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "sh \"<SB>/work/repo/agents/hooks/guard.sh\""
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.acme/guard": {
+|       "placements": [
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Bash",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "sh \"<SB>/work/repo/agents/hooks/guard.sh\""
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Bash",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "sh \"<SB>/work/repo/agents/hooks/guard.sh\""
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
+
+$ weft apply agents --scope project --target claude,codex
+exit 0
+-- stdout
+|   add    .claude/settings.json hooks.PreToolUse
+|   add    .codex/hooks.json hooks.PreToolUse
+| com.acme/guard: made 2 change(s)
++ work/repo/.claude/settings.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "sh \"./agents/hooks/guard.sh\""
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/repo/.codex/hooks.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "sh \"./agents/hooks/guard.sh\""
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/repo/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.acme/guard": {
+|       "placements": [
+|         {
+|           "kind": "element",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Bash",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "sh \"./agents/hooks/guard.sh\""
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Bash",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "sh \"./agents/hooks/guard.sh\""
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
