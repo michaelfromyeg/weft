@@ -106,4 +106,4 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           tar -xzf "dist/weft-ci-${{ matrix.native }}.tar.gz" -C "${RUNNER_TEMP}"
-          file "${RUNNER_TEMP}/weft" | grep -q "statically linked"
+          file "${RUNNER_TEMP}/weft" | grep -Eq "statically linked|static-pie linked"
