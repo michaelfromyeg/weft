@@ -1,6 +1,7 @@
 //! Cursor: plugins and marketplaces (`.cursor-plugin/`).
 
 pub mod config;
+pub mod import;
 pub mod mcp;
 
 use serde_json::{Map, Value, json};
@@ -155,5 +156,9 @@ impl HarnessAdapter for Cursor {
             json_file(&Value::Object(catalog)),
             ArtifactKind::Catalog,
         )]
+    }
+
+    fn importer(&self) -> Option<crate::kit::import::Importer> {
+        Some(import::import_cursor)
     }
 }

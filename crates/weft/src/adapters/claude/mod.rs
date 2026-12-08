@@ -1,6 +1,7 @@
 //! Claude Code: plugins and marketplaces (`.claude-plugin/`).
 
 pub mod config;
+pub mod import;
 pub mod mcp;
 
 use serde_json::{Map, Value};
@@ -159,6 +160,10 @@ impl HarnessAdapter for Claude {
             json_file(&Value::Object(catalog)),
             ArtifactKind::Catalog,
         )]
+    }
+
+    fn importer(&self) -> Option<crate::kit::import::Importer> {
+        Some(import::import_claude)
     }
 }
 

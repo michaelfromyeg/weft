@@ -1,6 +1,7 @@
 //! GitHub Copilot CLI: plugins (`plugin.json` at the plugin root) and marketplaces
 //! (`.github/plugin/`).
 
+pub mod import;
 pub mod mcp;
 
 use serde_json::{Map, Value, json};
@@ -189,5 +190,9 @@ impl HarnessAdapter for Copilot {
             json_file(&Value::Object(catalog)),
             ArtifactKind::Catalog,
         )]
+    }
+
+    fn importer(&self) -> Option<crate::kit::import::Importer> {
+        Some(import::import_copilot)
     }
 }

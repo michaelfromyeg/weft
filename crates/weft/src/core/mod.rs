@@ -9,6 +9,7 @@ pub mod diagnostics;
 pub mod fsx;
 pub mod globs;
 pub mod harness;
+pub mod import;
 pub mod loader;
 pub mod lockfile;
 pub mod marketplace;

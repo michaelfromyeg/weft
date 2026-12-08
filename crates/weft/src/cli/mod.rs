@@ -15,6 +15,7 @@ use crate::core::compile::CompileResult;
 use crate::core::compile::lint;
 use crate::core::diagnostics::{Error, Result};
 use crate::core::harness::HarnessCheck;
+use crate::core::import::ImportKind;
 use crate::core::loader::has_marketplace_manifest;
 use crate::core::lockfile::{lock_dir_for_scope, read_lock};
 use crate::core::place::DriftReport;
@@ -109,6 +110,21 @@ enum Command {
         /// Remove only this plugin (id or bare name); default removes all
         #[arg(long)]
         plugin: Option<String>,
+    },
+    /// Reverse-compile an existing native plugin/marketplace into a Weft plugin
+    Import {
+        /// Dir with an existing native plugin or marketplace
+        #[arg(default_value = ".")]
+        dir: String,
+        /// Source harness format
+        #[arg(long, default_value = "claude")]
+        from: String,
+        /// Output directory
+        #[arg(long, default_value = "imported")]
+        out: String,
+        /// Reverse-DNS namespace to assign (default com.imported)
+        #[arg(long)]
+        namespace: Option<String>,
     },
     /// Drive each harness's native marketplace CLI (register/install everywhere)
     #[command(subcommand)]
@@ -288,6 +304,12 @@ fn run(command: Command) -> Result<()> {
             cwd,
         ),
         Command::Uninstall { dir, scope, plugin } => uninstall(&dir, &scope, plugin.as_deref()),
+        Command::Import {
+            dir,
+            from,
+            out,
+            namespace,
+        } => import(&dir, &from, &out, namespace.as_deref()),
         Command::Marketplace(cmd) => marketplace(cmd),
         Command::Apply(args) => apply(&args),
         Command::Unapply {
@@ -331,6 +353,38 @@ fn init(dir: &str, name: Option<&str>, namespace: Option<&str>) -> Result<()> {
         log::info(&format!("  + {f}"));
     }
     log::info(&format!("\nNext: weft validate {dir} && weft build {dir}"));
+    Ok(())
+}
+
+fn import(dir: &str, from: &str, out: &str, namespace: Option<&str>) -> Result<()> {
+    let registry = adapters::registry();
+    let Some(adapter) = registry.get(from) else {
+        log::error(&format!("unknown source harness \"{from}\""));
+        std::process::exit(1);
+    };
+    let namespace = namespace.filter(|n| !n.is_empty());
+    let res = crate::core::import::import_native_plugin(dir, adapter, out, namespace)?;
+    let is_plugin = res.kind == ImportKind::Plugin;
+    let mut data = json!({
+        "kind": res.kind.as_str(),
+        "name": res.name,
+        "manifest": res.manifest_path,
+        "out": res.out_dir,
+    });
+    if is_plugin {
+        data["files"] = json!(res.file_count);
+    }
+    log::data(&data);
+    log::info(&format!(
+        "Imported {} \"{}\" -> {}",
+        res.kind.as_str(),
+        res.name,
+        res.manifest_path
+    ));
+    if is_plugin {
+        log::info(&format!("  {} component file(s)", res.file_count));
+    }
+    log::info(&format!("  next: weft build {}", res.out_dir));
     Ok(())
 }
 

@@ -3,6 +3,7 @@
 
 pub mod config;
 pub mod frontmatter;
+pub mod import;
 pub mod mcp;
 
 use serde_json::{Map, Value, json};
@@ -219,6 +220,11 @@ pub trait HarnessAdapter: Sync {
     fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
     /// The native marketplace catalog.
     fn emit_catalog(&self, marketplace: &ResolvedMarketplace) -> Vec<Artifact>;
+    /// Reverse-compiles this harness's native plugins and marketplaces, for adapters
+    /// that support `weft import`.
+    fn importer(&self) -> Option<import::Importer> {
+        None
+    }
 }
 
 /// Copy every file under a plugin directory to `dest_prefix/`, keeping its structure.

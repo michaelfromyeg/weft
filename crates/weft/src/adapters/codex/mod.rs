@@ -2,6 +2,7 @@
 
 pub mod agent;
 pub mod config;
+pub mod import;
 pub mod mcp;
 
 use std::sync::LazyLock;
@@ -277,6 +278,10 @@ impl HarnessAdapter for Codex {
             json_file(&catalog),
             ArtifactKind::Catalog,
         )]
+    }
+
+    fn importer(&self) -> Option<crate::kit::import::Importer> {
+        Some(import::import_codex)
     }
 }
 

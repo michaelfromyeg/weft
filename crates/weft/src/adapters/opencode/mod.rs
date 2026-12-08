@@ -2,6 +2,7 @@
 //! an `mcp` block merged into `opencode.json`. OpenCode has no plugin manifest and no
 //! marketplace.
 
+pub mod import;
 pub mod mcp;
 
 use serde_json::{Map, Value, json};
@@ -144,5 +145,9 @@ impl HarnessAdapter for Opencode {
             json_file(&Value::Object(catalog)),
             ArtifactKind::Catalog,
         )]
+    }
+
+    fn importer(&self) -> Option<crate::kit::import::Importer> {
+        Some(import::import_opencode)
     }
 }
