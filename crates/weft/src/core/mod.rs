@@ -8,9 +8,13 @@ pub mod fsx;
 pub mod globs;
 pub mod harness;
 pub mod loader;
+pub mod lockfile;
+pub mod marketplace;
 pub mod namespace;
 pub mod place;
 pub mod resolve;
+pub mod secrets;
+pub mod sign;
 pub mod validate;
 pub mod version;
 

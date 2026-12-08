@@ -158,3 +158,45 @@ pub fn diff_planned(planned: &[PlannedWrite]) -> DriftReport {
         checked: planned.len(),
     }
 }
+
+/// A planned install: the lockfile record and the bytes to write.
+pub struct PlannedArtifact {
+    pub record: crate::core::lockfile::ArtifactRecord,
+    pub contents: Vec<u8>,
+}
+
+/// Where each target's plugin tree would land in a scope, with content hashes.
+/// Executable (passthrough) artifacts are recorded disabled (spec §11).
+pub fn plan_scope_artifacts(
+    result: &CompileResult,
+    scope: crate::kit::Scope,
+    cwd: &str,
+) -> Vec<PlannedArtifact> {
+    let name = &result.fb.plugin.name;
+    let mut planned = Vec::new();
+    for t in &result.targets {
+        let paths = t.adapter.detect(scope, cwd);
+        let plugin_dir = if t.adapter.flat() {
+            paths.plugins.clone()
+        } else {
+            path::join2(&paths.plugins, name)
+        };
+        for tagged in &t.artifacts {
+            let a = &tagged.artifact;
+            planned.push(PlannedArtifact {
+                record: crate::core::lockfile::ArtifactRecord {
+                    plugin: result.id.clone(),
+                    component: tagged.component_id.clone(),
+                    target: t.target.to_string(),
+                    scope: scope.as_str().to_string(),
+                    path: path::join2(&plugin_dir, &a.rel_path),
+                    hash: sha256(&a.contents),
+                    placement: "copy".into(),
+                    enabled: !a.executable,
+                },
+                contents: a.contents.clone(),
+            });
+        }
+    }
+    planned
+}

@@ -11,13 +11,17 @@ use serde_json::{Map, Value, json};
 
 use crate::adapters;
 use crate::core::api::{self, BuildOptions, HarnessOptions, Written};
+use crate::core::compile::CompileResult;
 use crate::core::compile::lint;
 use crate::core::diagnostics::{Error, Result};
 use crate::core::harness::HarnessCheck;
 use crate::core::loader::has_marketplace_manifest;
+use crate::core::lockfile::{lock_dir_for_scope, read_lock};
 use crate::core::place::DriftReport;
 use crate::core::resolve::resolve_source_dir;
+use crate::core::secrets::ValueSource;
 use crate::core::version::WEFT_VERSION;
+use crate::kit::Scope;
 use crate::path;
 
 #[derive(Parser)]
@@ -70,6 +74,103 @@ enum Command {
     },
     /// Compile a plugin (or a marketplace of plugins) to harness manifests
     Build(BuildArgs),
+    /// Compile + place a plugin (or a whole marketplace) into harness scopes
+    Install {
+        /// Local dir, or a remote ref (github:/npm:/owner/repo, optional //subdir)
+        #[arg(default_value = ".")]
+        dir: String,
+        /// user | project
+        #[arg(long, default_value = "project")]
+        scope: String,
+        /// Comma-separated targets (default: all registered)
+        #[arg(long)]
+        target: Option<String>,
+        /// Comma-separated component names to install piecemeal (e.g. one skill)
+        #[arg(long)]
+        only: Option<String>,
+        /// Install to requested targets even if the harness is not detected
+        #[arg(long)]
+        all: bool,
+        /// Managed mode: only allow these namespaces (comma-separated allowlist)
+        #[arg(long)]
+        managed: Option<String>,
+        /// Project root for project-scope placement (default: cwd)
+        #[arg(long)]
+        cwd: Option<String>,
+    },
+    /// Remove what install placed into this project (read from its weft.lock)
+    Uninstall {
+        /// Install target holding weft.lock (default: derived from --scope)
+        #[arg(default_value = ".")]
+        dir: String,
+        /// user | project
+        #[arg(long, default_value = "project")]
+        scope: String,
+        /// Remove only this plugin (id or bare name); default removes all
+        #[arg(long)]
+        plugin: Option<String>,
+    },
+    /// Drive each harness's native marketplace CLI (register/install everywhere)
+    #[command(subcommand)]
+    Marketplace(MarketplaceCommand),
+    /// Sign weft.lock's artifact set (ed25519) -> weft.sig + weft.pub (the signed badge)
+    Sign {
+        /// Plugin dir with weft.lock
+        #[arg(default_value = ".")]
+        dir: String,
+    },
+    /// Verify weft.sig against weft.lock and the on-disk artifacts
+    Verify {
+        /// Plugin dir with weft.lock
+        #[arg(default_value = ".")]
+        dir: String,
+    },
+    /// Re-resolve refs, recompile, and re-place only artifacts whose hash changed
+    Update {
+        /// Plugin directory
+        #[arg(default_value = ".")]
+        dir: String,
+        /// user | project
+        #[arg(long, default_value = "project")]
+        scope: String,
+        /// Comma-separated targets (default: all registered)
+        #[arg(long)]
+        target: Option<String>,
+        /// Project root for project-scope placement (default: cwd)
+        #[arg(long)]
+        cwd: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum MarketplaceCommand {
+    /// Register a marketplace with every installed harness
+    Add {
+        /// owner/repo, a URL, or a local path to the marketplace
+        source: String,
+        /// Comma-separated targets (default: all registered)
+        #[arg(long)]
+        target: Option<String>,
+    },
+    /// Remove a registered marketplace from every harness
+    Remove {
+        /// The marketplace name to remove
+        name: String,
+        /// Comma-separated targets (default: all registered)
+        #[arg(long)]
+        target: Option<String>,
+    },
+    /// Install a plugin from a registered marketplace on every harness
+    Install {
+        /// Plugin name, or plugin@marketplace
+        plugin: String,
+        /// Marketplace name (if not in plugin@mkt)
+        #[arg(short, long)]
+        marketplace: Option<String>,
+        /// Comma-separated targets (default: all registered)
+        #[arg(long)]
+        target: Option<String>,
+    },
 }
 
 #[derive(Args)]
@@ -122,6 +223,33 @@ fn run(command: Command) -> Result<()> {
         } => init(&dir, name.as_deref(), namespace.as_deref()),
         Command::Validate { dir } => validate(&dir),
         Command::Build(args) => build(&args),
+        Command::Install {
+            dir,
+            scope,
+            target,
+            only,
+            all,
+            managed,
+            cwd,
+        } => install(
+            &dir,
+            &scope,
+            target.as_deref(),
+            only.as_deref(),
+            all,
+            managed.as_deref(),
+            cwd,
+        ),
+        Command::Uninstall { dir, scope, plugin } => uninstall(&dir, &scope, plugin.as_deref()),
+        Command::Marketplace(cmd) => marketplace(cmd),
+        Command::Sign { dir } => sign(&dir),
+        Command::Verify { dir } => verify(&dir),
+        Command::Update {
+            dir,
+            scope,
+            target,
+            cwd,
+        } => update(&dir, &scope, target.as_deref(), cwd),
     }
 }
 
@@ -309,5 +437,425 @@ fn build(args: &BuildArgs) -> Result<()> {
     for (t, n) in counts {
         log::info(&format!("  {t}: {n} files (catalog at {out}/{t})"));
     }
+    Ok(())
+}
+
+fn install_scope(scope: &str) -> Scope {
+    if scope == "user" {
+        Scope::User
+    } else {
+        Scope::Project
+    }
+}
+
+/// The harness CLI each target's headless driver runs, for detecting it.
+fn driver_binary(target: &str) -> Option<&'static str> {
+    match target {
+        "claude" => Some("claude"),
+        "codex" => Some("codex"),
+        "cursor" => Some("cursor-agent"),
+        "copilot" => Some("copilot"),
+        "opencode" => Some("opencode"),
+        _ => None,
+    }
+}
+
+/// Whether `<bin> --version` exits 0 within ten seconds.
+fn harness_available(target: &str) -> bool {
+    let Some(bin) = driver_binary(target) else {
+        return false;
+    };
+    let Ok(mut child) = std::process::Command::new(bin)
+        .arg("--version")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    let start = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) if start.elapsed() < std::time::Duration::from_secs(10) => {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            _ => {
+                let _ = child.kill();
+                return false;
+            }
+        }
+    }
+}
+
+/// What runs and on whose authority, shown before a first install (spec §11).
+fn print_trust_summary(result: &CompileResult) {
+    let plugin = &result.fb.plugin;
+    log::info(&format!(
+        "\nTrust summary for {}@{}",
+        result.id, plugin.version
+    ));
+    log::info(&format!(
+        "  publisher: {} <{}> (unverified)",
+        plugin.owner.name, plugin.owner.namespace
+    ));
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for c in &result.components {
+        match counts.iter_mut().find(|(k, _)| *k == c.kind) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((c.kind, 1)),
+        }
+    }
+    let summary: Vec<String> = counts.iter().map(|(k, n)| format!("{n} {k}")).collect();
+    log::info(&format!(
+        "  components: {}",
+        if summary.is_empty() {
+            "none".to_string()
+        } else {
+            summary.join(", ")
+        }
+    ));
+    let executables: Vec<String> = result
+        .targets
+        .iter()
+        .flat_map(|t| {
+            t.artifacts
+                .iter()
+                .filter(|a| a.artifact.executable)
+                .map(move |a| format!("{}:{}", t.target, a.artifact.rel_path))
+        })
+        .collect();
+    log::info(&if executables.is_empty() {
+        "  executables: none".to_string()
+    } else {
+        format!(
+            "  executables (placed DISABLED): {}",
+            executables.join(", ")
+        )
+    });
+    let mcp = counts
+        .iter()
+        .find(|(k, _)| *k == "mcp")
+        .map_or(0, |(_, n)| *n);
+    log::info(&format!("  mcp servers that will run: {mcp}"));
+    log::info("  badges: valid (computed) | signed/verified/scanned: not yet\n");
+}
+
+fn install(
+    dir: &str,
+    scope: &str,
+    target: Option<&str>,
+    only: Option<&str>,
+    all: bool,
+    managed: Option<&str>,
+    cwd: Option<String>,
+) -> Result<()> {
+    let registry = adapters::registry();
+    let scope = install_scope(scope);
+    let requested = parse_list(target)
+        .unwrap_or_else(|| registry.targets().iter().map(|t| t.to_string()).collect());
+    let mut targets = requested.clone();
+    if !all {
+        // Skip harnesses that aren't on this machine, and say so (spec §9.2).
+        let (present, missing): (Vec<String>, Vec<String>) =
+            requested.into_iter().partition(|t| harness_available(t));
+        for t in &missing {
+            log::info(&format!("  skipped {t}: harness not detected"));
+        }
+        if present.is_empty() {
+            log::error("No requested harness is installed. Use --all to place anyway.");
+            std::process::exit(1);
+        }
+        targets = present;
+    }
+    let cwd = cwd.unwrap_or_else(path::cwd);
+    let opts = api::InstallOptions {
+        scope,
+        cwd: &cwd,
+        targets: Some(targets),
+        only: parse_list(only),
+        allow_namespaces: parse_list(managed),
+    };
+    let dir = resolve_source_dir(dir, &path::cwd())?.dir;
+
+    if has_marketplace_manifest(&dir) {
+        let mp = api::install_marketplace(&dir, &registry, &opts)?;
+        let ids: Vec<&str> = mp.installs.iter().map(|i| i.result.id.as_str()).collect();
+        log::data(&json!({
+            "marketplace": mp.name,
+            "plugins": ids,
+            "scope": scope.as_str(),
+            "lockfile": mp.lock_path,
+        }));
+        log::info(&format!(
+            "Installed marketplace {} ({} plugins, {})",
+            mp.name,
+            mp.installs.len(),
+            scope.as_str()
+        ));
+        for i in &mp.installs {
+            log::info(&format!(
+                "  {}@{}: {} artifacts",
+                i.result.id,
+                i.result.fb.plugin.version,
+                i.entry.artifacts.len()
+            ));
+        }
+        log::info(&format!("  lockfile: {}", mp.lock_path));
+        return Ok(());
+    }
+
+    let res = api::install(&dir, &registry, &opts)?;
+    let i = &res.install;
+    print_trust_summary(&i.result);
+    let version = &i.result.fb.plugin.version;
+    log::data(&json!({
+        "id": i.result.id,
+        "version": version,
+        "scope": scope.as_str(),
+        "artifacts": i.entry.artifacts.len(),
+        "lockfile": res.lock_path,
+    }));
+    log::info(&format!(
+        "Installed {}@{version} ({})",
+        i.result.id,
+        scope.as_str()
+    ));
+    log::info(&format!("  {} artifacts placed", i.entry.artifacts.len()));
+    if !i.secrets.resolved.is_empty() {
+        let missing: Vec<&str> = i
+            .secrets
+            .resolved
+            .iter()
+            .filter(|r| r.source == ValueSource::Missing)
+            .map(|r| r.env.as_str())
+            .collect();
+        let mut line = format!("  config: {} declared", i.secrets.resolved.len());
+        if let Some(p) = &i.secrets.path {
+            line.push_str(&format!(" -> {p} (gitignored)"));
+        }
+        if !missing.is_empty() {
+            line.push_str(&format!("; missing: {}", missing.join(", ")));
+        }
+        log::info(&line);
+    }
+    log::info(&format!("  lockfile: {}", res.lock_path));
+    Ok(())
+}
+
+fn uninstall(dir: &str, scope: &str, plugin: Option<&str>) -> Result<()> {
+    // An explicit dir wins; otherwise the lock lives with the scope's target.
+    let dir = if dir == "." {
+        lock_dir_for_scope(install_scope(scope), &path::cwd())
+    } else {
+        dir.to_string()
+    };
+    let res = api::uninstall(&dir, plugin)?;
+    log::data(&json!({ "removed": res.removed, "plugins": res.plugins }));
+    log::info(&format!(
+        "Uninstalled {} plugin(s), {} artifact(s)",
+        res.plugins.len(),
+        res.removed.len()
+    ));
+    Ok(())
+}
+
+fn update(dir: &str, scope: &str, target: Option<&str>, cwd: Option<String>) -> Result<()> {
+    let scope = install_scope(scope);
+    let cwd = cwd.unwrap_or_else(path::cwd);
+    // Default to the targets already installed, so update matches what install placed.
+    let locked: Option<Vec<String>> = read_lock(&lock_dir_for_scope(scope, &cwd)).map(|lock| {
+        let mut targets: Vec<String> = Vec::new();
+        for a in lock.artifacts {
+            if !targets.contains(&a.target) {
+                targets.push(a.target);
+            }
+        }
+        targets
+    });
+    let opts = api::InstallOptions {
+        scope,
+        cwd: &cwd,
+        targets: parse_list(target).or(locked),
+        only: None,
+        allow_namespaces: None,
+    };
+    let res = api::update(dir, &adapters::registry(), &opts)?;
+    log::data(&json!({ "id": res.id, "changed": res.changed }));
+    log::info(&format!(
+        "Updated {}: {} artifact(s) changed",
+        res.id,
+        res.changed.len()
+    ));
+    for p in &res.changed {
+        log::info(&format!("  ~ {p}"));
+    }
+    Ok(())
+}
+
+fn marketplace(cmd: MarketplaceCommand) -> Result<()> {
+    use crate::core::marketplace::{Action, Status, dispatch};
+    let registry = adapters::registry();
+    let targets_for = |target: Option<&str>| {
+        parse_list(target)
+            .unwrap_or_else(|| registry.targets().iter().map(|t| t.to_string()).collect())
+    };
+    let results = match &cmd {
+        MarketplaceCommand::Add { source, target } => {
+            log::info(&format!("Registering marketplace {source}:"));
+            dispatch(
+                &registry,
+                &targets_for(target.as_deref()),
+                &Action::Add(source),
+            )
+        }
+        MarketplaceCommand::Remove { name, target } => {
+            log::info(&format!("Removing marketplace {name}:"));
+            dispatch(
+                &registry,
+                &targets_for(target.as_deref()),
+                &Action::Remove(name),
+            )
+        }
+        MarketplaceCommand::Install {
+            plugin,
+            marketplace,
+            target,
+        } => {
+            let mut plugin = plugin.as_str();
+            let mut marketplace = marketplace.clone();
+            if let Some(at) = plugin.rfind('@').filter(|at| *at > 0) {
+                if marketplace.is_none() {
+                    marketplace = Some(plugin[at + 1..].to_string());
+                }
+                plugin = &plugin[..at];
+            }
+            let Some(marketplace) = marketplace.filter(|m| !m.is_empty()) else {
+                log::error(
+                    "specify the marketplace: `weft marketplace install <plugin>@<marketplace>` or --marketplace <name>",
+                );
+                std::process::exit(1);
+            };
+            log::info(&format!("Installing {plugin} from {marketplace}:"));
+            dispatch(
+                &registry,
+                &targets_for(target.as_deref()),
+                &Action::Install {
+                    plugin,
+                    marketplace: &marketplace,
+                },
+            )
+        }
+    };
+    let as_json: Vec<Value> = results
+        .iter()
+        .map(|r| {
+            let mut o = Map::new();
+            o.insert("target".into(), r.target.clone().into());
+            o.insert("name".into(), r.name.clone().into());
+            o.insert("status".into(), r.status.as_str().into());
+            if let Some(c) = &r.command {
+                o.insert("command".into(), c.clone().into());
+            }
+            if let Some(m) = &r.message {
+                o.insert("message".into(), m.clone().into());
+            }
+            Value::Object(o)
+        })
+        .collect();
+    log::data(&json!({ "results": as_json }));
+    if results.is_empty() {
+        log::warn("No registered harness exposes a marketplace.");
+        return Ok(());
+    }
+    let mut failed = 0;
+    for r in &results {
+        let command = r.command.as_deref().unwrap_or_default();
+        let message = r.message.as_deref().unwrap_or_default();
+        match r.status {
+            Status::Ok => log::info(&format!("  ok   {}: {command}", r.name)),
+            Status::Manual => log::info(&format!("  app  {}: {message}", r.name)),
+            Status::NotInstalled => log::info(&format!("  skip {}: not installed", r.name)),
+            Status::Failed => {
+                failed += 1;
+                let message = if message.is_empty() {
+                    "command failed"
+                } else {
+                    message
+                };
+                log::error(&format!("  FAIL {}: {message}", r.name));
+            }
+        }
+    }
+    if failed > 0 {
+        std::process::exit(1);
+    }
+    Ok(())
+}
+
+fn sign(dir: &str) -> Result<()> {
+    use crate::core::sign::{
+        generate_key, private_key_pem, public_key_pem, read_private_key, sign_lock,
+    };
+    let Some(lock) = read_lock(dir) else {
+        log::error("no weft.lock found (run `weft install` first)");
+        std::process::exit(1);
+    };
+    let io = |e: std::io::Error| Error::msg(e.to_string());
+    let weft_dir = path::join2(dir, ".weft");
+    std::fs::create_dir_all(&weft_dir).map_err(io)?;
+    std::fs::write(path::join2(&weft_dir, ".gitignore"), "*\n").map_err(io)?;
+    let key_path = path::join2(&weft_dir, "signing.key");
+    let key = if crate::core::fsx::exists(&key_path) {
+        read_private_key(&std::fs::read_to_string(&key_path).map_err(io)?)?
+    } else {
+        let key = generate_key()?;
+        std::fs::write(&key_path, private_key_pem(&key)?).map_err(io)?;
+        std::fs::write(path::join2(dir, "weft.pub"), public_key_pem(&key)?).map_err(io)?;
+        key
+    };
+    std::fs::write(
+        path::join2(dir, "weft.sig"),
+        format!("{}\n", sign_lock(&lock, &key)),
+    )
+    .map_err(io)?;
+    log::info(&format!(
+        "Signed {} artifacts -> weft.sig (key kept in .weft/, public key in weft.pub)",
+        lock.artifacts.len()
+    ));
+    Ok(())
+}
+
+fn verify(dir: &str) -> Result<()> {
+    use crate::core::sign::{read_public_key, verify_artifacts};
+    let Some(lock) = read_lock(dir) else {
+        log::error("no weft.lock found");
+        std::process::exit(1);
+    };
+    let read = |name: &str| {
+        let p = path::join2(dir, name);
+        std::fs::read_to_string(&p).map_err(|e| Error::msg(format!("{e}, open '{p}'")))
+    };
+    let sig = read("weft.sig")?.trim().to_string();
+    let key = read_public_key(&read("weft.pub")?)?;
+    let res = verify_artifacts(&lock, &key, &sig);
+    log::data(&json!({ "signatureValid": res.signature_valid, "tampered": res.tampered }));
+    log::info(&format!(
+        "signature: {}",
+        if res.signature_valid {
+            "valid"
+        } else {
+            "INVALID"
+        }
+    ));
+    log::info(&format!("tampered artifacts: {}", res.tampered.len()));
+    for p in &res.tampered {
+        log::info(&format!("  ! {p}"));
+    }
+    if !res.signature_valid || !res.tampered.is_empty() {
+        std::process::exit(1);
+    }
+    log::info("signed badge verified.");
     Ok(())
 }
