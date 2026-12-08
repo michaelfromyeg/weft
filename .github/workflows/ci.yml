@@ -18,8 +18,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS too: its /tmp is a symlink, which keeps path handling honest.
+        # macOS too (its /tmp is a symlink, which keeps path handling honest), but only
+        # on main: macOS runners queue for many minutes. A Mac-only break shows up one
+        # merge later, or before pushing with `cargo xtask check` on a Mac.
         os: [ubuntu-latest, macos-latest]
+        exclude:
+          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -67,16 +71,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: macos-latest
-            platforms: darwin-arm64 darwin-x64
-            native: darwin-arm64
-          - runner: ubuntu-latest
-            platforms: linux-x64
-            native: linux-x64
-          - runner: ubuntu-24.04-arm
-            platforms: linux-arm64
-            native: linux-arm64
+        runner: [macos-latest, ubuntu-latest, ubuntu-24.04-arm]
+        # The macOS binaries build on main only, for the same reason as above; a
+        # release builds them again regardless. (The platforms are set in a step, not
+        # with `include`, which would add the excluded runner back.)
+        exclude:
+          - runner: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -84,17 +84,30 @@ jobs:
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Platforms this runner builds
+        env:
+          RUNNER_LABEL: ${{ matrix.runner }}
+        run: |
+          case "${RUNNER_LABEL}" in
+            macos-latest) platforms="darwin-arm64 darwin-x64" native=darwin-arm64 ;;
+            ubuntu-latest) platforms=linux-x64 native=linux-x64 ;;
+            ubuntu-24.04-arm) platforms=linux-arm64 native=linux-arm64 ;;
+          esac
+          echo "PLATFORMS=${platforms}" >> "${GITHUB_ENV}"
+          echo "NATIVE=${native}" >> "${GITHUB_ENV}"
       - name: Install musl
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Build binaries
-        run: bash packaging/homebrew/build-binaries.sh ci dist ${{ matrix.platforms }}
+        run: |
+          read -ra platforms <<< "${PLATFORMS}"
+          bash packaging/homebrew/build-binaries.sh ci dist "${platforms[@]}"
       - name: Every binary is the right architecture, and the native one runs
         run: |
           for f in dist/*.tar.gz; do
             tar -xzf "$f" -C "${RUNNER_TEMP}" && file "${RUNNER_TEMP}/weft"
           done
-          tar -xzf "dist/weft-ci-${{ matrix.native }}.tar.gz" -C "${RUNNER_TEMP}"
+          tar -xzf "dist/weft-ci-${NATIVE}.tar.gz" -C "${RUNNER_TEMP}"
           expected="$(cargo pkgid -p weft | sed 's/.*[#@]//')"
           actual="$("${RUNNER_TEMP}/weft" --version)"
           if [ "${actual}" != "${expected}" ]; then
@@ -104,7 +117,7 @@ jobs:
       - name: Linux binaries are static
         if: runner.os == 'Linux'
         run: |
-          tar -xzf "dist/weft-ci-${{ matrix.native }}.tar.gz" -C "${RUNNER_TEMP}"
+          tar -xzf "dist/weft-ci-${NATIVE}.tar.gz" -C "${RUNNER_TEMP}"
           file "${RUNNER_TEMP}/weft" | grep -Eq "statically linked|static-pie linked"
 
   # The workflows themselves: actionlint (syntax, expressions, shellcheck on run:
