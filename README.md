@@ -109,7 +109,6 @@ validate` (Claude Code 2.1.332) on the Claude output, and `codex plugin marketpl
 | [zai-org/zai-coding-plugins](https://github.com/zai-org/zai-coding-plugins) | Claude | 2 | passes |
 | [mksglu/context-mode](https://github.com/mksglu/context-mode) | Claude | 1 | passes |
 | [OthmanAdi/planning-with-files](https://github.com/OthmanAdi/planning-with-files) | Claude | 1 | passes |
-| [ComposioHQ/awesome-claude-skills](https://github.com/ComposioHQ/awesome-claude-skills) | none | - | not a plugin or marketplace (6) |
 
 1. 95 point at repositories that are gone or private, 7 at commits no longer in their
    repository, and the rest have skills without a description or with invalid YAML
@@ -119,7 +118,6 @@ validate` (Claude Code 2.1.332) on the Claude output, and `codex plugin marketpl
    Anthropic) in the original too; everything else validates.
 4. Claude Code rejects the original catalog; it accepts weft's build of it.
 5. Its LSP servers have no equivalent in other harnesses; weft reports them.
-6. A folder of skills with no manifest, which Claude Code doesn't load as a plugin either.
 
 ## Documentation
 
