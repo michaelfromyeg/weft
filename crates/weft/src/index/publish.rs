@@ -62,7 +62,8 @@ pub struct PublishResult {
     pub harness_coverage: Vec<String>,
     pub diagnostics: Vec<Diagnostic>,
     pub eval_reports: Vec<EvalReport>,
-    pub scan: ScanResult,
+    /// None when the plugin is invalid, so the scan was skipped.
+    pub scan: Option<ScanResult>,
 }
 
 /// Static validation must pass; then every component's evals run against the
@@ -89,18 +90,11 @@ pub fn publish_check(
         }
     }
     let eval_failed = eval_reports.iter().any(EvalReport::any_tested_failure);
-    let scan = if valid {
-        scan_plugin(plugin_dir)
-    } else {
-        ScanResult {
-            clean: false,
-            findings: Vec::new(),
-        }
-    };
+    let scan = valid.then(|| scan_plugin(plugin_dir));
     let BadgeResult {
         badges,
         harness_coverage,
-    } = compute_badges(valid, &eval_reports, scan.clean);
+    } = compute_badges(valid, &eval_reports, scan.as_ref().is_some_and(|s| s.clean));
     Ok(PublishResult {
         id: pass.id,
         version: fb.plugin.version,

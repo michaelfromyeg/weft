@@ -1361,7 +1361,7 @@ fn publish(dir: &str, snapshot: bool) -> Result<()> {
         "version": res.version,
         "ok": res.ok,
         "valid": res.valid,
-        "scanClean": res.scan.clean,
+        "scanClean": res.scan.as_ref().map(|s| s.clean),
         "badges": res.badges,
         "harnessCoverage": res.harness_coverage,
     }));
@@ -1375,10 +1375,10 @@ fn publish(dir: &str, snapshot: bool) -> Result<()> {
     ));
     log::info(&format!(
         "  scan: {}",
-        if res.scan.clean {
-            "clean".to_string()
-        } else {
-            format!("{} finding(s)", res.scan.findings.len())
+        match &res.scan {
+            None => "skipped (the plugin is invalid)".to_string(),
+            Some(scan) if scan.clean => "clean".to_string(),
+            Some(scan) => format!("{} finding(s)", scan.findings.len()),
         }
     ));
     let or_none = |items: Vec<&str>| {
