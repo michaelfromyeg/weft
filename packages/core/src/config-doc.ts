@@ -205,6 +205,8 @@ class TomlDoc implements ConfigDoc {
     let insert = end;
     while (insert > start && this.lines[insert - 1]?.trim() === "") insert--;
     this.lines.splice(insert, 0, line);
+    // Keep a blank line between the section and the next table's header.
+    if (HEADER_RE.test(this.lines[insert + 1] ?? "")) this.lines.splice(insert + 1, 0, "");
   }
 
   /** The [start, end) line range of a table's own keys; start is -1 when it has no header. Root is the lines before the first header. */

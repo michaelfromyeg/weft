@@ -1,7 +1,8 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseFrontmatter } from "@michaelfromyeg/weft-adapter-kit";
-import { HooksFile, kindOf, refOf } from "@michaelfromyeg/weft-schema";
+import { HooksFile, kindOf, refOf, Settings } from "@michaelfromyeg/weft-schema";
+import { parse as parseYaml } from "yaml";
 import type { Diagnostics } from "./diagnostics";
 import type { FetchedPlugin } from "./loader";
 
@@ -37,6 +38,9 @@ export function validatePlugin(fb: FetchedPlugin, diags: Diagnostics): void {
         break;
       case "hook":
         if (ref.endsWith(".json")) validateHooksFile(fb, ref, where, diags);
+        break;
+      case "settings":
+        validateSettingsFile(fb, ref, where, diags);
         break;
       default:
         // command / passthrough: existence is the only static gate.
@@ -113,6 +117,25 @@ function validateHooksFile(fb: FetchedPlugin, ref: string, where: string, diags:
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       diags.error(`${where}.hook.${issue.path.join(".")}`, issue.message);
+    }
+  }
+}
+
+function validateSettingsFile(fb: FetchedPlugin, ref: string, where: string, diags: Diagnostics) {
+  let raw: unknown;
+  try {
+    raw = parseYaml(fb.read(ref).toString("utf8"));
+  } catch (err) {
+    diags.error(
+      `${where}.settings`,
+      `settings file is not valid YAML or JSON: ${(err as Error).message}`,
+    );
+    return;
+  }
+  const parsed = Settings.safeParse(raw ?? {});
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      diags.error(`${where}.settings.${issue.path.join(".")}`, issue.message);
     }
   }
 }

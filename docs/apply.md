@@ -87,6 +87,7 @@ applies.
 | `mcp`          | `~/.claude.json` under `projects.<repo path>` (Claude's own local scope) | the project file, if git-ignored |
 | `hook` (.json) | `.claude/settings.local.json`                         | the project file, if git-ignored (Codex, Cursor) |
 | `instructions` | `CLAUDE.local.md`                                     | -                           |
+| `settings`     | `.claude/settings.local.json`                         | the project file, if git-ignored |
 
 Only Claude has per-developer variants of its files. For the others, the local scope
 writes the project file (`.codex/config.toml`, `.cursor/mcp.json`, `.pi/mcp.json`,
@@ -94,6 +95,51 @@ writes the project file (`.codex/config.toml`, `.cursor/mcp.json`, `.pi/mcp.json
 otherwise skips it with the reason, so a personal server never lands in a commit. Codex's
 `AGENTS.override.md` replaces `AGENTS.md` rather than adding to it, so local instructions
 have no Codex place. Cursor runs Claude's `settings.local.json` hooks too.
+
+## Settings
+
+A `settings` component (see [authoring.md](authoring.md#settings-components)) writes
+the permission mode and rules, model, effort, env and attribution into each harness's
+own settings. A value is written only where the harness means the same thing, or
+something stricter; anything else is skipped and reported with the reason
+(`weft apply` prints it), never mapped to something looser.
+
+| mode           | Claude Code `permissions.defaultMode` | Codex `config.toml` | Cursor CLI `approvalMode` | oh-my-pi `tools.approvalMode` | Antigravity |
+|----------------|---------------------------|----------------------------------------------------|----------------|---------------|-------------|
+| `ask`          | `default`                 | `on-request` + `read-only` + `approvals_reviewer = "user"` | `allowlist`    | `always-ask`  | `agentMode ""` + `request-review` |
+| `accept-edits` | `acceptEdits`             | - (no edits-only mode)                              | -              | `write`       | `accept-edits` + `request-review` |
+| `auto`         | `auto` (user only)        | `on-request` + `workspace-write` + `approvals_reviewer = "auto_review"` | `auto-review` | - | `agentMode auto` |
+| `bypass`       | `bypassPermissions` (user only) | `never` + `danger-full-access`                | `unrestricted` | `yolo`        | `accept-edits` + `always-proceed` |
+
+pi has no approval system (it runs every tool), so a mode other than `bypass` is
+reported as not enforceable. Cursor's approval mode is user-wide (the editor's is set
+in its UI).
+
+Where each harness keeps them:
+
+- Claude Code: `.claude/settings.json` (project), `.claude/settings.local.json`
+  (local), `~/.claude/settings.json` (user). Rules go to `permissions.allow/ask/deny`
+  as `Bash(git diff)` + `Bash(git diff *)`, `Read(...)`, `Edit(...)`,
+  `WebFetch(domain:...)`, `mcp__server__tool`. A user-scope `effort` goes under
+  `modelSettings.<model.claude>`, since Claude ignores a user-wide `effortLevel` for
+  current models; `max` has no Claude equivalent.
+- Codex: `config.toml` (`approval_policy`, `sandbox_mode`, `model`,
+  `model_reasoning_effort`, `shell_environment_policy.set`). `ask` and `deny` command
+  rules go to `.codex/rules/<plugin>.rules` as `prefix_rule(...)` with `prompt` and
+  `forbidden`. `allow` rules aren't written: a Codex allow runs the command outside
+  the sandbox, which is more than other harnesses' allow.
+- Cursor: allowed commands and MCP tools go to the editor's `permissions.json`
+  allowlists; the CLI's `cli-config.json` (user) or `.cursor/cli.json` (project) gets
+  `permissions.allow/deny` for one-word commands, paths, domains and MCP tools.
+  Cursor has no ask list, model, effort or env setting.
+- pi: `settings.json` `defaultProvider`/`defaultModel` (from `provider/model`) and
+  `defaultThinkingLevel`.
+- oh-my-pi: `config.yml` `tools.approvalMode`, `bash.patterns` (deny first, as the
+  first match wins), `tools.approval.mcp__<server>_<tool>`, `modelRoles.default`,
+  `defaultThinkingLevel`.
+- Antigravity: `~/.gemini/antigravity-cli/settings.json`, user scope only. Path rules
+  that are globs and allowed domains are skipped, since Antigravity would match whole
+  directories and subdomains.
 
 ## Where things go (user scope)
 

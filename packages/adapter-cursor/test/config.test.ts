@@ -169,3 +169,64 @@ describe("cursorConfig", () => {
     expect(cursorConfig.place({ instructions: "AGENTS.md" }, ctx)).toEqual([]);
   });
 });
+
+describe("cursorConfig settings", () => {
+  it("writes the CLI's approval mode at the user scope", () => {
+    const ctx = ctxWith({ "settings.yaml": "permissions: { mode: auto }\n" }, { scope: "user" });
+
+    expect(cursorConfig.place({ settings: "settings.yaml" }, ctx)).toEqual([
+      {
+        kind: "entry",
+        path: ".cursor/cli-config.json",
+        format: "json",
+        key: ["approvalMode"],
+        value: "auto-review",
+      },
+    ]);
+  });
+
+  it("skips a mode in a project, where Cursor doesn't read one", () => {
+    const ctx = ctxWith({ "settings.yaml": "permissions: { mode: auto }\n" });
+
+    expect(cursorConfig.place({ settings: "settings.yaml" }, ctx)).toEqual([
+      {
+        kind: "skip",
+        reason:
+          "permissions.mode auto: Cursor's approval mode is user-wide (the editor's is set in its UI)",
+      },
+    ]);
+  });
+
+  it("allows a command in the editor's allowlist, and skips it for the CLI when it has arguments", () => {
+    const ctx = ctxWith({ "settings.yaml": "permissions:\n  allow: [{ shell: git diff }]\n" });
+
+    expect(cursorConfig.place({ settings: "settings.yaml" }, ctx)).toEqual([
+      {
+        kind: "element",
+        path: ".cursor/permissions.json",
+        format: "json",
+        key: ["terminalAllowlist"],
+        value: "git diff",
+      },
+      {
+        kind: "skip",
+        reason:
+          'permissions.allow {"shell":"git diff"}: Cursor\'s CLI matches one-word commands only',
+      },
+    ]);
+  });
+
+  it("denies a path for the CLI in the project's cli.json", () => {
+    const ctx = ctxWith({ "settings.yaml": "permissions:\n  deny: [{ read: .env }]\n" });
+
+    expect(cursorConfig.place({ settings: "settings.yaml" }, ctx)).toEqual([
+      {
+        kind: "element",
+        path: ".cursor/cli.json",
+        format: "json",
+        key: ["permissions", "deny"],
+        value: "Read(.env)",
+      },
+    ]);
+  });
+});

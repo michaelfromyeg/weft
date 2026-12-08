@@ -48,3 +48,5 @@ export {
   Target,
   Trust,
 } from "./plugin";
+export type { Effort, PermissionMode, PermissionRule } from "./settings";
+export { Settings } from "./settings";

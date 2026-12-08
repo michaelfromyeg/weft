@@ -14,16 +14,21 @@ export type {
   OwnedFile,
   OwnedLink,
   Placement,
+  PlaceResult,
   Platform,
+  Skip,
   SourceFile,
 } from "./config";
 export {
+  entriesFor,
   placeAgentsMd,
   placeFile,
   placeInIgnoredProjectFiles,
   placeTree,
   readHookGroups,
   readMcpServer,
+  readSettings,
+  skip,
 } from "./config";
 export type { HarnessDriver, RunOptions, ToolCall, Transcript } from "./driver";
 export type { Frontmatter } from "./frontmatter";

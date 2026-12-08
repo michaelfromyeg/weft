@@ -10,6 +10,7 @@ import {
   readMcpServer,
 } from "@michaelfromyeg/weft-adapter-kit";
 import { type Component, kindOf, leafNameOf, refOf } from "@michaelfromyeg/weft-schema";
+import { ompSettings, piSettings } from "./settings";
 
 /** A single Markdown file placed as `<dir>/<leaf>.md`; anything else has no place. */
 function placeMarkdownFile(ctx: ConfigCtx, component: Component, dir: string): Placement[] {
@@ -68,7 +69,7 @@ export const piConfig: ConfigAdapter = {
   harness: { name: "pi", versionCommand: "pi --version", range: ">=1.0.0 <2.0.0" },
   place(component, ctx) {
     if (ctx.scope === "local") {
-      return placeInIgnoredProjectFiles(piConfig, component, ctx, ["mcp"]);
+      return placeInIgnoredProjectFiles(piConfig, component, ctx, ["mcp", "settings"]);
     }
     const ref = refOf(component);
     const root = ctx.scope === "user" ? ".pi/agent" : ".pi";
@@ -85,6 +86,8 @@ export const piConfig: ConfigAdapter = {
           ...p,
           minVersion: "0.99.0",
         }));
+      case "settings":
+        return piSettings(ctx, ref, root);
       default:
         return [];
     }
@@ -105,7 +108,7 @@ export const ompConfig: ConfigAdapter = {
   harness: { name: "oh-my-pi", versionCommand: "omp --version", range: ">=19.0.0 <20.0.0" },
   place(component, ctx) {
     if (ctx.scope === "local") {
-      return placeInIgnoredProjectFiles(ompConfig, component, ctx, ["mcp"]);
+      return placeInIgnoredProjectFiles(ompConfig, component, ctx, ["mcp", "settings"]);
     }
     const ref = refOf(component);
     const root = ctx.scope === "user" ? ".omp/agent" : ".omp";
@@ -120,6 +123,8 @@ export const ompConfig: ConfigAdapter = {
         return placeAgentsMd(component, ctx, `${root}/AGENTS.md`);
       case "mcp":
         return mcpEntry(ctx, ref, `${root}/mcp.json`, ompMcpEntry);
+      case "settings":
+        return ompSettings(ctx, ref, root);
       default:
         return [];
     }

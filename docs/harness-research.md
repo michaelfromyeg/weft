@@ -239,3 +239,48 @@ cursor.com/docs 308-redirects to https://docs.grok.com/build and `cursor-agent` 
 - Cursor's desktop app follows symlinked skill directories (counting each path, so a
   skill reachable twice is listed twice); Cloud Agents don't
   (https://forum.cursor.com/t/153603, https://forum.cursor.com/t/176473).
+
+## Agent settings (Dec 2026)
+
+Verified for `settings` components. Local: Claude Code 2.1.332, Codex 0.174.0, pi
+1.8.0, omp 19.4.2, agy 1.5.25; Cursor from docs.
+
+- Claude Code (https://code.claude.com/docs/en/settings, /docs/en/permission-modes):
+  `permissions.defaultMode` default | acceptEdits | plan | auto | dontAsk |
+  bypassPermissions; `auto` and `bypassPermissions` are read only from user or managed
+  settings (since 2.1.257). `permissions.allow/ask/deny` lists from all files are
+  combined; evaluation is deny, then ask, then allow. `effortLevel` low..xhigh (no
+  max), ignored at user scope for the 5.5-generation and newer models; per-model in
+  `modelSettings.<model>.effortLevel` (2.1.251). `env` also reaches the Claude
+  process; project/local `env` can't set CLAUDE_CONFIG_DIR, HOME, TMPDIR, XDG_*,
+  OTEL exporter vars. `attribution: false` since 2.1.281.
+- Codex (config reference, agent-approvals-security, rules docs; codex-rs at
+  rust-v0.174.0): `approval_policy` on-request | never | granular (`untrusted` is no
+  longer supported, `on-failure` deprecated), `sandbox_mode` read-only |
+  workspace-write | danger-full-access, `approvals_reviewer` user | auto_review. No
+  edits-only mode. Rules: Starlark `prefix_rule(pattern=[...], decision="allow" |
+  "prompt" | "forbidden")` in `rules/*.rules` beside a config layer; `allow` runs the
+  command outside the sandbox. Checked with `codex execpolicy check --rules`.
+  `shell_environment_policy.set` reaches spawned commands only. No attribution key.
+- Cursor: the editor's run mode is UI-only; `permissions.json` (user and project)
+  holds `terminalAllowlist` and `mcpAllowlist`, allow only, concatenated
+  (docs.grok.com/build/agents-window/reference/permissions). The CLI's
+  `~/.cursor/cli-config.json` has `approvalMode` allowlist | auto-review |
+  unrestricted (global only), `permissions.allow/deny` (`Shell(base)`, `Read(glob)`,
+  `Write(glob)`, `WebFetch(domain)`, `Mcp(server:tool)`), `attribution.*`; a
+  project's `.cursor/cli.json` takes permissions only.
+- pi (docs/settings.md, security.md): no approval system. `defaultProvider`,
+  `defaultModel`, `defaultThinkingLevel` off..max.
+- omp (docs/settings.md, approval-mode.md; src/tools/settings.ts): config.yml
+  `tools.approvalMode` always-ask | always-ask-cached | write | yolo (default);
+  `bash.patterns` first match wins, a project can only tighten; `tools.approval.<tool>`
+  exact names; `modelRoles.default`, `defaultThinkingLevel`.
+- Antigravity CLI (antigravity.google docs: settings, permissions):
+  `~/.gemini/antigravity-cli/settings.json`; `agentMode` "" | accept-edits | auto |
+  plan with `toolPermission` request-review | proceed-in-sandbox | always-proceed |
+  strict; rules `command()`, `read_file()`/`write_file()` (recursive paths),
+  `read_url()` (includes subdomains), `mcp(server/tool)`. Model saved by label.
+- Not apply targets yet, for later: Gemini CLI (`general.defaultApprovalMode`, YOLO
+  CLI-only, workspace policies non-functional), Copilot CLI (`defaultPermissionMode`
+  user-only, tool rules only as flags), OpenCode 2.x (a `permissions` rule array,
+  last match wins; weft's opencode adapter is verified only below 1.0).

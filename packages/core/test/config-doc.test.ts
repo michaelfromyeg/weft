@@ -127,6 +127,16 @@ describe("TOML scalar keys", () => {
   });
 });
 
+describe("TOML scalar keys before a table", () => {
+  it("leaves a blank line before the first table when the root was empty", () => {
+    const doc = openConfigDoc("toml", '[tui]\ntheme = "dark"\n', "c.toml");
+
+    doc.set(["sandbox_mode"], "read-only");
+
+    expect(doc.serialize()).toBe('sandbox_mode = "read-only"\n\n[tui]\ntheme = "dark"\n');
+  });
+});
+
 describe("YAML config docs", () => {
   it("sets a nested key and keeps the user's comments", () => {
     const doc = openConfigDoc("yaml", "# my omp config\ntheme: dark\n", "config.yml");

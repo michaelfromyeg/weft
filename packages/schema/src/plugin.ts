@@ -63,6 +63,7 @@ export const COMPONENT_KINDS = [
   "hook",
   "command",
   "instructions",
+  "settings",
   "passthrough",
 ] as const;
 export type ComponentKind = (typeof COMPONENT_KINDS)[number];
@@ -91,6 +92,9 @@ export const InstructionsComponent = z.strictObject({
   nested: z.boolean().optional(),
 });
 
+/** Agent settings (permission mode and rules, model, effort, env, ...): a YAML or JSON file. */
+export const SettingsComponent = z.strictObject({ ...commonFields, settings: z.string() });
+
 /** A verbatim executable artifact bound to a single harness. Placed DISABLED. */
 export const PassthroughComponent = z.strictObject({
   passthrough: z.string(),
@@ -108,6 +112,7 @@ export const Component = z.union([
   HookComponent,
   CommandComponent,
   InstructionsComponent,
+  SettingsComponent,
   PassthroughComponent,
 ]);
 export type Component = z.infer<typeof Component>;

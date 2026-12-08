@@ -3,6 +3,7 @@ import {
   type ConfigCtx,
   type McpLaunch,
   type Placement,
+  type PlaceResult,
   placeFile,
   placeTree,
   readHookGroups,
@@ -16,6 +17,7 @@ import {
   refOf,
 } from "@michaelfromyeg/weft-schema";
 import { CLAUDE_CODE } from "./harness";
+import { claudeSettings } from "./settings";
 
 /** Claude Code's `mcpServers` entry shape (as `claude mcp add-json` writes it). */
 export function claudeMcpEntry(launch: McpLaunch): Record<string, unknown> {
@@ -43,7 +45,7 @@ function placeMarkdown(ctx: ConfigCtx, component: Component, dir: string): Place
  * .claude/settings.local.json, and instructions in CLAUDE.local.md. Claude
  * reads none of skills, agents or commands from a local file.
  */
-function placeLocal(component: Component, ctx: ConfigCtx): Placement[] {
+function placeLocal(component: Component, ctx: ConfigCtx): PlaceResult[] {
   const ref = refOf(component);
   switch (kindOf(component)) {
     case "mcp": {
@@ -64,6 +66,8 @@ function placeLocal(component: Component, ctx: ConfigCtx): Placement[] {
     case "instructions":
       if (instructionsDirOf(component)) return [];
       return [{ kind: "file", path: "CLAUDE.local.md", contents: ctx.read(ref) }];
+    case "settings":
+      return claudeSettings(ctx, ref);
     default:
       return [];
   }
@@ -128,6 +132,8 @@ export const claudeConfig: ConfigAdapter = {
       }
       case "hook":
         return hookPlacements(ctx, ref, ".claude/settings.json");
+      case "settings":
+        return claudeSettings(ctx, ref);
       default:
         return [];
     }

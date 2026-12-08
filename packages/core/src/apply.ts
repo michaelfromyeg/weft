@@ -201,9 +201,20 @@ export function apply(opts: ApplyOptions): ApplyResult {
     const installed = check?.version ?? null;
     for (const rc of selected) {
       if (!targetsOf(rc.component, ALL_TARGETS).includes(adapter.target)) continue;
-      const placed = adapter.place(rc.component, ctx);
-      if (placed.length === 0)
+      const results = adapter.place(rc.component, ctx);
+      if (results.length === 0)
         skipped.push({ component: rc.id, kind: rc.kind, target: adapter.target });
+      const placed: Placement[] = [];
+      for (const r of results) {
+        if (r.kind === "skip") {
+          skipped.push({
+            component: rc.id,
+            kind: rc.kind,
+            target: adapter.target,
+            reason: r.reason,
+          });
+        } else placed.push(r);
+      }
       for (const placement of placed) {
         const path = resolvePath(base, placement.path);
         const p: Placement =

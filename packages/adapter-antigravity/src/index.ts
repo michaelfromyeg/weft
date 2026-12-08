@@ -5,6 +5,7 @@ import {
   readMcpServer,
 } from "@michaelfromyeg/weft-adapter-kit";
 import { kindOf, leafNameOf, refOf } from "@michaelfromyeg/weft-schema";
+import { antigravitySettings } from "./settings";
 
 /**
  * Antigravity's mcp_config.json entry. A remote server's address is
@@ -52,6 +53,8 @@ export const antigravityConfig: ConfigAdapter = {
           },
         ];
       }
+      case "settings":
+        return antigravitySettings(ctx, ref);
       default:
         return [];
     }

@@ -52,6 +52,7 @@ Each component is one object discriminated by which key is present:
 | `command`      | a command markdown file            | yes             |
 | `hook`         | a `hooks.json` file (or, plugin mode only, a hook script) | yes |
 | `instructions` | an `AGENTS.md`-style Markdown file | yes             |
+| `settings`     | a YAML or JSON settings file       | yes             |
 | `passthrough`  | a verbatim executable, single target | yes (DISABLED) |
 
 Shared optional fields on every kind except `passthrough`:
@@ -115,6 +116,31 @@ project. `weft apply --scope project` leaves `frontend/AGENTS.md` where it is (C
 pi, omp and Cursor read nested `AGENTS.md` themselves) and gives Claude Code a
 `frontend/CLAUDE.md` that imports it. Nested instructions have no place at the user
 scope. Their leaf is the path without `.md` (`frontend/AGENTS`), so many can coexist.
+
+### Settings components
+
+`settings: agents/settings.yaml` points at agent settings that most harnesses share,
+written by `weft apply` into each harness's own settings file (see
+[apply.md](apply.md#settings)). Harness plugins can't carry settings.
+
+```yaml
+permissions:
+  mode: accept-edits        # ask | accept-edits | auto | bypass
+  allow: [{ shell: git diff }, { mcp: github/get_issue }]
+  ask: [{ shell: git push }]
+  deny: [{ read: ./.env }, { fetch: example.com }]
+model: { claude: claude-opus-5-5, codex: gpt-6 }   # ids aren't portable
+effort: high                # low | medium | high | xhigh | max
+env: { CI: "1" }            # for the agent's commands
+attribution: false          # no co-author lines or PR footers
+passthrough:                # native keys, written as given
+  claude: { outputStyle: Explanatory }
+```
+
+A rule is one of `shell` (literal command words; matches the command with or without
+more arguments), `read` / `edit` (a path glob), `fetch` (a domain), or `mcp`
+(`server/tool`, tool may be `*`). None of these rules are a security boundary in any
+harness.
 
 ### MCP components
 

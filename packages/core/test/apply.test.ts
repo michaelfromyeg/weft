@@ -827,3 +827,59 @@ describe("apply: cleaning up after removals", () => {
     expect(readJson(join(home, ".claude/settings.json"))).toEqual({ model: "opus" });
   });
 });
+
+describe("apply: settings", () => {
+  const SETTINGS =
+    "permissions:\n  mode: bypass\n  deny: [{ shell: rm -rf }]\nmodel: { codex: gpt-6 }\n";
+
+  it("writes Codex's mode keys into config.toml, keeping the user's keys and comments", () => {
+    const home = tempDir("weft-home-");
+    writeFiles(home, {
+      ".codex/config.toml": '# mine\nmodel_verbosity = "low"\n\n[tui]\ntheme = "dark"\n',
+    });
+    const src = plugin(["settings: settings.yaml"], { "settings.yaml": SETTINGS });
+
+    apply({ pluginDir: src, adapters: [codexConfig], base: home });
+
+    expect(read(join(home, ".codex/config.toml"))).toBe(
+      '# mine\nmodel_verbosity = "low"\napproval_policy = "never"\nsandbox_mode = "danger-full-access"\nmodel = "gpt-6"\n\n[tui]\ntheme = "dark"\n',
+    );
+  });
+
+  it("removes what it set once the settings are unapplied", () => {
+    const home = tempDir("weft-home-");
+    writeFiles(home, { ".codex/config.toml": 'model_verbosity = "low"\n' });
+    const src = plugin(["settings: settings.yaml"], { "settings.yaml": SETTINGS });
+    apply({ pluginDir: src, adapters: [codexConfig], base: home });
+
+    unapply({ id: "com.me/dots", base: home });
+
+    expect([
+      read(join(home, ".codex/config.toml")),
+      existsSync(join(home, ".codex/rules/dots.rules")),
+    ]).toEqual(['model_verbosity = "low"\n', false]);
+  });
+
+  it("reports what a harness can't express, with the reason", () => {
+    const home = tempDir("weft-home-");
+    const src = plugin(["settings: settings.yaml"], {
+      "settings.yaml": "permissions: { mode: accept-edits }\n",
+    });
+
+    const res = apply({ pluginDir: src, adapters: [codexConfig], base: home });
+
+    expect(res.skipped.map((s) => s.reason)).toEqual([
+      "permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)",
+    ]);
+  });
+
+  it("rejects a settings file with an unknown permission mode", () => {
+    const src = plugin(["settings: settings.yaml"], {
+      "settings.yaml": "permissions: { mode: yolo }\n",
+    });
+
+    expect(() =>
+      apply({ pluginDir: src, adapters: [claudeConfig], base: tempDir("weft-home-") }),
+    ).toThrow("validation failed");
+  });
+});

@@ -12,6 +12,7 @@ import {
 import { kindOf, leafNameOf, refOf } from "@michaelfromyeg/weft-schema";
 import { renderAgentToml } from "./agent";
 import { CODEX_CLI } from "./harness";
+import { codexSettings } from "./settings";
 
 /**
  * Codex's `[mcp_servers.<name>]` table. Codex speaks stdio and streamable
@@ -45,7 +46,7 @@ export const codexConfig: ConfigAdapter = {
     // Codex has no per-developer config file (no config.local.toml), and
     // AGENTS.override.md replaces AGENTS.md rather than adding to it.
     if (ctx.scope === "local") {
-      return placeInIgnoredProjectFiles(codexConfig, component, ctx, ["mcp", "hook"]);
+      return placeInIgnoredProjectFiles(codexConfig, component, ctx, ["mcp", "hook", "settings"]);
     }
     const ref = refOf(component);
     const leaf = leafNameOf(component);
@@ -96,6 +97,8 @@ export const codexConfig: ConfigAdapter = {
           key: ["hooks", event],
           value: group,
         }));
+      case "settings":
+        return codexSettings(ctx, ref);
       default:
         return [];
     }

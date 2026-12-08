@@ -20,6 +20,7 @@ import {
   type Target,
   targetsOf,
 } from "@michaelfromyeg/weft-schema";
+import { cursorSettings } from "./settings";
 
 /**
  * Cursor's hooks.json event for each canonical (Claude Code) event: the same
@@ -105,7 +106,7 @@ export const cursorConfig: ConfigAdapter = {
     // Cursor has no per-developer variant of mcp.json or hooks.json. A local
     // Claude hook (settings.local.json) already reaches Cursor.
     if (ctx.scope === "local") {
-      return placeInIgnoredProjectFiles(cursorConfig, component, ctx, ["mcp", "hook"]);
+      return placeInIgnoredProjectFiles(cursorConfig, component, ctx, ["mcp", "hook", "settings"]);
     }
     const ref = refOf(component);
     const leaf = leafNameOf(component);
@@ -167,6 +168,8 @@ export const cursorConfig: ConfigAdapter = {
         }
         return placements.length > 1 ? placements : [];
       }
+      case "settings":
+        return cursorSettings(ctx, ref);
       default:
         return [];
     }

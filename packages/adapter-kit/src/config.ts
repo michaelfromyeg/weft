@@ -5,7 +5,8 @@ import type {
   Plugin,
   Target,
 } from "@michaelfromyeg/weft-schema";
-import { HooksFile, instructionsDirOf, kindOf, refOf } from "@michaelfromyeg/weft-schema";
+import { HooksFile, instructionsDirOf, kindOf, refOf, Settings } from "@michaelfromyeg/weft-schema";
+import { parse as parseYaml } from "yaml";
 import type { HarnessCompat } from "./adapter";
 
 /**
@@ -93,6 +94,21 @@ export interface OwnedElement extends PlacementBase {
 
 export type ConfigFormat = "json" | "toml" | "yaml";
 
+/**
+ * Part of a component a harness can't express faithfully (a permission mode
+ * it lacks, a key it ignores at this scope). Apply reports it with the reason
+ * instead of writing something looser or a file the harness won't read.
+ */
+export interface Skip {
+  kind: "skip";
+  reason: string;
+}
+
+/** What an adapter returns for one component: placements, and skips with reasons. */
+export type PlaceResult = Placement | Skip;
+
+export const skip = (reason: string): Skip => ({ kind: "skip", reason });
+
 /** A file of the plugin, as `ConfigCtx.files` lists it. */
 export interface SourceFile {
   /** Path relative to the component's ref (a skill dir's `SKILL.md`, `scripts/x.py`, ...). */
@@ -152,7 +168,7 @@ export interface ConfigAdapter {
    * `--strict`). Omit for harnesses with no version-printing CLI.
    */
   readonly harness?: Pick<HarnessCompat, "name" | "versionCommand" | "range">;
-  place(component: Component, ctx: ConfigCtx): Placement[];
+  place(component: Component, ctx: ConfigCtx): PlaceResult[];
 }
 
 /**
@@ -204,11 +220,36 @@ export function placeInIgnoredProjectFiles(
   component: Component,
   ctx: ConfigCtx,
   kinds: readonly ComponentKind[],
-): Placement[] {
+): PlaceResult[] {
   if (!kinds.includes(kindOf(component))) return [];
   return adapter
     .place(component, { ...ctx, scope: "project" })
-    .map((p) => ({ ...p, gitIgnoredOnly: true }));
+    .map((p) => (p.kind === "skip" ? p : { ...p, gitIgnoredOnly: true }));
+}
+
+/** Read and validate a settings component's file (YAML or JSON). */
+export function readSettings(ctx: ConfigCtx, ref: string): Settings {
+  return Settings.parse(parseYaml(ctx.read(ref).toString("utf8")) ?? {});
+}
+
+/**
+ * One owned entry per key of an object, at `prefix` in a config file: how
+ * passthrough settings and env maps are written, so each key is owned (and
+ * removed) on its own and the user's other keys there are left alone.
+ */
+export function entriesFor(
+  path: string,
+  format: ConfigFormat,
+  prefix: string[],
+  values: Record<string, unknown> | undefined,
+): Placement[] {
+  return Object.entries(values ?? {}).map(([k, value]) => ({
+    kind: "entry",
+    path,
+    format,
+    key: [...prefix, k],
+    value,
+  }));
 }
 
 /**

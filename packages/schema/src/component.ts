@@ -7,6 +7,7 @@ import {
   InstructionsComponent,
   McpComponent,
   PassthroughComponent,
+  SettingsComponent,
   SkillComponent,
 } from "./plugin";
 
@@ -18,6 +19,7 @@ const KIND_KEYS: Record<ComponentKind, string> = {
   hook: "hook",
   command: "command",
   instructions: "instructions",
+  settings: "settings",
   passthrough: "passthrough",
 };
 
@@ -28,6 +30,7 @@ const VARIANT_SCHEMAS = {
   hook: HookComponent,
   command: CommandComponent,
   instructions: InstructionsComponent,
+  settings: SettingsComponent,
   passthrough: PassthroughComponent,
 } as const;
 
