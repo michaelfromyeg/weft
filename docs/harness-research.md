@@ -420,3 +420,27 @@ against OpenCode 1.19.6:
   permission is `<server>_<tool>` (deny hides the tool). Checked live: a `bash` deny
   and a `read` deny both held.
 
+## Loading a plugin for one run (verified 2026-12-09)
+
+Checked with `fixtures/eval-probe` (a skill, a stdio MCP server, a SessionStart hook),
+logged-in CLIs, and nothing installed: Claude Code 2.1.332, Codex 0.175.0, cursor-agent
+2026.12.04, Copilot CLI 1.0.124, OpenCode 1.19.6.
+
+- `--plugin-dir <dir>` loads a plugin for one session in Claude Code, cursor-agent and
+  Copilot CLI: skills, MCP servers and hooks all ran. Codex has no equivalent.
+- OpenCode reads `OPENCODE_CONFIG_DIR` as an extra config directory: weft's OpenCode
+  output (`opencode.json` with an `mcp` block, `skills/`) loads from it.
+- Codex loads `.agents/skills` from an untrusted project. Its project MCP servers and
+  hooks stay off unless the project is trusted, and `codex exec --trust` saves that trust
+  to `~/.codex/config.toml`.
+- `${CLAUDE_PLUGIN_ROOT}` in a plugin MCP server's args is expanded by Claude Code,
+  cursor-agent and Copilot CLI. OpenCode doesn't expand it.
+- Hook environment: all three of Claude Code, cursor-agent and Copilot CLI set
+  `CLAUDE_PROJECT_DIR` and `CLAUDE_PLUGIN_ROOT` (cursor-agent also `CURSOR_PROJECT_DIR`
+  and `CURSOR_PLUGIN_ROOT`; Copilot also `COPILOT_PROJECT_DIR`, `COPILOT_PLUGIN_ROOT` and
+  `PLUGIN_ROOT`). Claude Code runs a hook in the project directory; cursor-agent and
+  Copilot run it in the plugin's directory.
+- Copilot CLI doesn't run the hooks of a `--plugin-dir` that is inside the working
+  directory (its skills and MCP servers still load).
+- `codex exec` waits on stdin unless it is closed.
+

@@ -28,49 +28,6 @@ fn default_base(scope: crate::kit::config::ApplyScope) -> String {
     }
 }
 
-/// The machine being applied to. `WEFT_PLATFORM` pins it (the golden corpus does);
-/// on WSL the Windows profile lets Windows apps (Claude Desktop) be configured.
-fn detect_platform() -> crate::kit::config::Platform {
-    use crate::kit::config::{Os, Platform};
-    let plain = |os| Platform {
-        os,
-        windows_home: None,
-    };
-    match std::env::var("WEFT_PLATFORM").as_deref() {
-        Ok("darwin") => return plain(Os::Darwin),
-        Ok("linux") => return plain(Os::Linux),
-        Ok("win32") => return plain(Os::Win32),
-        Ok("other") => return plain(Os::Other),
-        _ => {}
-    }
-    if cfg!(target_os = "macos") {
-        return plain(Os::Darwin);
-    }
-    if !cfg!(target_os = "linux") {
-        return plain(Os::Other);
-    }
-    let wsl = std::fs::read_to_string("/proc/version")
-        .is_ok_and(|v| v.to_lowercase().contains("microsoft"));
-    if !wsl {
-        return plain(Os::Linux);
-    }
-    let run = |cmd: &str, args: &[&str]| {
-        std::process::Command::new(cmd)
-            .args(args)
-            .stderr(std::process::Stdio::null())
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-    };
-    let windows_home =
-        run("cmd.exe", &["/C", "echo %USERPROFILE%"]).and_then(|p| run("wslpath", &[&p]));
-    Platform {
-        os: Os::Linux,
-        windows_home,
-    }
-}
-
 /// `  op  path [key]`, with paths relative to the base (`~/x` at the user scope).
 fn print_apply_actions(
     actions: &[crate::core::apply::ApplyAction],
@@ -139,7 +96,7 @@ pub(super) fn apply(args: &ApplyArgs) -> Result<()> {
             None
         },
         dry_run,
-        platform: detect_platform(),
+        platform: crate::kit::config::Platform::detect(),
         harness_versions: parse_harness_versions(args.harness.as_deref()),
         detect_versions: true,
         strict: args.strict,

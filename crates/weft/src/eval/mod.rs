@@ -69,6 +69,9 @@ impl Assertion {
 #[serde(rename_all = "camelCase")]
 pub struct TraceAssert {
     pub tool_called: Option<String>,
+    /// A regular expression some tool call's name must match, for a tool each harness
+    /// names its own way (an MCP tool: `mcp__plugin_p_vault__codeword`, `vault_codeword`).
+    pub tool_matches: Option<String>,
     pub tool_not_called: Option<String>,
     pub sequence: Option<Vec<String>>,
     pub max_calls: Option<f64>,
@@ -106,6 +109,8 @@ pub struct DifferentialAssert {
 #[derive(Debug, Clone)]
 pub struct DiscoveredEval {
     pub component_leaf: String,
+    /// The component's kind (`skill`, `mcp`, `hook`, ...).
+    pub component_kind: &'static str,
     pub evals_path: String,
     pub eval_file: EvalFile,
 }
@@ -144,6 +149,7 @@ pub fn discover_evals(plugin_dir: &str) -> Result<Vec<DiscoveredEval>> {
             .map_err(|message| Error::msg(format!("invalid evals \"{evals_rel}\": {message}")))?;
         out.push(DiscoveredEval {
             component_leaf: c.leaf_name(),
+            component_kind: c.kind(),
             evals_path: evals_rel.to_string(),
             eval_file,
         });
@@ -159,6 +165,15 @@ fn resolve_json_schemas(
 ) -> std::result::Result<(), String> {
     for c in &mut eval_file.cases {
         for a in &mut c.assert {
+            if let Assertion::Trace(t) = a
+                && let Some(pattern) = &t.tool_matches
+                && assert::compile_regex(pattern).is_none()
+            {
+                return Err(format!(
+                    "case \"{}\": toolMatches \"{pattern}\" is not a valid regular expression",
+                    c.name
+                ));
+            }
             let Assertion::Output(o) = a else { continue };
             let Some(Value::String(authored)) = &o.json_schema else {
                 continue;

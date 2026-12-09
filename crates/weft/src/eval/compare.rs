@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::EvalFile;
 use super::drivers::{Driver, driver_for};
 use super::process::sh;
-use super::runner::{install_scratch, scratch_dir};
+use super::runner::{load_into_scratch, scratch_dir};
 use crate::adapters::Registry;
 use crate::core::diagnostics::{Error, Result};
 
@@ -48,16 +48,18 @@ fn run_side(
 ) -> Result<HashMap<String, String>> {
     let scratch = scratch_dir(&format!("weft-compare-{}-", driver.target))?;
     let outcome = (|| -> Result<HashMap<String, String>> {
-        install_scratch(dir, component_leaf, driver.target, registry, &scratch)?;
+        let (loaded, project) = load_into_scratch(dir, component_leaf, driver, registry, &scratch)?;
         let mut out = HashMap::new();
         for c in &eval_file.cases {
             if let Some(setup) = c.setup.as_deref().filter(|s| !s.is_empty()) {
-                sh(setup, &scratch, Duration::MAX);
+                sh(setup, &project, Duration::MAX);
             }
-            let t = driver.run(&c.prompt, &scratch).map_err(Error::msg)?;
+            let t = driver
+                .run(&c.prompt, &project, &loaded)
+                .map_err(Error::msg)?;
             out.insert(c.name.clone(), t.final_text);
             if let Some(cleanup) = c.cleanup.as_deref().filter(|s| !s.is_empty()) {
-                sh(cleanup, &scratch, Duration::MAX);
+                sh(cleanup, &project, Duration::MAX);
             }
         }
         Ok(out)

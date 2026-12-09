@@ -72,36 +72,36 @@ exit 0
 |
 | (read the pairs and judge which definition reads better.)
 + home/.fake-harness.log
-| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| copilot -p Review the change. -s --allow-all
-| copilot -p Again. -s --allow-all
-| copilot -p Review the change. -s --allow-all
-| copilot -p Again. -s --allow-all
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| copilot -p Review the change. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
+| copilot -p Again. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
+| copilot -p Review the change. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
+| copilot -p Again. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
 
 $ weft eval p --compare old --json
 exit 0
 -- stdout
 | {"component":"code-review","ref":"old","reports":[{"harness":"claude","cases":[{"name":"reviews","prompt":"Review the change.","before":"  Same answer either way.  ","after":"  Same answer either way.  "},{"name":"second","prompt":"Again.","before":"  Same answer either way.  ","after":"  Same answer either way.  "}]},{"harness":"copilot","cases":[{"name":"reviews","prompt":"Review the change.","before":"---\nname: code-review\ndescription: The old code-review skill.\n---\nOld instructions: skim the diff.","after":"---\nname: code-review\ndescription: Review a code diff for correctness bugs and suggest concrete, minimal fixes.\n---\n\nWhen asked to review code:\n\n1. Read the diff or the files under review.\n2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.\n3. Propose the smallest fix for each, with `file:line` references.\n\nPrefer a few high-confidence findings over a long list of speculative nits."},{"name":"second","prompt":"Again.","before":"---\nname: code-review\ndescription: The old code-review skill.\n---\nOld instructions: skim the diff.","after":"---\nname: code-review\ndescription: Review a code diff for correctness bugs and suggest concrete, minimal fixes.\n---\n\nWhen asked to review code:\n\n1. Read the diff or the files under review.\n2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.\n3. Propose the smallest fix for each, with `file:line` references.\n\nPrefer a few high-confidence findings over a long list of speculative nits."}]}]}
 ~ home/.fake-harness.log
-| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| copilot -p Review the change. -s --allow-all
-| copilot -p Again. -s --allow-all
-| copilot -p Review the change. -s --allow-all
-| copilot -p Again. -s --allow-all
-| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
-| copilot -p Review the change. -s --allow-all
-| copilot -p Again. -s --allow-all
-| copilot -p Review the change. -s --allow-all
-| copilot -p Again. -s --allow-all
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| copilot -p Review the change. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
+| copilot -p Again. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
+| copilot -p Review the change. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
+| copilot -p Again. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Review the change. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Again. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| copilot -p Review the change. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
+| copilot -p Again. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
+| copilot -p Review the change. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
+| copilot -p Again. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
 
 $ weft eval p --compare old --harness zed
 exit 0

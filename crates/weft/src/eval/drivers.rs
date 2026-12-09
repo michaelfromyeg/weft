@@ -34,12 +34,37 @@ enum Format {
     Opencode,
 }
 
+/// How a run gets the plugin under evaluation, without installing it into the user's
+/// harness config. Each was checked with a probe plugin (a skill and a stdio MCP
+/// server) on 2026-12-09; see docs/harness-research.md.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Load {
+    /// Pass the built plugin's directory with `--plugin-dir` (Claude Code 2.1.332,
+    /// Copilot CLI 1.0.123, cursor-agent 2026.12.04).
+    PluginDir,
+    /// Point this environment variable at the built plugin's directory, which the
+    /// harness reads as a config directory (OpenCode 1.19: `OPENCODE_CONFIG_DIR`).
+    ConfigDirEnv(&'static str),
+    /// Apply the plugin as project config in the scratch directory (Codex 0.175, which
+    /// has no per-run plugin flag). An untrusted project's MCP servers and hooks stay
+    /// off, so only skills are exercised.
+    ProjectConfig,
+}
+
 /// A harness CLI weft knows how to run headlessly.
 #[derive(Debug, Clone, Copy)]
 pub struct Driver {
     pub target: &'static str,
     pub binary: &'static str,
+    pub load: Load,
     format: Format,
+}
+
+/// The plugin a run loads: the built plugin's directory, for `Load::PluginDir` and
+/// `Load::ConfigDirEnv`.
+#[derive(Debug, Clone, Default)]
+pub struct Loaded {
+    pub plugin_root: Option<String>,
 }
 
 // The allow-list (with acceptEdits) keeps the model answering the prompt rather than
@@ -51,29 +76,62 @@ const DRIVERS: &[Driver] = &[
     Driver {
         target: "claude",
         binary: "claude",
+        load: Load::PluginDir,
         format: Format::Claude,
     },
     Driver {
         target: "codex",
         binary: "codex",
+        load: Load::ProjectConfig,
         format: Format::Codex,
     },
     Driver {
         target: "cursor",
         binary: "cursor-agent",
+        load: Load::PluginDir,
         format: Format::Cursor,
     },
     Driver {
         target: "copilot",
         binary: "copilot",
+        load: Load::PluginDir,
         format: Format::Copilot,
     },
     Driver {
         target: "opencode",
         binary: "opencode",
+        load: Load::ConfigDirEnv("OPENCODE_CONFIG_DIR"),
         format: Format::Opencode,
     },
 ];
+
+/// Claude's allow-list plus each of the plugin's MCP servers (a rule naming a server,
+/// `mcp__plugin_<plugin>_<server>`, allows all its tools), read from its plugin.json.
+fn claude_allowed_tools(loaded: &Loaded) -> String {
+    let mut allowed = CLAUDE_ALLOWED_TOOLS.to_string();
+    let Some(root) = &loaded.plugin_root else {
+        return allowed;
+    };
+    let manifest = std::fs::read_to_string(crate::path::join2(root, ".claude-plugin/plugin.json"))
+        .ok()
+        .and_then(|text| crate::json::parse(&text).ok());
+    let Some(manifest) = manifest else {
+        return allowed;
+    };
+    let plugin = manifest
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    for server in manifest
+        .get("mcpServers")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|servers| servers.keys())
+    {
+        allowed.push_str(&format!(",mcp__plugin_{plugin}_{server}"));
+    }
+    allowed
+}
 
 /// The built-in headless driver for a target, if there is one.
 pub fn driver_for(target: &str) -> Option<Driver> {
@@ -92,8 +150,20 @@ impl Driver {
         .is_ok_and(|f| f.code == Some(0))
     }
 
-    fn args(&self, prompt: &str) -> Vec<String> {
-        let args: Vec<&str> = match self.format {
+    /// Why this harness can't load a component of `kind` for an eval run, if it can't.
+    pub fn cannot_load(&self, kind: &str) -> Option<&'static str> {
+        match (self.load, self.format, kind) {
+            (Load::ProjectConfig, _, "mcp" | "hook") => Some(
+                "Codex leaves an untrusted project's MCP servers and hooks off, and trusting the eval's scratch project would save it to ~/.codex/config.toml",
+            ),
+            (_, Format::Opencode, "hook") => Some("OpenCode has no command hooks"),
+            _ => None,
+        }
+    }
+
+    fn args(&self, prompt: &str, loaded: &Loaded) -> Vec<String> {
+        let allowed = claude_allowed_tools(loaded);
+        let mut args: Vec<&str> = match self.format {
             Format::Claude => vec![
                 "-p",
                 prompt,
@@ -103,7 +173,7 @@ impl Driver {
                 "--permission-mode",
                 "acceptEdits",
                 "--allowedTools",
-                CLAUDE_ALLOWED_TOOLS,
+                &allowed,
             ],
             Format::Codex => vec![
                 "exec",
@@ -111,22 +181,32 @@ impl Driver {
                 "--dangerously-bypass-approvals-and-sandbox",
                 prompt,
             ],
-            Format::Cursor => vec!["-p", prompt, "--force", "--output-format", "stream-json"],
+            Format::Cursor => vec![
+                "-p",
+                prompt,
+                "--force",
+                "--approve-mcps",
+                "--output-format",
+                "stream-json",
+            ],
             Format::Copilot => vec!["-p", prompt, "-s", "--allow-all"],
             Format::Opencode => vec!["run", prompt, "--format", "json"],
         };
+        if let (Load::PluginDir, Some(root)) = (self.load, &loaded.plugin_root) {
+            args.extend(["--plugin-dir", root.as_str()]);
+        }
         args.into_iter().map(String::from).collect()
     }
 
     /// Run one prompt headlessly in `cwd`. A transcript the parser can't read is an
     /// error, as it was in TypeScript (see `parse_lines`).
-    pub fn run(&self, prompt: &str, cwd: &str) -> Result<Transcript, String> {
-        let (stdout, exit_code) = match process::run(
-            Command::new(self.binary)
-                .args(self.args(prompt))
-                .current_dir(cwd),
-            RUN_TIMEOUT,
-        ) {
+    pub fn run(&self, prompt: &str, cwd: &str, loaded: &Loaded) -> Result<Transcript, String> {
+        let mut command = Command::new(self.binary);
+        command.args(self.args(prompt, loaded)).current_dir(cwd);
+        if let (Load::ConfigDirEnv(var), Some(root)) = (self.load, &loaded.plugin_root) {
+            command.env(var, root);
+        }
+        let (stdout, exit_code) = match process::run(&mut command, RUN_TIMEOUT) {
             Ok(f) => (f.stdout, f.code.unwrap_or(1)),
             Err(_) => (String::new(), 1),
         };
@@ -263,6 +343,13 @@ fn cursor_tool_name(evt: &Value) -> String {
     let tc = non_nullish(prop(evt, "tool_call")).or_else(|| non_nullish(prop(evt, "toolCall")));
     if let Some(map) = tc.and_then(Value::as_object) {
         if let Some(key) = map.keys().find(|k| k.ends_with("ToolCall")) {
+            // An MCP call names its tool in its args (`plugin-<plugin>-<server>-<tool>`
+            // for a plugin's server; cursor-agent 2026.12.04).
+            if key == "mcpToolCall"
+                && let Some(name) = map[key].pointer("/args/name").and_then(Value::as_str)
+            {
+                return name.to_string();
+            }
             return key[..key.len() - "ToolCall".len()].to_string();
         }
         if let Some(name) = map.get("name").and_then(Value::as_str) {
@@ -321,6 +408,110 @@ fn parse_opencode_stream(raw: &str) -> Parsed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn plugin_with_servers(name: &str, servers: &[&str]) -> String {
+        let root = crate::core::fsx::mkdtemp(&crate::path::join2(
+            &crate::core::fsx::tmpdir(),
+            "weft-driver-test-",
+        ))
+        .unwrap();
+        let servers: serde_json::Map<String, Value> = servers
+            .iter()
+            .map(|s| (s.to_string(), serde_json::json!({ "command": "srv" })))
+            .collect();
+        let manifest = serde_json::json!({ "name": name, "mcpServers": servers });
+        crate::core::fsx::write(
+            &crate::path::join2(&root, ".claude-plugin/plugin.json"),
+            manifest.to_string().as_bytes(),
+        )
+        .unwrap();
+        root
+    }
+
+    #[test]
+    fn a_cursor_mcp_call_is_named_by_its_tool() {
+        let raw = r#"{"type":"tool_call","subtype":"completed","tool_call":{"mcpToolCall":{"args":{"name":"plugin-probe-vault-codeword","args":{}}}}}"#;
+
+        let (_, calls) = parse_cursor_stream(raw).unwrap();
+
+        assert_eq!(
+            calls,
+            vec![ToolCall {
+                name: "plugin-probe-vault-codeword".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn claude_allows_each_mcp_server_of_the_loaded_plugin() {
+        let loaded = Loaded {
+            plugin_root: Some(plugin_with_servers("probe", &["vault", "docs"])),
+        };
+
+        let allowed = claude_allowed_tools(&loaded);
+
+        assert_eq!(
+            allowed,
+            "Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task,mcp__plugin_probe_vault,mcp__plugin_probe_docs"
+        );
+    }
+
+    #[test]
+    fn a_plugin_dir_driver_passes_the_built_plugin() {
+        let copilot = driver_for("copilot").unwrap();
+        let loaded = Loaded {
+            plugin_root: Some("/build/copilot/plugins/p".into()),
+        };
+
+        let args = copilot.args("Hi.", &loaded);
+
+        assert_eq!(
+            args,
+            vec![
+                "-p",
+                "Hi.",
+                "-s",
+                "--allow-all",
+                "--plugin-dir",
+                "/build/copilot/plugins/p"
+            ]
+        );
+    }
+
+    #[test]
+    fn opencode_gets_the_plugin_through_its_config_dir_variable() {
+        let opencode = driver_for("opencode").unwrap();
+
+        assert_eq!(opencode.load, Load::ConfigDirEnv("OPENCODE_CONFIG_DIR"));
+    }
+
+    #[test]
+    fn codex_reports_mcp_servers_untested() {
+        let codex = driver_for("codex").unwrap();
+
+        assert!(
+            codex
+                .cannot_load("mcp")
+                .is_some_and(|r| r.contains("untrusted"))
+        );
+    }
+
+    #[test]
+    fn codex_can_load_a_skill() {
+        let codex = driver_for("codex").unwrap();
+
+        assert_eq!(codex.cannot_load("skill"), None);
+    }
+
+    #[test]
+    fn opencode_reports_hooks_untested() {
+        let opencode = driver_for("opencode").unwrap();
+
+        assert_eq!(
+            opencode.cannot_load("hook"),
+            Some("OpenCode has no command hooks")
+        );
+    }
 
     fn names(parsed: Parsed) -> Vec<String> {
         parsed.unwrap().1.into_iter().map(|c| c.name).collect()

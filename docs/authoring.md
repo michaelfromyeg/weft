@@ -269,6 +269,13 @@ Assertion kinds and their gating defaults are documented in the spec (§12). `tr
 assertions degrade to `output` assertions on harnesses that expose no structured trace
 (e.g. GitHub Copilot today).
 
+A `trace` assertion checks the tool calls: `toolCalled` and `toolNotCalled` name a tool
+exactly, `sequence` lists tools that must be called in that order, `maxCalls` caps the
+count, and `toolMatches` is a regular expression some call's name must match. Use
+`toolMatches` for an MCP tool, which each harness names its own way
+(`mcp__plugin_<plugin>_<server>__<tool>` in Claude Code, `plugin-<plugin>-<server>-<tool>`
+in Cursor): `toolMatches: "(?i)vault.*codeword"`.
+
 An `output` assertion checks the final text with any of `equals` (compared trimmed),
 `matches` (a regular expression; a leading `(?i)` sets flags) and `jsonSchema`. A
 `jsonSchema` is either inline schema text (`'{"type": "object", "required": ["bugs"]}'`)
@@ -280,13 +287,31 @@ Evals work for every component kind, in one of two ways:
 
 - Prompt-driven (skill, mcp, agent, command): a prompt makes the harness activate the
   component, and `trace`/`output` assertions check what it did. The Claude driver allows the
-  `Skill` and `Task` tools (so an installed skill and a sub-agent activate) under
-  `acceptEdits`, which keeps the model answering the prompt rather than executing it. MCP and
-  command activation depend on harness-specific tool names the static driver can't enumerate,
-  so those are honestly reported UNTESTED where the harness can't confirm them.
-- Event-driven (hook, passthrough): these are not triggered by a prompt and are placed
-  disabled, so their eval is a post-state shell check, `setup` to arrange state and `verify`
-  (exit 0 = pass) to assert it. Use an empty `assert: []` with `verify`.
+  `Skill` and `Task` tools (so a skill and a sub-agent activate) and the plugin's own MCP
+  servers under `acceptEdits`, which keeps the model answering the prompt rather than
+  executing it.
+- Event-driven (hook): a hook runs on its event, so its eval checks what the hook left
+  behind with `verify` (exit 0 = pass) and an empty `assert: []`. Have the hook write under
+  `$CLAUDE_PROJECT_DIR`, which Claude Code, Cursor and Copilot all set to the project:
+  Cursor and Copilot run plugin hooks from the plugin's own directory, not the project's.
+
+Each run loads only the component under test, and never touches your harness config:
+
+| Harness  | How the run gets the component                                       |
+| -------- | -------------------------------------------------------------------- |
+| claude   | built plugin, `--plugin-dir`                                         |
+| cursor   | built plugin, `--plugin-dir` (with `--approve-mcps`)                 |
+| copilot  | built plugin, `--plugin-dir`                                         |
+| opencode | built plugin as its config dir, `OPENCODE_CONFIG_DIR`                |
+| codex    | `weft apply --scope project` into the scratch project                |
+
+Codex has no per-run plugin flag, and it leaves an untrusted project's MCP servers and
+hooks off, so those evals are reported UNTESTED on Codex rather than failed. OpenCode has
+no command hooks; hook evals are UNTESTED there.
+
+`fixtures/eval-probe` is a plugin whose skill, MCP server and hook each hold a value the
+model can only get by loading them; `weft eval fixtures/eval-probe` shows what each
+installed harness really loads.
 
 ## `weft.lock`
 

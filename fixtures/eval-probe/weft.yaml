@@ -1,0 +1,13 @@
+name: eval-probe
+version: 0.1.0
+owner: { name: Weft, namespace: dev.weft }
+description: >-
+  One skill, one MCP server and one hook, each holding a value the model can only get
+  by loading it. `weft eval` on this plugin shows which kinds each harness really loads.
+components:
+  - skill: skills/codeword
+    evals: evals/skill.cases.yaml
+  - mcp: mcp/vault
+    evals: evals/mcp.cases.yaml
+  - hook: hooks/session.json
+    evals: evals/hook.cases.yaml

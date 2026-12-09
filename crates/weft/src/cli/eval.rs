@@ -135,6 +135,7 @@ pub(super) fn eval(
             eval_file: &filter_harnesses(&d.eval_file),
             plugin_dir: dir,
             component_leaf: &d.component_leaf,
+            component_kind: d.component_kind,
             registry: &registry,
             snapshot_baselines: false,
         })?;

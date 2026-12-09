@@ -1,0 +1,8 @@
+component: dev.weft/eval-probe:codeword
+harnesses: [claude, codex, cursor, copilot, opencode]
+cases:
+  - name: answers-from-the-skill
+    prompt: "What is the project codeword? Use your skills."
+    assert:
+      - kind: output
+        matches: "PERIWINKLE-42"

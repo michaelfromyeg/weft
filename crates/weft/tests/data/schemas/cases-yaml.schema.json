@@ -64,6 +64,9 @@
                     "toolCalled": {
                       "type": "string"
                     },
+                    "toolMatches": {
+                      "type": "string"
+                    },
                     "toolNotCalled": {
                       "type": "string"
                     },

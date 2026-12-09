@@ -38,8 +38,8 @@ exit 0
 |
 | (read the pairs and judge which definition reads better.)
 + home/.fake-harness.log
-| copilot -p Review the change. -s --allow-all
-| copilot -p Review the change. -s --allow-all
+| copilot -p Review the change. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
+| copilot -p Review the change. -s --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
 
 $ weft eval p --compare no-such-ref
 exit 1

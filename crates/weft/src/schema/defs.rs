@@ -221,6 +221,7 @@ pub static EVAL_FILE: LazyLock<Schema> = LazyLock::new(|| {
     let trace = object(vec![
         req("kind", literal(json!("trace"))),
         opt("toolCalled", string()),
+        opt("toolMatches", string()),
         opt("toolNotCalled", string()),
         opt("sequence", array(string())),
         opt("maxCalls", number(vec![])),
