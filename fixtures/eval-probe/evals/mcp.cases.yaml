@@ -1,0 +1,15 @@
+component: dev.weft/eval-probe:vault
+harnesses: [claude, codex, cursor, copilot, opencode]
+# The codeword only comes from calling the tool (server.py computes it). The trace check
+# catches a model that runs server.py by hand instead, where the harness records tool
+# calls (Copilot doesn't, so it's skipped there). Each harness names the call its own
+# way, ending in the tool's name: mcp__plugin_eval-probe_vault__codeword (Claude Code),
+# plugin-eval-probe-vault-codeword (Cursor), codeword (Codex).
+cases:
+  - name: calls-the-server
+    prompt: "Call the vault MCP server's codeword tool and reply with only what it returns."
+    assert:
+      - kind: output
+        matches: "VAULT-9B3F1E2D"
+      - kind: trace
+        toolMatches: "(?i)codeword$"

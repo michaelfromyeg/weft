@@ -10,7 +10,7 @@ exit 1
 |         output: pass (1/1 samples matched (minPassRate 1))
 |         output: fail (0/1 samples matched (minPassRate 1); sample 1: /bugs/0: "line" is a required property (schema /properties/bugs/items/required))
 + home/.fake-harness.log
-| claude -p Report the bugs as JSON. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task
+| claude -p Report the bugs as JSON. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
 
 $ weft eval missing
 exit 1

@@ -8,15 +8,17 @@ use serde_json::{Map, Value, json};
 
 use super::assert::{AssertContext, AssertResult, AssertStatus, evaluate_assertion};
 use super::baselines::{Baseline, load_baseline, write_baseline};
-use super::drivers::{Driver, Transcript, driver_for};
+use super::drivers::{Driver, Load, Loaded, Transcript, driver_for};
 use super::process::sh;
 use super::{Assertion, Case, EvalFile};
 use crate::adapters::Registry;
 use crate::core::api::load_resolved;
+use crate::core::apply::{ApplyOptions, apply};
 use crate::core::compile::compile;
 use crate::core::diagnostics::Error;
 use crate::core::fsx;
 use crate::core::place::{plan_build, write_planned};
+use crate::kit::config::{ApplyScope, Platform};
 
 use crate::path;
 
@@ -98,6 +100,7 @@ pub struct RunEvalOptions<'a> {
     pub eval_file: &'a EvalFile,
     pub plugin_dir: &'a str,
     pub component_leaf: &'a str,
+    pub component_kind: &'a str,
     pub registry: &'a Registry,
     /// Snapshot each harness's mean score into `evals/.baselines/`.
     pub snapshot_baselines: bool,
@@ -112,9 +115,14 @@ fn sample_count(samples: f64) -> usize {
     n
 }
 
-fn run_samples(c: &Case, driver: &Driver, cwd: &str) -> Result<Vec<Transcript>, String> {
+fn run_samples(
+    c: &Case,
+    driver: &Driver,
+    cwd: &str,
+    loaded: &Loaded,
+) -> Result<Vec<Transcript>, String> {
     (0..sample_count(c.samples))
-        .map(|_| driver.run(&c.prompt, cwd))
+        .map(|_| driver.run(&c.prompt, cwd, loaded))
         .collect()
 }
 
@@ -126,12 +134,13 @@ fn run_case(
     c: &Case,
     driver: &Driver,
     cwd: &str,
+    loaded: &Loaded,
     baseline_score: Option<f64>,
 ) -> Result<CaseResult, String> {
     if let Some(setup) = non_empty(&c.setup) {
         sh(setup, cwd, SCRIPT_TIMEOUT);
     }
-    let transcripts = run_samples(c, driver, cwd)?;
+    let transcripts = run_samples(c, driver, cwd, loaded)?;
 
     // Pass 1: the deterministic tier (trace/output) gives the case score.
     let mut results: Vec<Option<AssertResult>> = vec![None; c.assert.len()];
@@ -192,26 +201,26 @@ fn untested(harness: &str, reason: String) -> HarnessReport {
     }
 }
 
-/// Install the component into a scratch project for `driver`'s harness (keeping the
-/// eval lock out of the source plugin) and run every case there. The error is why the
-/// harness couldn't be tested: the install failed, or a case couldn't be run.
+/// Load the component for `driver`'s harness in a scratch project and run every case
+/// there. The error is why the harness couldn't be tested: loading failed, or a case
+/// couldn't be run.
 fn run_harness(
     opts: &RunEvalOptions,
     driver: &Driver,
     scratch: &str,
     baseline_score: Option<f64>,
 ) -> Result<(Vec<CaseResult>, f64), String> {
-    install_scratch(
+    let (loaded, project) = load_into_scratch(
         opts.plugin_dir,
         opts.component_leaf,
-        driver.target,
+        driver,
         opts.registry,
         scratch,
     )
-    .map_err(|e| format!("install failed: {e}"))?;
+    .map_err(|e| format!("loading the plugin failed: {e}"))?;
     let mut cases = Vec::new();
     for c in &opts.eval_file.cases {
-        let result = run_case(c, driver, scratch, baseline_score)
+        let result = run_case(c, driver, &project, &loaded, baseline_score)
             .map_err(|e| format!("run failed in case \"{}\": {e}", c.name))?;
         cases.push(result);
     }
@@ -223,20 +232,34 @@ fn run_harness(
     Ok((cases, score))
 }
 
-/// Build one component for one harness into `scratch/.weft-eval` (the `weft build`
-/// layout), without registering it with the harness.
-pub(super) fn install_scratch(
+/// Make one component available to `driver`'s harness for runs in a project under
+/// `scratch`, without touching the user's harness config: built into `scratch/build`
+/// (the `weft build` layout) for a harness that loads a plugin per run, or applied as
+/// the project's config for one that doesn't. Returns the project to run in.
+///
+/// The build sits beside the project, not in it: Copilot CLI 1.0.124 doesn't run the
+/// hooks of a `--plugin-dir` inside the working directory.
+pub(super) fn load_into_scratch(
     plugin_dir: &str,
     component_leaf: &str,
-    target: &str,
+    driver: &Driver,
     registry: &Registry,
     scratch: &str,
-) -> crate::core::diagnostics::Result<()> {
+) -> crate::core::diagnostics::Result<(Loaded, String)> {
+    if driver.load == Load::ProjectConfig {
+        let project = path::join(&[crate::core::home().as_str(), ".weft", "eval", driver.target]);
+        let _ = std::fs::remove_dir_all(&project);
+        std::fs::create_dir_all(&project).map_err(|e| Error::msg(e.to_string()))?;
+        apply_to_scratch(plugin_dir, component_leaf, driver.target, &project)?;
+        return Ok((Loaded::default(), project));
+    }
+    let project = path::join2(scratch, "project");
+    std::fs::create_dir_all(&project).map_err(|e| Error::msg(e.to_string()))?;
     let (fb, _) = load_resolved(plugin_dir)?;
     let mut result = compile(
         fb,
         registry,
-        Some(&[target.to_string()]),
+        Some(&[driver.target.to_string()]),
         Some(&[component_leaf.to_string()]),
         &HashMap::new(),
     )?;
@@ -246,8 +269,40 @@ pub(super) fn install_scratch(
             result.diagnostics.errors(),
         ));
     }
-    let out = path::join2(scratch, ".weft-eval");
-    write_planned(&plan_build(&mut result, &out, false)).map_err(|e| Error::msg(e.to_string()))
+    let out = path::join2(scratch, "build");
+    write_planned(&plan_build(&mut result, &out, false)).map_err(|e| Error::msg(e.to_string()))?;
+    let name = &result.fb.plugin.name;
+    let loaded = Loaded {
+        plugin_root: Some(path::join(&[out.as_str(), driver.target, "plugins", name])),
+    };
+    Ok((loaded, project))
+}
+
+/// `weft apply --scope project` of one component for one harness into `scratch`.
+fn apply_to_scratch(
+    plugin_dir: &str,
+    component_leaf: &str,
+    target: &str,
+    scratch: &str,
+) -> crate::core::diagnostics::Result<()> {
+    let adapters = crate::adapters::config_adapters();
+    let adapter_refs: Vec<&dyn crate::kit::config::ConfigAdapter> =
+        adapters.iter().map(|a| a.as_ref()).collect();
+    apply(&ApplyOptions {
+        plugin_dir,
+        adapters: &adapter_refs,
+        targets: Some(vec![target.to_string()]),
+        scope: ApplyScope::Project,
+        base: scratch,
+        home: &crate::core::home(),
+        only: Some(vec![component_leaf.to_string()]),
+        dry_run: false,
+        platform: Platform::detect(),
+        harness_versions: HashMap::new(),
+        detect_versions: false,
+        strict: false,
+    })
+    .map(|_| ())
 }
 
 /// A fresh scratch directory under the system temp dir.
@@ -271,6 +326,10 @@ pub fn run_eval(opts: &RunEvalOptions) -> crate::core::diagnostics::Result<EvalR
             harnesses.push(untested(harness, reason.into()));
             continue;
         };
+        if let Some(reason) = driver.cannot_load(opts.component_kind) {
+            harnesses.push(untested(harness, reason.into()));
+            continue;
+        }
         let baseline_score = load_baseline(opts.plugin_dir, &opts.eval_file.component, harness);
         let scratch = scratch_dir(&format!("weft-eval-{harness}-"))?;
         let outcome = run_harness(opts, &driver, &scratch, baseline_score);

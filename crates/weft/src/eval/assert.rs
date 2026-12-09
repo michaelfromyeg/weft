@@ -101,6 +101,14 @@ fn trace_sample_passes(a: &TraceAssert, t: &Transcript) -> bool {
     {
         return false;
     }
+    if let Some(pattern) = a.tool_matches.as_ref().filter(|s| !s.is_empty()) {
+        let Some(re) = compile_regex(pattern) else {
+            return false;
+        };
+        if !names.iter().any(|n| re.is_match(n).unwrap_or(false)) {
+            return false;
+        }
+    }
     if let Some(tool) = a.tool_not_called.as_ref().filter(|s| !s.is_empty())
         && names.contains(tool)
     {
@@ -157,7 +165,7 @@ fn pass_or_fail(ok: bool) -> AssertStatus {
 
 /// A pattern as JavaScript's `new RegExp` reads it, with a leading `(?flags)` taken as
 /// the flags argument. None where JavaScript would throw on the flags or pattern.
-fn compile_regex(pattern: &str) -> Option<fancy_regex::Regex> {
+pub(super) fn compile_regex(pattern: &str) -> Option<fancy_regex::Regex> {
     static FLAGS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\(\?([a-z]+)\)").unwrap());
     let (body, flags) = match FLAGS.captures(pattern) {
         Some(m) => (&pattern[m[0].len()..], m.get(1).unwrap().as_str()),
@@ -380,6 +388,7 @@ mod tests {
     fn trace(tool_called: Option<&str>) -> TraceAssert {
         TraceAssert {
             tool_called: tool_called.map(String::from),
+            tool_matches: None,
             tool_not_called: None,
             sequence: None,
             max_calls: None,
@@ -416,6 +425,28 @@ mod tests {
             &[transcript("", &["Read"]), transcript("", &["Grep"])],
         );
         assert_eq!(r.status, AssertStatus::Fail);
+    }
+
+    #[test]
+    fn tool_matches_passes_when_some_tool_name_matches() {
+        let a = TraceAssert {
+            tool_matches: Some("(?i)vault.*codeword".into()),
+            ..trace(None)
+        };
+        let t = transcript("", &["Read", "mcp__plugin_probe_vault__codeword"]);
+
+        assert!(trace_sample_passes(&a, &t));
+    }
+
+    #[test]
+    fn tool_matches_fails_when_no_tool_name_matches() {
+        let a = TraceAssert {
+            tool_matches: Some("vault.*codeword".into()),
+            ..trace(None)
+        };
+        let t = transcript("", &["bash", "read"]);
+
+        assert!(!trace_sample_passes(&a, &t));
     }
 
     #[test]

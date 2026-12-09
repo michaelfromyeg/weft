@@ -84,6 +84,7 @@ pub fn publish_check(
                 eval_file: &d.eval_file,
                 plugin_dir,
                 component_leaf: &d.component_leaf,
+                component_kind: d.component_kind,
                 registry,
                 snapshot_baselines: snapshot,
             })?);
