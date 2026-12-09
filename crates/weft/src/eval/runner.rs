@@ -247,11 +247,17 @@ pub(super) fn load_into_scratch(
     scratch: &str,
 ) -> crate::core::diagnostics::Result<(Loaded, String)> {
     if driver.load == Load::ProjectConfig {
-        let project = path::join(&[crate::core::home().as_str(), ".weft", "eval", driver.target]);
+        let eval_dir = path::join(&[crate::core::home().as_str(), ".weft", "eval"]);
+        let lock = lock_dir(&eval_dir, driver.target).map_err(|e| Error::msg(e.to_string()))?;
+        let project = path::join2(&eval_dir, driver.target);
         let _ = std::fs::remove_dir_all(&project);
         std::fs::create_dir_all(&project).map_err(|e| Error::msg(e.to_string()))?;
         apply_to_scratch(plugin_dir, component_leaf, driver.target, &project)?;
-        return Ok((Loaded::default(), project));
+        let loaded = Loaded {
+            plugin_root: None,
+            dir_lock: Some(lock),
+        };
+        return Ok((loaded, project));
     }
     let project = path::join2(scratch, "project");
     std::fs::create_dir_all(&project).map_err(|e| Error::msg(e.to_string()))?;
@@ -274,8 +280,22 @@ pub(super) fn load_into_scratch(
     let name = &result.fb.plugin.name;
     let loaded = Loaded {
         plugin_root: Some(path::join(&[out.as_str(), driver.target, "plugins", name])),
+        dir_lock: None,
     };
     Ok((loaded, project))
+}
+
+/// An exclusive lock on `<parent>/<name>.lock`, waiting for any other weft eval using
+/// the fixed `<parent>/<name>` directory to finish. Released when the file is dropped.
+fn lock_dir(parent: &str, name: &str) -> std::io::Result<std::fs::File> {
+    std::fs::create_dir_all(parent)?;
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path::join2(parent, &format!("{name}.lock")))?;
+    file.lock()?;
+    Ok(file)
 }
 
 /// `weft apply --scope project` of one component for one harness into `scratch`.
@@ -367,4 +387,23 @@ pub fn run_eval(opts: &RunEvalOptions) -> crate::core::diagnostics::Result<EvalR
         component: opts.eval_file.component.clone(),
         harnesses,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_eval_waits_for_the_fixed_directory() {
+        let parent = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-lock-test-")).unwrap();
+        let held = lock_dir(&parent, "codex").unwrap();
+        let other = std::fs::File::open(path::join2(&parent, "codex.lock")).unwrap();
+
+        let while_held = other.try_lock().is_ok();
+        drop(held);
+        let after = other.try_lock().is_ok();
+        let _ = std::fs::remove_dir_all(&parent);
+
+        assert_eq!((while_held, after), (false, true));
+    }
 }

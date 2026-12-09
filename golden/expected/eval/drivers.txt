@@ -132,6 +132,7 @@ exit 1
 | opencode run Explain the bug. --format json
 | opencode run Do nothing. --format json
 | opencode run Do nothing. --format json
++ home/.weft/eval/codex.lock
 + home/.weft/eval/codex/.agents/skills/code-review/SKILL.md
 | ---
 | name: code-review

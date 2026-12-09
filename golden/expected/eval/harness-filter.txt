@@ -11,6 +11,7 @@ exit 0
 |   opencode: UNTESTED (CLI not installed or not headless-capable)
 + home/.fake-harness.log
 | codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Review it.
++ home/.weft/eval/codex.lock
 + home/.weft/eval/codex/.agents/skills/code-review/SKILL.md
 | ---
 | name: code-review
