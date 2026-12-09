@@ -183,7 +183,7 @@ exit 0
 |     "cursor": {
 |       "version": "0.1.0",
 |       "targetSchema": "cursor-plugin/2",
-|       "harnessRange": ">=2.0.0 <3.0.0"
+|       "harnessRange": ">=2026.12.4 <2026.13.0"
 |     },
 |     "copilot": {
 |       "version": "0.1.0",

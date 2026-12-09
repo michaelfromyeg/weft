@@ -28,8 +28,9 @@ impl Default for Cursor {
             compat: HarnessCompat {
                 name: "Cursor",
                 version_command: Some("cursor-agent --version"),
-                // The plugin marketplace shipped in the Cursor 2.x line.
-                range: ">=2.0.0 <3.0.0",
+                // cursor-agent's date versions, which weft detects: plugins, hooks and
+                // `--plugin-dir` verified with 2026.12.04 (docs/harness-research.md).
+                range: ">=2026.12.4 <2026.13.0",
                 // cursor-agent registers a user-scope marketplace from a git URL and
                 // removes it (2026.12.04); installing is in-app only.
                 marketplace: Some(MarketplaceSupport::CliRegister {

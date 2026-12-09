@@ -6,18 +6,18 @@ use regex::Regex;
 
 pub const WEFT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// node-semver's `coerce`: the first `major[.minor[.patch]]` in a string.
+/// The first `major[.minor[.patch]]` in a string, like node-semver's `coerce` but
+/// reading a part with a leading zero as its number: cursor-agent's versions are dates
+/// (`2026.12.04-3564be9` is 2026.12.4).
 pub fn coerce(s: &str) -> Option<(u64, u64, u64)> {
     static COERCE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?:^|[^0-9])([0-9]{1,16})(?:\.([0-9]{1,16}))?(?:\.([0-9]{1,16}))?(?:$|[^0-9])")
             .unwrap()
     });
     let caps = COERCE.captures(s)?;
-    // node-semver then parses the parts strictly, so a leading zero ("2026.12.04") or a
-    // number past MAX_SAFE_INTEGER makes the whole coercion fail.
+    // A number past MAX_SAFE_INTEGER makes the whole coercion fail, as in node-semver.
     let part = |i: usize| match caps.get(i).map(|m| m.as_str()) {
         None => Some(0),
-        Some(p) if p.len() > 1 && p.starts_with('0') => None,
         Some(p) => p.parse().ok().filter(|n| *n <= 9_007_199_254_740_991),
     };
     Some((part(1)?, part(2)?, part(3)?))
@@ -52,8 +52,8 @@ mod tests {
     }
 
     #[test]
-    fn coerce_rejects_a_part_with_a_leading_zero() {
-        assert_eq!(coerce("2026.12.04-3564be9"), None);
+    fn coerce_reads_a_date_version_with_leading_zeros() {
+        assert_eq!(coerce("2026.12.04-3564be9"), Some((2026, 12, 4)));
     }
 
     #[test]
