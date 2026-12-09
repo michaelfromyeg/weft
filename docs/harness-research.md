@@ -410,4 +410,13 @@ against OpenCode 1.19.6:
   workspace, with `CLAUDE.md` read where there's no `AGENTS.md`.
 - No command hooks: OpenCode plugins are JavaScript modules.
 - Two `opencode run` processes at once can fail with "database is locked".
+- Permissions (OpenCode 1.19.6, which calls itself "OpenCode V1"): a `permissions` rule
+  list fails with "V2 permissions are not supported by OpenCode V1"; `permission`
+  works. From packages/opencode/src/permission/index.ts at v1.19.6: rules are taken in
+  config key order and the last match wins (`findLast`); `*` and `?` are wildcards in
+  tool and pattern, and a pattern ending in " *" also matches without arguments.
+  `read`/`edit` patterns are matched against `path.relative(worktree, file)`, so outside
+  a git repository a file's "relative" path is its absolute one. An MCP tool's
+  permission is `<server>_<tool>` (deny hides the tool). Checked live: a `bash` deny
+  and a `read` deny both held.
 

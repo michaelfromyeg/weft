@@ -625,3 +625,42 @@ fn with_plugin_root(group: &Value, root: &str) -> Value {
     }
     group
 }
+
+/// A skip for each setting a harness has no place for: command env vars, and turning
+/// attribution off.
+pub fn unsupported_env_and_attribution(settings: &Value, harness: &str) -> Vec<PlaceResult> {
+    let mut out = Vec::new();
+    if settings
+        .get("env")
+        .and_then(Value::as_object)
+        .is_some_and(|env| !env.is_empty())
+    {
+        out.push(skip(format!(
+            "env: {harness} has no setting for command environment variables"
+        )));
+    }
+    if settings.get("attribution") == Some(&Value::Bool(false)) {
+        out.push(skip(format!(
+            "attribution: {harness} has no attribution setting"
+        )));
+    }
+    out
+}
+
+/// The settings' permission mode, if set.
+pub fn permission_mode(settings: &Value) -> Option<&str> {
+    settings
+        .get("permissions")
+        .and_then(|p| p.get("mode"))
+        .and_then(Value::as_str)
+        .filter(|m| !m.is_empty())
+}
+
+/// The settings' rules in one list (`allow`, `ask` or `deny`).
+pub fn rules<'a>(settings: &'a Value, list: &str) -> &'a [Value] {
+    settings
+        .get("permissions")
+        .and_then(|p| p.get(list))
+        .and_then(Value::as_array)
+        .map_or(&[], Vec::as_slice)
+}

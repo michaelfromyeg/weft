@@ -143,6 +143,15 @@ Where each harness keeps them:
 - oh-my-pi: `config.yml` `tools.approvalMode`, `bash.patterns` (deny first, as the
   first match wins), `tools.approval.mcp__<server>_<tool>`, `modelRoles.default`,
   `defaultThinkingLevel`.
+- OpenCode (1.x): the `permission` object in weft's `opencode.json`, written whole so
+  its order is the rule order (OpenCode applies the last matching rule): the mode first
+  (`ask` is `"*": "ask"` with reads allowed, `accept-edits` also allows edits, `bypass`
+  is `"*": "allow"`; there's no `auto`), then allow, ask and deny rules. Commands go to
+  `bash` as `"git diff *"`, paths to `read`/`edit` relative to the project (`./.env` is
+  `.env`; absolute paths are skipped), MCP tools to `<server>_<tool>`. Domains are
+  skipped (OpenCode's `webfetch` takes no pattern), as are effort, env and attribution.
+  `model.opencode` is written as `model` (`provider/model`). OpenCode's current docs
+  describe a `permissions` rule list; that is opencode2, which OpenCode 1.19 rejects.
 - Antigravity: `~/.gemini/antigravity-cli/settings.json`, user scope only. Path rules
   that are globs and allowed domains are skipped, since Antigravity would match whole
   directories and subdomains.
@@ -182,8 +191,8 @@ Skills share the `.agents/skills` path with Codex and pi. Agents and commands ke
 the frontmatter OpenCode reads (`description`, and `mode: subagent` for an agent): a
 Claude Code `tools` list or model id means something else there. MCP servers go in an
 `opencode.json` weft owns; OpenCode merges it with an `opencode.jsonc` beside it, so a
-commented config of yours is never rewritten. OpenCode has no command hooks, and its
-settings aren't mapped yet.
+commented config of yours is never rewritten. OpenCode has no command hooks; settings
+are covered under [Settings](#settings).
 
 ## Harness versions
 
