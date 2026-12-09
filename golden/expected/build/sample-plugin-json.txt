@@ -107,12 +107,14 @@ exit 0
 | }
 + work/out/codex/plugins/sample-plugin/.mcp.json
 | {
-|   "weather": {
-|     "command": "npx",
-|     "args": [
-|       "-y",
-|       "@acme/weather-mcp@1.0.0"
-|     ]
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
 |   }
 | }
 + work/out/codex/plugins/sample-plugin/mcp/weather/server.json

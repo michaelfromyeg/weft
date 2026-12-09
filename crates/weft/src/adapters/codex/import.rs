@@ -51,12 +51,12 @@ fn plugin_source(source: Option<&Value>) -> Option<PluginSource> {
     }
 }
 
-/// A plugin's `.mcp.json` server map, in the direct `{ "<name>": {...} }` form weft
-/// emits or the wrapped `{ "mcp_servers": {...} }` form Codex also documents. Entries
-/// that aren't objects are skipped.
+/// A plugin's `.mcp.json` server map, in the wrapped `{ "mcpServers": {...} }` form weft
+/// emits or the bare `{ "<name>": {...} }` form Codex 0.123+ also reads
+/// (codex-mcp/src/plugin_config.rs). Entries that aren't objects are skipped.
 fn read_mcp_json(file: &str) -> Vec<(String, Value)> {
     let parsed = read_json(file);
-    let map = match js::prop(parsed.as_ref(), "mcp_servers") {
+    let map = match js::prop(parsed.as_ref(), "mcpServers") {
         Some(wrapped @ Value::Object(_)) => Some(wrapped),
         _ => parsed.as_ref(),
     };
@@ -92,12 +92,13 @@ fn agent_markdown(file: &str, toml_text: &str) -> Result<String> {
 }
 
 /// A Codex plugin's hooks: hooks/hooks.json, or what the manifest declares under
-/// `extensions."com.openai.hooks"` (or the legacy top-level `hooks`). Codex's format is
-/// the canonical one; its commands reach the plugin through PLUGIN_ROOT
+/// `extensions["com.openai"].hooks` (a root `plugin.json`) or top-level `hooks`
+/// (`.codex-plugin/plugin.json`; core-plugins/src/agent_plugin_manifest.rs). Codex's
+/// format is the canonical one; its commands reach the plugin through PLUGIN_ROOT
 /// (learn.chatgpt.com/docs/plugins/build, Dec 2026).
 fn add_hooks(dir: &str, manifest: Option<&Value>, parts: &mut Components) -> Result<()> {
-    let declared = js::prop(js::prop(manifest, "extensions"), "com.openai.hooks")
-        .or_else(|| js::prop(manifest, "hooks"));
+    let openai = js::prop(js::prop(manifest, "extensions"), "com.openai");
+    let declared = js::prop(openai, "hooks").or_else(|| js::prop(manifest, "hooks"));
     let sources = hook_sources(dir, &["hooks/hooks.json"], declared, parts);
     let mut events: Map<String, Value> = Map::new();
     for source in &sources {
@@ -262,6 +263,39 @@ mod tests {
             Some(PluginSource::Remote(
                 "https://git.example/tools.git//plugins/lint#v2".into()
             ))
+        );
+    }
+
+    fn mcp_json(contents: &str) -> String {
+        let dir =
+            crate::core::fsx::mkdtemp(&path::join2(&crate::core::fsx::tmpdir(), "weft-codex-mcp-"))
+                .unwrap();
+        let file = path::join2(&dir, ".mcp.json");
+        std::fs::write(&file, contents).unwrap();
+        file
+    }
+
+    #[test]
+    fn a_wrapped_mcp_json_is_read() {
+        let file = mcp_json(r#"{"mcpServers":{"w":{"command":"srv"}}}"#);
+
+        let servers = read_mcp_json(&file);
+
+        assert_eq!(
+            servers,
+            vec![("w".to_string(), json!({ "command": "srv" }))]
+        );
+    }
+
+    #[test]
+    fn a_bare_mcp_json_server_map_is_read() {
+        let file = mcp_json(r#"{"w":{"command":"srv"}}"#);
+
+        let servers = read_mcp_json(&file);
+
+        assert_eq!(
+            servers,
+            vec![("w".to_string(), json!({ "command": "srv" }))]
         );
     }
 

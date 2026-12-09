@@ -5,7 +5,7 @@ exit 0
 -- stdout
 | Built com.example/all-kinds -> .weft-out/
 |   claude: 8 files (catalog at .weft-out/claude)
-|   codex: 9 files (catalog at .weft-out/codex)
+|   codex: 8 files (catalog at .weft-out/codex)
 |   cursor: 7 files (catalog at .weft-out/cursor)
 |   copilot: 7 files (catalog at .weft-out/copilot)
 |   opencode: 6 files (catalog at .weft-out/opencode)
@@ -13,6 +13,8 @@ exit 0
 |   gemini: 1 files (catalog at .weft-out/gemini)
 |   amp: 1 files (catalog at .weft-out/amp)
 |   aider: 1 files (catalog at .weft-out/aider)
+-- stderr
+|   warn  codex: Codex plugins can't carry subagents; left out demo-agent (use `weft apply` to add it to Codex's config)
 + work/.weft-out/aider/skills/demo-skill/SKILL.md
 | ---
 | name: demo-skill
@@ -129,20 +131,16 @@ exit 0
 | }
 + work/.weft-out/codex/plugins/all-kinds/.mcp.json
 | {
-|   "demo-mcp": {
-|     "command": "npx",
-|     "args": [
-|       "-y",
-|       "demo-mcp@1.0.0"
-|     ]
+|   "mcpServers": {
+|     "demo-mcp": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "demo-mcp@1.0.0"
+|       ]
+|     }
 |   }
 | }
-+ work/.weft-out/codex/plugins/all-kinds/agents/demo-agent.toml
-| name = "demo-agent"
-| description = "A demo sub-agent used to prove that agent evals run end to end."
-| developer_instructions = """
-| You are a demo agent. Reply DONE.
-| """
 + work/.weft-out/codex/plugins/all-kinds/commands/demo-command.md
 | ---
 | name: demo-command

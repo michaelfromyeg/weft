@@ -11,7 +11,6 @@ exit 0
 |   write  ~/.agents/skills/greet/SKILL.md
 |   write  ~/.agents/skills/greet/scripts/wave.sh
 |   write  ~/.codex/agents/reviewer.toml
-|   write  ~/.codex/prompts/ship.md
 |   write  ~/.codex/AGENTS.md
 |   write  ~/.codex/rules/dots.rules
 |   write  ~/.omp/agent/skills/greet/SKILL.md
@@ -57,8 +56,9 @@ exit 0
 |   set    ~/.omp/agent/config.yml tools.approval.mcp__github_get_issue
 |   set    ~/.omp/agent/config.yml modelRoles.default
 |   set    ~/.omp/agent/config.yml defaultThinkingLevel
-| com.me/dots: made 54 change(s)
+| com.me/dots: made 53 change(s)
 -- stderr
+|   skip   com.me/dots:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
 |   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
 |   skip   com.me/dots:settings for codex: permissions.allow {"shell":"git diff"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
 |   skip   com.me/dots:settings for codex: permissions.allow {"mcp":"github/get_issue"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
@@ -270,12 +270,6 @@ exit 0
 |     ]
 |   }
 | }
-+ home/.codex/prompts/ship.md
-| ---
-| description: Commit, push and open a pull request for the current branch.
-| argument-hint: "[title]"
-| ---
-| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
 + home/.codex/rules/dots.rules
 | # Written by weft from com.me/dots.
 | prefix_rule(pattern = ["git", "push"], decision = "prompt")
@@ -707,14 +701,6 @@ exit 0
 |         },
 |         {
 |           "kind": "file",
-|           "path": ".codex/prompts/ship.md",
-|           "hash": "110c79e2740c03a4e2b47bdccbe431502531e73def94429b1ce7d9f27d2628b9",
-|           "targets": [
-|             "codex"
-|           ]
-|         },
-|         {
-|           "kind": "file",
 |           "path": ".codex/AGENTS.md",
 |           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
 |           "targets": [
@@ -1072,7 +1058,6 @@ exit 0
 |   delete ~/.agents/skills/greet/SKILL.md
 |   delete ~/.agents/skills/greet/scripts/wave.sh
 |   delete ~/.codex/agents/reviewer.toml
-|   delete ~/.codex/prompts/ship.md
 |   delete ~/.codex/AGENTS.md
 |   delete ~/.codex/rules/dots.rules
 |   delete ~/.omp/agent/skills/greet/SKILL.md
@@ -1118,7 +1103,7 @@ exit 0
 |   unset  ~/.omp/agent/config.yml tools.approval.mcp__github_get_issue
 |   unset  ~/.omp/agent/config.yml modelRoles.default
 |   unset  ~/.omp/agent/config.yml defaultThinkingLevel
-| com.me/dots: 54 change(s)
+| com.me/dots: 53 change(s)
 - home/.agents/skills/greet/SKILL.md
 - home/.agents/skills/greet/scripts/wave.sh
 ~ home/.claude.json
@@ -1169,7 +1154,6 @@ exit 0
 |
 | [shell_environment_policy.set]
 - home/.codex/hooks.json
-- home/.codex/prompts/ship.md
 - home/.codex/rules/dots.rules
 - home/.omp/agent/AGENTS.md
 - home/.omp/agent/agents/reviewer.md

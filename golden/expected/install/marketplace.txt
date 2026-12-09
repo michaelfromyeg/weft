@@ -199,8 +199,8 @@ exit 0
 |     },
 |     "codex": {
 |       "version": "0.1.0",
-|       "targetSchema": "codex-plugin/0.121",
-|       "harnessRange": ">=0.121.0 <0.140.0"
+|       "targetSchema": "codex-plugin/0.175",
+|       "harnessRange": ">=0.121.0 <0.176.0"
 |     }
 |   }
 | }
@@ -277,8 +277,8 @@ exit 0
 |     },
 |     "codex": {
 |       "version": "0.1.0",
-|       "targetSchema": "codex-plugin/0.121",
-|       "harnessRange": ">=0.121.0 <0.140.0"
+|       "targetSchema": "codex-plugin/0.175",
+|       "harnessRange": ">=0.121.0 <0.176.0"
 |     }
 |   }
 | }

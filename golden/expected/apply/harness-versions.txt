@@ -6,7 +6,6 @@ exit 0
 |   write  ~/.agents/skills/greet/SKILL.md
 |   write  ~/.agents/skills/greet/scripts/wave.sh
 |   write  ~/.codex/agents/reviewer.toml
-|   write  ~/.codex/prompts/ship.md
 |   write  ~/.codex/AGENTS.md
 |   write  ~/.codex/rules/dots.rules
 |   write  ~/.pi/agent/prompts/ship.md
@@ -22,10 +21,11 @@ exit 0
 |   set    ~/.pi/agent/settings.json defaultProvider
 |   set    ~/.pi/agent/settings.json defaultModel
 |   set    ~/.pi/agent/settings.json defaultThinkingLevel
-| com.me/dots: made 19 change(s)
+| com.me/dots: made 18 change(s)
 -- stderr
-| ! codex: Codex CLI 0.200.1 is outside the verified range ">=0.121.0 <0.140.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
+| ! codex: Codex CLI 0.200.1 is outside the verified range ">=0.121.0 <0.176.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
 | ! pi: pi 0.90.0 is outside the verified range ">=1.0.0 <2.0.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
+|   skip   com.me/dots:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
 |   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
 |   skip   com.me/dots:settings for codex: permissions.allow {"shell":"git diff"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
 |   skip   com.me/dots:settings for codex: permissions.allow {"mcp":"github/get_issue"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
@@ -107,12 +107,6 @@ exit 0
 |     ]
 |   }
 | }
-+ home/.codex/prompts/ship.md
-| ---
-| description: Commit, push and open a pull request for the current branch.
-| argument-hint: "[title]"
-| ---
-| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
 + home/.codex/rules/dots.rules
 | # Written by weft from com.me/dots.
 | prefix_rule(pattern = ["git", "push"], decision = "prompt")
@@ -158,14 +152,6 @@ exit 0
 |           "kind": "file",
 |           "path": ".codex/agents/reviewer.toml",
 |           "hash": "3b641d950275d4624c77b73b0cbc3189f3add99b96097083f9ea6d64ed716ce6",
-|           "targets": [
-|             "codex"
-|           ]
-|         },
-|         {
-|           "kind": "file",
-|           "path": ".codex/prompts/ship.md",
-|           "hash": "110c79e2740c03a4e2b47bdccbe431502531e73def94429b1ce7d9f27d2628b9",
 |           "targets": [
 |             "codex"
 |           ]
@@ -382,7 +368,7 @@ exit 1
 -- stderr
 |
 | harness versions (--strict):
-|   error codex: Codex CLI 0.200.1 is outside the range weft has verified (>=0.121.0 <0.140.0)
+|   error codex: Codex CLI 0.200.1 is outside the range weft has verified (>=0.121.0 <0.176.0)
 |   error pi: pi 0.90.0 is outside the range weft has verified (>=1.0.0 <2.0.0)
 |   error <SB>/home/.pi/agent/mcp.json: com.me/dots:tldraw needs pi 0.99.0 or newer; 0.90.0 is installed
 |   error <SB>/home/.pi/agent/mcp.json: com.me/dots:weather needs pi 0.99.0 or newer; 0.90.0 is installed
@@ -394,6 +380,7 @@ exit 0
 |   set    ~/.pi/agent/mcp.json mcpServers.weather
 | com.me/dots: made 2 change(s)
 -- stderr
+|   skip   com.me/dots:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
 |   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
 |   skip   com.me/dots:settings for codex: permissions.allow {"shell":"git diff"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
 |   skip   com.me/dots:settings for codex: permissions.allow {"mcp":"github/get_issue"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
@@ -449,14 +436,6 @@ exit 0
 |           "kind": "file",
 |           "path": ".codex/agents/reviewer.toml",
 |           "hash": "3b641d950275d4624c77b73b0cbc3189f3add99b96097083f9ea6d64ed716ce6",
-|           "targets": [
-|             "codex"
-|           ]
-|         },
-|         {
-|           "kind": "file",
-|           "path": ".codex/prompts/ship.md",
-|           "hash": "110c79e2740c03a4e2b47bdccbe431502531e73def94429b1ce7d9f27d2628b9",
 |           "targets": [
 |             "codex"
 |           ]

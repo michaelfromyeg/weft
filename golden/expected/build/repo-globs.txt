@@ -5,7 +5,9 @@ exit 0
 -- stdout
 | Built com.acme/repo -> .weft-out/
 |   claude: 7 files (catalog at .weft-out/claude)
-|   codex: 10 files (catalog at .weft-out/codex)
+|   codex: 9 files (catalog at .weft-out/codex)
+-- stderr
+|   warn  codex: Codex plugins can't carry subagents; left out planner (use `weft apply` to add it to Codex's config)
 + work/.weft-out/claude/.claude-plugin/marketplace.json
 | {
 |   "name": "repo",
@@ -128,20 +130,16 @@ exit 0
 | }
 + work/.weft-out/codex/plugins/repo/.mcp.json
 | {
-|   "postgres": {
-|     "command": "npx",
-|     "args": [
-|       "-y",
-|       "@acme/postgres-mcp@0.3.0"
-|     ]
+|   "mcpServers": {
+|     "postgres": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/postgres-mcp@0.3.0"
+|       ]
+|     }
 |   }
 | }
-+ work/.weft-out/codex/plugins/repo/agents/planner.toml
-| name = "planner"
-| description = "Breaks a large change into small, reviewable steps."
-| developer_instructions = """
-| Write a numbered plan.
-| """
 + work/.weft-out/codex/plugins/repo/hooks/hooks.json
 | {
 |   "hooks": {

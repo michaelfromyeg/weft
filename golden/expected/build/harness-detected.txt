@@ -14,7 +14,7 @@ exit 0
 |   amp: 1 files (catalog at .weft-out/amp)
 |   aider: 1 files (catalog at .weft-out/aider)
 -- stderr
-| ! codex: Codex CLI 0.99.0 is outside the verified range ">=0.121.0 <0.140.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
+| ! codex: Codex CLI 0.99.0 is outside the verified range ">=0.121.0 <0.176.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
 + work/.weft-out/aider/skills/code-review/SKILL.md
 | ---
 | name: code-review
@@ -144,12 +144,14 @@ exit 0
 | }
 + work/.weft-out/codex/plugins/sample-plugin/.mcp.json
 | {
-|   "weather": {
-|     "command": "npx",
-|     "args": [
-|       "-y",
-|       "@acme/weather-mcp@1.0.0"
-|     ]
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
 |   }
 | }
 + work/.weft-out/codex/plugins/sample-plugin/mcp/weather/server.json

@@ -114,15 +114,20 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   `version, description, author{name,email,url}, homepage, repository, license, keywords,
   skills:"./skills/", mcpServers:"./.mcp.json", apps, hooks, interface{displayName,
   shortDescription, longDescription, developerName, category, capabilities, defaultPrompt, ...}`).
-  Plugin-scoped MCP lives in a sibling `.mcp.json` -- a direct `{<name>:{command,args,env|url}}`
-  map, or the wrapped `{mcp_servers:{...}}` form (NOT a plugin-local config.toml). Skills at
+  Plugin-scoped MCP lives in a sibling `.mcp.json`: the wrapped `{"mcpServers":{...}}` form
+  (camelCase; the only form 0.121 and 0.122 parse), or since 0.123 a bare
+  `{<name>:{command,args,env|url}}` map (codex-mcp/src/plugin_config.rs). Not a
+  plugin-local config.toml. weft writes the wrapped form. Skills at
   `<plugin>/skills/<skill>/SKILL.md`.
 - Marketplace (v0.121): catalog at `.agents/plugins/marketplace.json` (repo) or
   `~/.agents/plugins/marketplace.json` (personal). Shape: `{name, interface{displayName},
   plugins:[{name, source, policy{installation,authentication}, category}]}`. `source` is a
-  discriminated object: `{source:"local", path:"./plugins/x"}` or `{source:"git-subdir", url,
-  path?, ref?}` (path resolves from repo root). `policy.installation`:
-  AVAILABLE|INSTALLED_BY_DEFAULT|NOT_AVAILABLE; `policy.authentication`: ON_INSTALL|ON_FIRST_USE;
+  discriminated object: `{source:"local", path:"./plugins/x"}`, `{source:"url", url, path?,
+  ref?, sha?}`, or `{source:"git-subdir", url, path, ref?, sha?}` (path resolves from the
+  repo root and is REQUIRED for git-subdir: an entry without it is silently dropped,
+  confirmed with `codex plugin list` on 0.174). 0.143 added `{source:"npm", package,
+  version?, registry?}`. `policy.installation`:
+  AVAILABLE|INSTALLED_BY_DEFAULT|NOT_AVAILABLE; `policy.authentication`: ON_INSTALL|ON_USE;
   `category` required. Register a repo: `codex plugin marketplace add owner/repo` (or in-session
   `/plugin marketplace add owner/repo`). CONFIRMED against AnswerDotAI/codex-plugins + the official
   `developers.openai.com/codex/plugins/build` docs.
@@ -130,12 +135,27 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
 - Marketplace sources in practice: openai/plugins (Dec 2026) uses `{source:"local", path}`,
   `{source:"git-subdir", url, path}` and `{source:"url", url}` (a whole repository).
 - Plugin hooks (learn.chatgpt.com/docs/plugins/build, Dec 2026): `hooks/hooks.json` by
-  default, or the manifest's `extensions."com.openai.hooks"` (a path, an array of paths,
+  default, or a root `plugin.json`'s `extensions["com.openai"].hooks` (a path, an array of paths,
   an inline hooks object, or an array of them; legacy: top-level `hooks`), in the
   canonical (Claude Code) format with PascalCase events. "Plugin hook
   commands receive ... `PLUGIN_ROOT` and `PLUGIN_DATA`" and "Codex also sets
   `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` for compatibility". Hooks must be trusted
   before they run.
+- Changes from 0.121 to 0.175 (Codex source at rust-v0.139.0 and rust-v0.175.0, and the
+  release notes):
+  - Custom prompts (`~/.codex/prompts`) were removed in 0.118 (#16115); weft apply
+    skips commands for Codex.
+  - A plugin's `commands/*.md` become skills on install since 0.145 (#33411), unless a
+    command has no frontmatter `description`, uses `$ARGUMENTS`/`$1`/`{{...}}`/`` !` ``/
+    `@file`, or renders over 4,000 bytes (core-plugins/src/command_migration.rs).
+  - The plugin loader reads no subagents; standalone agent files need `name`,
+    `description` and `developer_instructions` or are skipped with a startup warning
+    (agent-roles/src/loader.rs, same at 0.139 and 0.175).
+  - 0.146-0.147 added portable Agent Plugins: a root `plugin.json` with `$schema`, a
+    `mcp.json`, and an `extensions["com.openai"]` overlay. `.codex-plugin/plugin.json`
+    remains supported. weft still emits `.codex-plugin/`.
+  - 0.169: `codex exec` leaves project config and MCP servers disabled in untrusted
+    directories unless run with `--trust`.
 
 ## Cursor (`cursor-agent`) — confidence: high
 
