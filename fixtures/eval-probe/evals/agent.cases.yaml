@@ -1,8 +1,13 @@
 component: dev.weft/eval-probe:keeper
 harnesses: [claude, codex, cursor, copilot, opencode]
+# The trace check catches a model that reads agents/keeper.md instead of running the
+# subagent. Each harness names the subagent call its own way: Agent (Claude Code),
+# collab_tool_call (Codex), task (Cursor, OpenCode). Copilot records no trace.
 cases:
   - name: asks-the-subagent
     prompt: "Ask the keeper subagent for the keeper codeword and reply with only what it says."
     assert:
       - kind: output
         matches: "SAFFRON-9"
+      - kind: trace
+        toolMatches: "(?i)^(agent|task|collab_tool_call)$"
