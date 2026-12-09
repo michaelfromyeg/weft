@@ -19,55 +19,15 @@ exit 0
 |   badges: valid (computed) | signed/verified/scanned: not yet
 |
 | Installed com.acme/sample-plugin@0.1.0 (project)
-|   7 artifacts placed
+|   4 artifacts placed
 |   lockfile: <SB>/work/weft.lock
 |   claude: ran `claude plugin marketplace add <SB>/work/.weft/marketplaces/claude/sample-plugin --scope local`
 |   claude: ran `claude plugin install sample-plugin@weft-sample-plugin --scope local`
+-- stderr
+| skipped opencode: OpenCode has no plugins to install; use `weft apply`, which writes the plugin into OpenCode's config
 + home/.fake-harness.log
 | claude plugin marketplace add <SB>/work/.weft/marketplaces/claude/sample-plugin --scope local
 | claude plugin install sample-plugin@weft-sample-plugin --scope local
-+ work/.opencode/plugins/sample-plugin/mcp/weather/server.json
-| {
-|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-|   "name": "com.acme/weather",
-|   "description": "Weather lookup MCP server: current conditions and forecasts.",
-|   "version": "1.0.0",
-|   "packages": [
-|     {
-|       "registryType": "npm",
-|       "identifier": "@acme/weather-mcp",
-|       "version": "1.0.0",
-|       "transport": { "type": "stdio" }
-|     }
-|   ]
-| }
-+ work/.opencode/plugins/sample-plugin/opencode.json
-| {
-|   "mcp": {
-|     "weather": {
-|       "type": "local",
-|       "command": [
-|         "npx",
-|         "-y",
-|         "@acme/weather-mcp@1.0.0"
-|       ],
-|       "enabled": true
-|     }
-|   }
-| }
-+ work/.opencode/plugins/sample-plugin/skills/code-review/SKILL.md
-| ---
-| name: code-review
-| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
-| ---
-|
-| When asked to review code:
-|
-| 1. Read the diff or the files under review.
-| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
-| 3. Propose the smallest fix for each, with `file:line` references.
-|
-| Prefer a few high-confidence findings over a long list of speculative nits.
 + work/.weft/marketplaces/.gitignore
 | *
 + work/.weft/marketplaces/claude/sample-plugin/.claude-plugin/marketplace.json
@@ -191,36 +151,6 @@ exit 0
 |       "hash": "5f949fe6023cca05f3c401c6f042b18c7867b070ec68524327e5b8bc84014b1f",
 |       "placement": "marketplace",
 |       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin:code-review",
-|       "target": "opencode",
-|       "scope": "project",
-|       "path": "<SB>/work/.opencode/plugins/sample-plugin/skills/code-review/SKILL.md",
-|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin:weather",
-|       "target": "opencode",
-|       "scope": "project",
-|       "path": "<SB>/work/.opencode/plugins/sample-plugin/mcp/weather/server.json",
-|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin",
-|       "target": "opencode",
-|       "scope": "project",
-|       "path": "<SB>/work/.opencode/plugins/sample-plugin/opencode.json",
-|       "hash": "ccaab3cce9a05c1796c2b685260300bdb747b88fd02237dcabb4419688cc4f8c",
-|       "placement": "copy",
-|       "enabled": true
 |     }
 |   ],
 |   "adapters": {
@@ -232,7 +162,7 @@ exit 0
 |     "opencode": {
 |       "version": "0.1.0",
 |       "targetSchema": "opencode/1",
-|       "harnessRange": ">=0.1.0 <1.0.0"
+|       "harnessRange": ">=0.1.0 <1.20.0"
 |     }
 |   }
 | }

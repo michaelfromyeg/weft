@@ -15,7 +15,6 @@ exit 0
 |   aider: 1 files (catalog at .weft-out/aider)
 -- stderr
 | ! codex: Codex CLI 0.99.0 is outside the verified range ">=0.121.0 <0.140.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
-| ! opencode: OpenCode 1.4.0 is outside the verified range ">=0.1.0 <1.0.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
 + work/.weft-out/aider/skills/code-review/SKILL.md
 | ---
 | name: code-review

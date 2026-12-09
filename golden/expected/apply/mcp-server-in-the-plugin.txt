@@ -1,0 +1,245 @@
+# apply/mcp-server-in-the-plugin
+
+$ weft apply p --target claude,codex,opencode
+exit 0
+-- stdout
+|   set    ~/.claude.json mcpServers.vault
+|   set    ~/.codex/config.toml mcp_servers.vault
+|   set    ~/.config/opencode/opencode.json mcp.vault
+| com.me/p: made 3 change(s)
++ home/.claude.json
+| {
+|   "mcpServers": {
+|     "vault": {
+|       "type": "stdio",
+|       "command": "python3",
+|       "args": [
+|         "<SB>/work/p/mcp/vault/server.py"
+|       ],
+|       "env": {
+|         "VAULT_DIR": "<SB>/work/p/data"
+|       }
+|     }
+|   }
+| }
++ home/.codex/config.toml
+| [mcp_servers.vault]
+| command = "python3"
+| args = [ "<SB>/work/p/mcp/vault/server.py" ]
+|
+| [mcp_servers.vault.env]
+| VAULT_DIR = "<SB>/work/p/data"
++ home/.config/opencode/opencode.json
+| {
+|   "mcp": {
+|     "vault": {
+|       "type": "local",
+|       "command": [
+|         "python3",
+|         "<SB>/work/p/mcp/vault/server.py"
+|       ],
+|       "environment": {
+|         "VAULT_DIR": "<SB>/work/p/data"
+|       },
+|       "enabled": true
+|     }
+|   }
+| }
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/p": {
+|       "placements": [
+|         {
+|           "kind": "entry",
+|           "path": ".claude.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "vault"
+|           ],
+|           "value": {
+|             "type": "stdio",
+|             "command": "python3",
+|             "args": [
+|               "<SB>/work/p/mcp/vault/server.py"
+|             ],
+|             "env": {
+|               "VAULT_DIR": "<SB>/work/p/data"
+|             }
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "vault"
+|           ],
+|           "value": {
+|             "command": "python3",
+|             "args": [
+|               "<SB>/work/p/mcp/vault/server.py"
+|             ],
+|             "env": {
+|               "VAULT_DIR": "<SB>/work/p/data"
+|             }
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".config/opencode/opencode.json",
+|           "format": "json",
+|           "key": [
+|             "mcp",
+|             "vault"
+|           ],
+|           "value": {
+|             "type": "local",
+|             "command": [
+|               "python3",
+|               "<SB>/work/p/mcp/vault/server.py"
+|             ],
+|             "environment": {
+|               "VAULT_DIR": "<SB>/work/p/data"
+|             },
+|             "enabled": true
+|           },
+|           "targets": [
+|             "opencode"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
+
+$ weft apply p --scope project --target claude,codex,opencode
+exit 0
+-- stdout
+|   set    .mcp.json mcpServers.vault
+|   set    .codex/config.toml mcp_servers.vault
+|   set    opencode.json mcp.vault
+| com.me/p: made 3 change(s)
++ work/.codex/config.toml
+| [mcp_servers.vault]
+| command = "python3"
+| args = [ "./p/mcp/vault/server.py" ]
+|
+| [mcp_servers.vault.env]
+| VAULT_DIR = "./p/data"
++ work/.mcp.json
+| {
+|   "mcpServers": {
+|     "vault": {
+|       "type": "stdio",
+|       "command": "python3",
+|       "args": [
+|         "./p/mcp/vault/server.py"
+|       ],
+|       "env": {
+|         "VAULT_DIR": "./p/data"
+|       }
+|     }
+|   }
+| }
++ work/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/p": {
+|       "placements": [
+|         {
+|           "kind": "entry",
+|           "path": ".mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "vault"
+|           ],
+|           "value": {
+|             "type": "stdio",
+|             "command": "python3",
+|             "args": [
+|               "./p/mcp/vault/server.py"
+|             ],
+|             "env": {
+|               "VAULT_DIR": "./p/data"
+|             }
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "vault"
+|           ],
+|           "value": {
+|             "command": "python3",
+|             "args": [
+|               "./p/mcp/vault/server.py"
+|             ],
+|             "env": {
+|               "VAULT_DIR": "./p/data"
+|             }
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": "opencode.json",
+|           "format": "json",
+|           "key": [
+|             "mcp",
+|             "vault"
+|           ],
+|           "value": {
+|             "type": "local",
+|             "command": [
+|               "python3",
+|               "./p/mcp/vault/server.py"
+|             ],
+|             "environment": {
+|               "VAULT_DIR": "./p/data"
+|             },
+|             "enabled": true
+|           },
+|           "targets": [
+|             "opencode"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
++ work/opencode.json
+| {
+|   "mcp": {
+|     "vault": {
+|       "type": "local",
+|       "command": [
+|         "python3",
+|         "./p/mcp/vault/server.py"
+|       ],
+|       "environment": {
+|         "VAULT_DIR": "./p/data"
+|       },
+|       "enabled": true
+|     }
+|   }
+| }

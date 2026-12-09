@@ -12,7 +12,7 @@ exit 0
 |   badges: valid (computed) | signed/verified/scanned: not yet
 |
 | Installed com.acme/sample-plugin@0.1.0 (user)
-|   20 artifacts placed
+|   17 artifacts placed
 |   lockfile: <SB>/home/.weft/weft.lock
 |   claude: ran `claude plugin marketplace add <SB>/home/.weft/marketplaces/claude/sample-plugin --scope user`
 |   claude: ran `claude plugin install sample-plugin@weft-sample-plugin --scope user`
@@ -20,48 +20,8 @@ exit 0
 |   codex: ran `codex plugin add sample-plugin@weft-sample-plugin`
 |   copilot: ran `copilot plugin marketplace add <SB>/home/.weft/marketplaces/copilot/sample-plugin`
 |   copilot: ran `copilot plugin install sample-plugin@weft-sample-plugin`
-+ home/.config/opencode/plugins/sample-plugin/mcp/weather/server.json
-| {
-|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-|   "name": "com.acme/weather",
-|   "description": "Weather lookup MCP server: current conditions and forecasts.",
-|   "version": "1.0.0",
-|   "packages": [
-|     {
-|       "registryType": "npm",
-|       "identifier": "@acme/weather-mcp",
-|       "version": "1.0.0",
-|       "transport": { "type": "stdio" }
-|     }
-|   ]
-| }
-+ home/.config/opencode/plugins/sample-plugin/opencode.json
-| {
-|   "mcp": {
-|     "weather": {
-|       "type": "local",
-|       "command": [
-|         "npx",
-|         "-y",
-|         "@acme/weather-mcp@1.0.0"
-|       ],
-|       "enabled": true
-|     }
-|   }
-| }
-+ home/.config/opencode/plugins/sample-plugin/skills/code-review/SKILL.md
-| ---
-| name: code-review
-| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
-| ---
-|
-| When asked to review code:
-|
-| 1. Read the diff or the files under review.
-| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
-| 3. Propose the smallest fix for each, with `file:line` references.
-|
-| Prefer a few high-confidence findings over a long list of speculative nits.
+-- stderr
+| skipped opencode: OpenCode has no plugins to install; use `weft apply`, which writes the plugin into OpenCode's config
 + home/.cursor/plugins/local/sample-plugin/.cursor-plugin/plugin.json
 | {
 |   "name": "sample-plugin",
@@ -520,36 +480,6 @@ exit 0
 |       "hash": "f3ea0b0e3f60ecc1090344e4b6a0687a8fb220c266589d3dede45e673ba9d4fe",
 |       "placement": "copy",
 |       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin:code-review",
-|       "target": "opencode",
-|       "scope": "user",
-|       "path": "<SB>/home/.config/opencode/plugins/sample-plugin/skills/code-review/SKILL.md",
-|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin:weather",
-|       "target": "opencode",
-|       "scope": "user",
-|       "path": "<SB>/home/.config/opencode/plugins/sample-plugin/mcp/weather/server.json",
-|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin",
-|       "target": "opencode",
-|       "scope": "user",
-|       "path": "<SB>/home/.config/opencode/plugins/sample-plugin/opencode.json",
-|       "hash": "ccaab3cce9a05c1796c2b685260300bdb747b88fd02237dcabb4419688cc4f8c",
-|       "placement": "copy",
-|       "enabled": true
 |     }
 |   ],
 |   "adapters": {
@@ -576,7 +506,7 @@ exit 0
 |     "opencode": {
 |       "version": "0.1.0",
 |       "targetSchema": "opencode/1",
-|       "harnessRange": ">=0.1.0 <1.0.0"
+|       "harnessRange": ">=0.1.0 <1.20.0"
 |     }
 |   }
 | }
@@ -584,16 +514,13 @@ exit 0
 $ weft uninstall --scope user
 exit 0
 -- stdout
-| Uninstalled 1 plugin(s), 20 artifact(s)
+| Uninstalled 1 plugin(s), 17 artifact(s)
 |   claude: ran `claude plugin uninstall sample-plugin@weft-sample-plugin --scope user`
 |   claude: ran `claude plugin marketplace remove weft-sample-plugin --scope user`
 |   codex: ran `codex plugin remove sample-plugin@weft-sample-plugin`
 |   codex: ran `codex plugin marketplace remove weft-sample-plugin`
 |   copilot: ran `copilot plugin uninstall sample-plugin`
 |   copilot: ran `copilot plugin marketplace remove weft-sample-plugin`
-- home/.config/opencode/plugins/sample-plugin/mcp/weather/server.json
-- home/.config/opencode/plugins/sample-plugin/opencode.json
-- home/.config/opencode/plugins/sample-plugin/skills/code-review/SKILL.md
 - home/.cursor/plugins/local/sample-plugin/.cursor-plugin/plugin.json
 - home/.cursor/plugins/local/sample-plugin/mcp/weather/server.json
 - home/.cursor/plugins/local/sample-plugin/skills/code-review/SKILL.md

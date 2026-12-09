@@ -12,53 +12,15 @@ exit 0
 |   badges: valid (computed) | signed/verified/scanned: not yet
 |
 | Installed com.example/all-kinds@1.0.0 (project)
-|   13 artifacts placed
+|   8 artifacts placed
 |   lockfile: <SB>/work/weft.lock
 -- stderr
 | skipped codex: Codex installs plugins for the user only; use --scope user, or `weft apply --scope project` for a project's config
 | skipped cursor: Cursor loads local plugins for the user only; use --scope user, or `weft apply --scope project` for a project's config
 | skipped copilot: Copilot installs plugins for the user only; use --scope user
+| skipped opencode: OpenCode has no plugins to install; use `weft apply`, which writes the plugin into OpenCode's config
 | claude: its CLI isn't on PATH; to finish, run `claude plugin marketplace add <SB>/work/.weft/marketplaces/claude/all-kinds --scope local`
 | claude: its CLI isn't on PATH; to finish, run `claude plugin install all-kinds@weft-all-kinds --scope local`
-+ work/.opencode/plugins/all-kinds/agents/demo-agent.md
-| ---
-| name: demo-agent
-| description: A demo sub-agent used to prove that agent evals run end to end.
-| ---
-| You are a demo agent. Reply DONE.
-+ work/.opencode/plugins/all-kinds/commands/demo-command.md
-| ---
-| name: demo-command
-| description: A demo slash command used to prove that command evals run.
-| ---
-| Print the word DEMO.
-+ work/.opencode/plugins/all-kinds/mcp/demo-mcp/server.json
-| {
-|   "name": "com.example/demo-mcp",
-|   "description": "A demo MCP server used to prove mcp evals run.",
-|   "version": "1.0.0",
-|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
-| }
-+ work/.opencode/plugins/all-kinds/opencode.json
-| {
-|   "mcp": {
-|     "demo-mcp": {
-|       "type": "local",
-|       "command": [
-|         "npx",
-|         "-y",
-|         "demo-mcp@1.0.0"
-|       ],
-|       "enabled": true
-|     }
-|   }
-| }
-+ work/.opencode/plugins/all-kinds/skills/demo-skill/SKILL.md
-| ---
-| name: demo-skill
-| description: A demo skill used to prove that skill evals run end to end.
-| ---
-| When asked, reply with the word DEMO.
 + work/.weft/marketplaces/.gitignore
 | *
 + work/.weft/marketplaces/claude/all-kinds/.claude-plugin/marketplace.json
@@ -228,56 +190,6 @@ exit 0
 |       "hash": "45bed013f3fd66bd68985224620d46f6eae0c4117754da99ecbf214ed23d2a3a",
 |       "placement": "marketplace",
 |       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-skill",
-|       "target": "opencode",
-|       "scope": "project",
-|       "path": "<SB>/work/.opencode/plugins/all-kinds/skills/demo-skill/SKILL.md",
-|       "hash": "63f836c91556e03918b4900d20d08981eb7d75a58a1f0132fcddaef86bedff47",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-mcp",
-|       "target": "opencode",
-|       "scope": "project",
-|       "path": "<SB>/work/.opencode/plugins/all-kinds/mcp/demo-mcp/server.json",
-|       "hash": "19d64f238b5c95f41a7487e2170793e5c6a89390ca3b8817a55a6062ae32e135",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-agent",
-|       "target": "opencode",
-|       "scope": "project",
-|       "path": "<SB>/work/.opencode/plugins/all-kinds/agents/demo-agent.md",
-|       "hash": "c2728970861f767b0bbf571a7169a43d1d7e15646ad954e2a997f4ccab132480",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-command",
-|       "target": "opencode",
-|       "scope": "project",
-|       "path": "<SB>/work/.opencode/plugins/all-kinds/commands/demo-command.md",
-|       "hash": "40863decdfef31b1f81e5b35d020162936949d4580a727d26812c0d22947edc8",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds",
-|       "target": "opencode",
-|       "scope": "project",
-|       "path": "<SB>/work/.opencode/plugins/all-kinds/opencode.json",
-|       "hash": "53f11a04d4498b0121477886bb61080dcf06e91c90c90d780630331a76af1f44",
-|       "placement": "copy",
-|       "enabled": true
 |     }
 |   ],
 |   "adapters": {
@@ -304,7 +216,7 @@ exit 0
 |     "opencode": {
 |       "version": "0.1.0",
 |       "targetSchema": "opencode/1",
-|       "harnessRange": ">=0.1.0 <1.0.0"
+|       "harnessRange": ">=0.1.0 <1.20.0"
 |     }
 |   }
 | }

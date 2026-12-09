@@ -2,6 +2,7 @@
 //! an `mcp` block merged into `opencode.json`. OpenCode has no plugin manifest and no
 //! marketplace.
 
+pub mod config;
 pub mod import;
 pub mod mcp;
 
@@ -9,7 +10,7 @@ use serde_json::{Map, Value, json};
 
 use crate::core::diagnostics::Result;
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, PluginCtx,
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths, PluginCtx,
     ResolvedMarketplace, Scope, catalog_plugin, copy_dir, copy_file_or_dir, dot_relative,
     insert_opt, json_file,
 };
@@ -20,6 +21,12 @@ use crate::schema::{Component, Plugin};
 /// (spec §5).
 const TARGET_SCHEMA: &str = "opencode/1";
 
+/// OpenCode's CLI and the version range weft's OpenCode formats were verified against:
+/// skills, MCP servers (config dir and applied), agents and commands with OpenCode
+/// 1.19.6 (2026-12-09). Bump the ceiling when re-verified.
+pub const OPENCODE_CLI_VERSION_COMMAND: &str = "opencode --version";
+pub const OPENCODE_CLI_RANGE: &str = ">=0.1.0 <1.20.0";
+
 pub struct Opencode {
     compat: HarnessCompat,
 }
@@ -29,9 +36,8 @@ impl Default for Opencode {
         Opencode {
             compat: HarnessCompat {
                 name: "OpenCode",
-                version_command: Some("opencode --version"),
-                // The agents/skills/mcp layout is stable across the 0.x line.
-                range: ">=0.1.0 <1.0.0",
+                version_command: Some(OPENCODE_CLI_VERSION_COMMAND),
+                range: OPENCODE_CLI_RANGE,
                 marketplace: None,
             },
         }
@@ -66,6 +72,14 @@ impl HarnessAdapter for Opencode {
             plugins: path::join2(&root, "plugins"),
             root,
         }
+    }
+
+    /// OpenCode has no plugins to install into: `weft apply` writes a plugin into its
+    /// config instead.
+    fn install_method(&self, _scope: Scope, _cwd: &str) -> InstallMethod {
+        InstallMethod::Unsupported(
+            "OpenCode has no plugins to install; use `weft apply`, which writes the plugin into OpenCode's config",
+        )
     }
 
     fn transform(&self, component: &Component, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
@@ -113,10 +127,17 @@ impl HarnessAdapter for Opencode {
         }
     }
 
-    /// Only the aggregated `mcp` block, which install merges into the user's existing
-    /// opencode.json rather than replacing it.
+    /// The plugin's `mcp` block. The build output is a config directory, which OpenCode
+    /// loads from `OPENCODE_CONFIG_DIR` (OpenCode 1.19.6); a server in the plugin is
+    /// reached through that variable, since OpenCode doesn't set ${CLAUDE_PLUGIN_ROOT}
+    /// and substitutes `{env:...}` anywhere in its config.
     fn emit_manifest(&self, _plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
-        let servers = crate::kit::mcp::servers(ctx, mcp::run_config);
+        let servers = crate::kit::mcp::servers(ctx, |server| {
+            mcp::run_config(server).map(|mut config| {
+                crate::kit::config::replace_plugin_root(&mut config, "{env:OPENCODE_CONFIG_DIR}");
+                config
+            })
+        });
         crate::kit::mcp::warn_user_config(ctx, &servers, "OpenCode");
         if servers.is_empty() {
             return Ok(Vec::new());

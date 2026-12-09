@@ -1851,6 +1851,9 @@ exit 0
 |   delete ~/.claude/skills/greet/SKILL.md
 |   delete ~/.claude/skills/greet/scripts/wave.sh
 |   write  ~/.cursor/commands/ship.md
+|   write  ~/.config/opencode/agents/reviewer.md
+|   write  ~/.config/opencode/commands/ship.md
+|   write  ~/.config/opencode/AGENTS.md
 |   write  ~/.pi/agent/prompts/ship.md
 |   write  ~/.pi/agent/AGENTS.md
 |   write  ~/.omp/agent/agents/reviewer.md
@@ -1868,6 +1871,8 @@ exit 0
 |   add    ~/.cursor/cli-config.json permissions.deny
 |   set    ~/.cursor/cli-config.json attribution.attributeCommitsToAgent
 |   set    ~/.cursor/cli-config.json attribution.attributePRsToAgent
+|   set    ~/.config/opencode/opencode.json mcp.tldraw
+|   set    ~/.config/opencode/opencode.json mcp.weather
 |   set    ~/.pi/agent/mcp.json mcpServers.tldraw
 |   set    ~/.pi/agent/mcp.json mcpServers.weather
 |   set    ~/.pi/agent/settings.json defaultProvider
@@ -1892,7 +1897,7 @@ exit 0
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.ask
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
-| com.me/dots: made 44 change(s)
+| com.me/dots: made 49 change(s)
 -- stderr
 |   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
 |   skip   com.me/dots:settings for codex: permissions.allow {"shell":"git diff"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
@@ -1907,6 +1912,8 @@ exit 0
 |   skip   com.me/dots:settings for cursor: permissions.ask {"shell":"git push"}: Cursor has no ask list
 |   skip   com.me/dots:settings for cursor: effort: Cursor has no effort setting
 |   skip   com.me/dots:settings for cursor: env: Cursor has no setting for command environment variables
+|   skip   com.me/dots:agent-env for opencode: OpenCode has no command hooks (its plugins are JavaScript modules)
+|   skip   com.me/dots:settings for opencode: OpenCode settings aren't mapped yet
 |   skip   com.me/dots:settings for pi: permissions.mode accept-edits: pi has no approval system and runs every tool
 |   skip   com.me/dots:settings for pi: permissions rules: pi has no approval system
 |   skip   com.me/dots:settings for pi: env: pi has no setting for command environment variables
@@ -1924,6 +1931,38 @@ exit 0
 |   skip   com.me/dots:settings for antigravity: attribution: Antigravity has no attribution setting
 - home/.claude/skills/greet/SKILL.md
 - home/.claude/skills/greet/scripts/wave.sh
++ home/.config/opencode/AGENTS.md
+| Be concise. Prefer plain text.
++ home/.config/opencode/agents/reviewer.md
+| ---
+| description: Reviews a diff for correctness bugs before it is committed.
+| mode: subagent
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ home/.config/opencode/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ home/.config/opencode/opencode.json
+| {
+|   "mcp": {
+|     "tldraw": {
+|       "type": "remote",
+|       "url": "https://tldraw.example/mcp",
+|       "enabled": true
+|     },
+|     "weather": {
+|       "type": "local",
+|       "command": [
+|         "npx",
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ],
+|       "enabled": true
+|     }
+|   }
+| }
 + home/.cursor/cli-config.json
 | {
 |   "permissions": {
@@ -2729,6 +2768,68 @@ exit 0
 |           "value": false,
 |           "targets": [
 |             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".config/opencode/agents/reviewer.md",
+|           "hash": "8d1ecb6d0c53fd1b3f7bb2893b79124b9e28501ce880dd414486aaa2b4d3f970",
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".config/opencode/commands/ship.md",
+|           "hash": "d0647896e33dc71dcf7f8cd2ead6f6e99dbe6d0e2af50d0f19b1042b70f3bfde",
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".config/opencode/AGENTS.md",
+|           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".config/opencode/opencode.json",
+|           "format": "json",
+|           "key": [
+|             "mcp",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "type": "remote",
+|             "url": "https://tldraw.example/mcp",
+|             "enabled": true
+|           },
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".config/opencode/opencode.json",
+|           "format": "json",
+|           "key": [
+|             "mcp",
+|             "weather"
+|           ],
+|           "value": {
+|             "type": "local",
+|             "command": [
+|               "npx",
+|               "-y",
+|               "@acme/weather-mcp@1.2.0"
+|             ],
+|             "enabled": true
+|           },
+|           "targets": [
+|             "opencode"
 |           ]
 |         },
 |         {
