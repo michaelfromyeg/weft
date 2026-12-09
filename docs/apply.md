@@ -165,6 +165,26 @@ ones are connectors added in the app), lives in `~/Library/Application Support/C
 on macOS, and is configured from WSL in the Windows profile, where its commands run
 on Windows.
 
+## OpenCode
+
+OpenCode has no plugin system to install into, so `weft apply` is how a plugin reaches
+it (`weft install` skips it and says so).
+
+| kind           | user scope                            | project scope                |
+|----------------|---------------------------------------|------------------------------|
+| `skill`        | `~/.agents/skills/<leaf>/`            | `.agents/skills/<leaf>/`     |
+| `agent`        | `~/.config/opencode/agents/<leaf>.md` | `.opencode/agents/<leaf>.md` |
+| `command`      | `~/.config/opencode/commands/<leaf>.md` | `.opencode/commands/<leaf>.md` |
+| `instructions` | `~/.config/opencode/AGENTS.md`        | `AGENTS.md`                  |
+| `mcp`          | `~/.config/opencode/opencode.json`    | `opencode.json`              |
+
+Skills share the `.agents/skills` path with Codex and pi. Agents and commands keep only
+the frontmatter OpenCode reads (`description`, and `mode: subagent` for an agent): a
+Claude Code `tools` list or model id means something else there. MCP servers go in an
+`opencode.json` weft owns; OpenCode merges it with an `opencode.jsonc` beside it, so a
+commented config of yours is never rewritten. OpenCode has no command hooks, and its
+settings aren't mapped yet.
+
 ## Harness versions
 
 Apply runs each harness's version command (`claude --version`, `codex --version`,

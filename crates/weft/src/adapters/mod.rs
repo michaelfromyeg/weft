@@ -62,6 +62,7 @@ pub fn config_adapters() -> Vec<Box<dyn crate::kit::config::ConfigAdapter>> {
         Box::new(claude::config::ClaudeDesktopConfig),
         Box::new(codex::config::CodexConfig::default()),
         Box::new(cursor::config::CursorConfig),
+        Box::new(opencode::config::OpencodeConfig::default()),
         Box::new(pi::config::PiConfig::default()),
         Box::new(pi::config::OmpConfig::default()),
         Box::new(antigravity::config::AntigravityConfig),

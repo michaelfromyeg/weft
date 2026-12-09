@@ -319,5 +319,5 @@
     work/p/mcp/vault/server.py: |
       print("vault")
   steps:
-    - weft: apply p --target claude,codex
-    - weft: apply p --scope project --target claude,codex
+    - weft: apply p --target claude,codex,opencode
+    - weft: apply p --scope project --target claude,codex,opencode

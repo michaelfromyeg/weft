@@ -595,7 +595,7 @@ fn applied_plugin_root(ctx: &ConfigCtx) -> String {
 
 /// `${CLAUDE_PLUGIN_ROOT}` (and `$CLAUDE_PLUGIN_ROOT`) replaced by `root` in a string,
 /// or in each string of an array or object.
-fn replace_plugin_root(v: &mut Value, root: &str) {
+pub fn replace_plugin_root(v: &mut Value, root: &str) {
     match v {
         Value::String(s) => {
             *s = s

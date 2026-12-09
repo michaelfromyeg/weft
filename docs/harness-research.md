@@ -384,3 +384,30 @@ Verified for `settings` components. Local: Claude Code 2.1.332, Codex 0.174.0, p
   and there is no `plugin install`. Cursor loads a user's local plugins from
   `~/.cursor/plugins/local/<plugin>/` (`loadUserLocalPlugins` in the bundled JS), so weft
   copies them there. There's no project-level plugin directory.
+
+## OpenCode config (verified 2026-12-09, OpenCode 1.19.6)
+
+From opencode.ai/docs (config, skills, agents, commands, mcp-servers, rules), checked
+against OpenCode 1.19.6:
+
+- Config: `~/.config/opencode/opencode.json(c)` and a project's `opencode.json(c)` or
+  `.opencode/opencode.json(c)`. `opencode.json` and `opencode.jsonc` in the same
+  directory are both loaded and merged (checked with `opencode mcp list`).
+- `{env:VAR}` and `{file:path}` are substituted in config strings, including inside an
+  MCP server's `command` array (checked). `$VAR` and `${VAR}` are not.
+- `OPENCODE_CONFIG_DIR` (not in the docs) loads another directory as config: its
+  `opencode.json`, `skills/`, `agents/` and `commands/`.
+- Skills: `~/.config/opencode/skills`, `.opencode/skills`, and the compatible
+  `~/.claude/skills`, `~/.agents/skills`, `.claude/skills`, `.agents/skills`.
+- Agents: `agents/<name>.md` under either config dir, frontmatter `description`, `mode`
+  (primary | subagent | all), `model`, `permissions`, ...; the body is the prompt.
+- Commands: `commands/<name>.md` (the legacy `command/` is still read), frontmatter
+  `description`, `agent`, `model`, `subagent`; `$ARGUMENTS`, `$1`... and `` !`cmd` ``.
+- MCP: the docs now show `mcp.servers.<name>` with `disabled`; OpenCode 1.19.6 still
+  reads `mcp.<name>` with `enabled`, which weft writes. Local: `type: local`, `command`
+  as the whole argv, `environment`; remote: `type: remote`, `url`, `headers`.
+- Instructions: `~/.config/opencode/AGENTS.md` and each `AGENTS.md` up from the
+  workspace, with `CLAUDE.md` read where there's no `AGENTS.md`.
+- No command hooks: OpenCode plugins are JavaScript modules.
+- Two `opencode run` processes at once can fail with "database is locked".
+
