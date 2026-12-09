@@ -440,7 +440,27 @@ pub fn read_mcp_server(ctx: &ConfigCtx, reference: &str) -> Result<Option<McpSer
         Some(i) => raw[i + 1..].to_string(),
         None => raw,
     };
-    Ok(mcp_launch(&server).map(|launch| McpServer { name, launch }))
+    let root = applied_plugin_root(ctx);
+    let launch = mcp_launch(&server).map(|launch| match launch {
+        // A server in the plugin is reached the way applied hooks reach their files.
+        McpLaunch::Stdio {
+            command,
+            mut args,
+            mut env,
+        } => {
+            let mut command = Value::String(command);
+            replace_plugin_root(&mut command, &root);
+            args.iter_mut().for_each(|a| replace_plugin_root(a, &root));
+            env.values_mut().for_each(|v| replace_plugin_root(v, &root));
+            McpLaunch::Stdio {
+                command: command.as_str().unwrap_or_default().to_string(),
+                args,
+                env,
+            }
+        }
+        remote => remote,
+    });
+    Ok(launch.map(|launch| McpServer { name, launch }))
 }
 
 fn mcp_launch(server: &Value) -> Option<McpLaunch> {
@@ -545,7 +565,7 @@ pub fn read_hook_groups(ctx: &ConfigCtx, reference: &str) -> Result<Vec<(String,
     let file = defs::HOOKS_FILE
         .parse(&raw)
         .map_err(|_| Error::msg(format!("{reference}: not a valid hooks file")))?;
-    let root = hook_plugin_root(ctx);
+    let root = applied_plugin_root(ctx);
     let mut out = Vec::new();
     if let Some(hooks) = file.get("hooks").and_then(Value::as_object) {
         for (event, groups) in hooks {
@@ -557,11 +577,11 @@ pub fn read_hook_groups(ctx: &ConfigCtx, reference: &str) -> Result<Vec<(String,
     Ok(out)
 }
 
-/// Where applied hooks reach the plugin's files. A harness sets ${CLAUDE_PLUGIN_ROOT}
-/// only for a plugin it installed; an applied hook runs the files where the plugin
-/// lives: relative to the project in a project's committed config (which can't hold a
+/// Where applied hooks and MCP servers reach the plugin's files. A harness sets
+/// ${CLAUDE_PLUGIN_ROOT} only for a plugin it installed; applied config runs the files
+/// where the plugin lives: relative to the project in a project's committed config (which can't hold a
 /// machine's paths), by absolute path otherwise.
-fn hook_plugin_root(ctx: &ConfigCtx) -> String {
+fn applied_plugin_root(ctx: &ConfigCtx) -> String {
     let root = path::resolve(&[&crate::path::cwd(), &ctx.fb.root]);
     if ctx.scope != ApplyScope::Project {
         return root;
@@ -573,20 +593,23 @@ fn hook_plugin_root(ctx: &ConfigCtx) -> String {
     }
 }
 
-/// A hook group with each handler's `${CLAUDE_PLUGIN_ROOT}` (and `$CLAUDE_PLUGIN_ROOT`)
-/// replaced by `root`.
-fn with_plugin_root(group: &Value, root: &str) -> Value {
-    fn replace(v: &mut Value, root: &str) {
-        match v {
-            Value::String(s) => {
-                *s = s
-                    .replace("${CLAUDE_PLUGIN_ROOT}", root)
-                    .replace("$CLAUDE_PLUGIN_ROOT", root);
-            }
-            Value::Array(items) => items.iter_mut().for_each(|i| replace(i, root)),
-            _ => {}
+/// `${CLAUDE_PLUGIN_ROOT}` (and `$CLAUDE_PLUGIN_ROOT`) replaced by `root` in a string,
+/// or in each string of an array or object.
+fn replace_plugin_root(v: &mut Value, root: &str) {
+    match v {
+        Value::String(s) => {
+            *s = s
+                .replace("${CLAUDE_PLUGIN_ROOT}", root)
+                .replace("$CLAUDE_PLUGIN_ROOT", root);
         }
+        Value::Array(items) => items.iter_mut().for_each(|i| replace_plugin_root(i, root)),
+        Value::Object(map) => map.values_mut().for_each(|i| replace_plugin_root(i, root)),
+        _ => {}
     }
+}
+
+/// A hook group with each handler's `${CLAUDE_PLUGIN_ROOT}` replaced by `root`.
+fn with_plugin_root(group: &Value, root: &str) -> Value {
     let mut group = group.clone();
     for handler in group
         .get_mut("hooks")
@@ -596,7 +619,7 @@ fn with_plugin_root(group: &Value, root: &str) -> Value {
     {
         for key in ["command", "powershell", "args"] {
             if let Some(v) = handler.get_mut(key) {
-                replace(v, root);
+                replace_plugin_root(v, root);
             }
         }
     }

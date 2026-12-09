@@ -305,3 +305,19 @@
       cwd: work/repo
     - weft: apply agents --scope project --target claude,codex
       cwd: work/repo
+
+- name: mcp-server-in-the-plugin
+  files:
+    work/p/weft.yaml: |
+      name: p
+      version: 0.1.0
+      owner: { name: Me, namespace: com.me }
+      components:
+        - mcp: mcp/vault
+    work/p/mcp/vault/server.json: |
+      { "name": "com.me/vault", "description": "A vault.", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/vault/server.py"], "env": { "VAULT_DIR": "${CLAUDE_PLUGIN_ROOT}/data" } }
+    work/p/mcp/vault/server.py: |
+      print("vault")
+  steps:
+    - weft: apply p --target claude,codex
+    - weft: apply p --scope project --target claude,codex
