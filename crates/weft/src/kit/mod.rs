@@ -179,6 +179,15 @@ pub struct ResolvedMarketplace {
 /// user the in-app steps.
 pub enum MarketplaceSupport {
     Cli(PluginCli),
+    /// The CLI registers and removes marketplaces, but plugins install only in the
+    /// app (`install_steps`).
+    CliRegister {
+        bin: &'static str,
+        /// Register a marketplace from weft's source (`owner/repo[#ref]` or a git URL).
+        add: fn(source: &str) -> Vec<String>,
+        remove: fn(name: &str) -> Vec<String>,
+        install_steps: &'static str,
+    },
     Gui(&'static str),
 }
 

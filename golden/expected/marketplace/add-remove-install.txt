@@ -6,11 +6,12 @@ exit 0
 | Registering marketplace github:acme/tools:
 |   ok   Claude Code: claude plugin marketplace add acme/tools
 |   ok   Codex CLI: codex plugin marketplace add acme/tools
-|   app  Cursor: register in-app -> Settings -> Plugins -> Team Marketplaces -> Add Marketplace -> Import from Repo, pointing at acme/tools
+|   ok   Cursor: cursor-agent plugin marketplace add https://github.com/acme/tools.git
 |   ok   Copilot CLI: copilot plugin marketplace add acme/tools
 + home/.fake-harness.log
 | claude plugin marketplace add acme/tools
 | codex plugin marketplace add acme/tools
+| cursor-agent plugin marketplace add https://github.com/acme/tools.git
 | copilot plugin marketplace add acme/tools
 
 $ weft marketplace add ./local-mkt --target claude
@@ -21,6 +22,7 @@ exit 0
 ~ home/.fake-harness.log
 | claude plugin marketplace add acme/tools
 | codex plugin marketplace add acme/tools
+| cursor-agent plugin marketplace add https://github.com/acme/tools.git
 | copilot plugin marketplace add acme/tools
 | claude plugin marketplace add ./local-mkt
 
@@ -30,11 +32,12 @@ exit 0
 | Installing lint from acme-tools:
 |   ok   Claude Code: claude plugin install lint@acme-tools
 |   ok   Codex CLI: codex plugin add lint@acme-tools
-|   app  Cursor: install in-app -> Settings -> Plugins -> Team Marketplaces -> Add Marketplace -> Import from Repo
+|   app  Cursor: install in-app -> /plugins in cursor-agent, or Settings -> Plugins
 |   ok   Copilot CLI: copilot plugin install lint@acme-tools
 ~ home/.fake-harness.log
 | claude plugin marketplace add acme/tools
 | codex plugin marketplace add acme/tools
+| cursor-agent plugin marketplace add https://github.com/acme/tools.git
 | copilot plugin marketplace add acme/tools
 | claude plugin marketplace add ./local-mkt
 | claude plugin install lint@acme-tools
@@ -49,6 +52,7 @@ exit 0
 ~ home/.fake-harness.log
 | claude plugin marketplace add acme/tools
 | codex plugin marketplace add acme/tools
+| cursor-agent plugin marketplace add https://github.com/acme/tools.git
 | copilot plugin marketplace add acme/tools
 | claude plugin marketplace add ./local-mkt
 | claude plugin install lint@acme-tools
@@ -62,11 +66,12 @@ exit 0
 | Removing marketplace acme-tools:
 |   ok   Claude Code: claude plugin marketplace remove acme-tools
 |   ok   Codex CLI: codex plugin marketplace remove acme-tools
-|   app  Cursor: remove in-app -> Settings -> Plugins -> Team Marketplaces -> Add Marketplace -> Import from Repo
+|   ok   Cursor: cursor-agent plugin marketplace remove acme-tools
 |   ok   Copilot CLI: copilot plugin marketplace remove acme-tools
 ~ home/.fake-harness.log
 | claude plugin marketplace add acme/tools
 | codex plugin marketplace add acme/tools
+| cursor-agent plugin marketplace add https://github.com/acme/tools.git
 | copilot plugin marketplace add acme/tools
 | claude plugin marketplace add ./local-mkt
 | claude plugin install lint@acme-tools
@@ -75,4 +80,5 @@ exit 0
 | codex plugin add lint@acme-tools
 | claude plugin marketplace remove acme-tools
 | codex plugin marketplace remove acme-tools
+| cursor-agent plugin marketplace remove acme-tools
 | copilot plugin marketplace remove acme-tools

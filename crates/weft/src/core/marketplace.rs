@@ -116,6 +116,35 @@ pub fn dispatch(registry: &Registry, targets: &[String], action: &Action) -> Vec
                     message: Some(message),
                 });
             }
+            MarketplaceSupport::CliRegister {
+                bin,
+                add,
+                remove,
+                install_steps,
+            } => {
+                let args = match action {
+                    Action::Add(source) => add(normalize_source(source)),
+                    Action::Remove(name) => remove(name),
+                    Action::Install { .. } => {
+                        results.push(ActionResult {
+                            target: target.clone(),
+                            name,
+                            status: Status::Manual,
+                            command: None,
+                            message: Some(format!("install in-app -> {install_steps}")),
+                        });
+                        continue;
+                    }
+                };
+                let (status, message) = run_cli(bin, &args, None);
+                results.push(ActionResult {
+                    target: target.clone(),
+                    name,
+                    status,
+                    command: Some(command_line(bin, &args)),
+                    message,
+                });
+            }
             MarketplaceSupport::Cli(cli) => {
                 let args = match action {
                     Action::Add(source) => (cli.add_marketplace)(normalize_source(source)),

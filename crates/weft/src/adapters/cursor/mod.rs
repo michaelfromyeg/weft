@@ -30,13 +30,44 @@ impl Default for Cursor {
                 version_command: Some("cursor-agent --version"),
                 // The plugin marketplace shipped in the Cursor 2.x line.
                 range: ">=2.0.0 <3.0.0",
-                // Cursor has no headless marketplace command; registration is in-app.
-                marketplace: Some(MarketplaceSupport::Gui(
-                    "Settings -> Plugins -> Team Marketplaces -> Add Marketplace -> Import from Repo",
-                )),
+                // cursor-agent registers a user-scope marketplace from a git URL and
+                // removes it (2026.12.04); installing is in-app only.
+                marketplace: Some(MarketplaceSupport::CliRegister {
+                    bin: "cursor-agent",
+                    add: marketplace_add_args,
+                    remove: |name| {
+                        ["plugin", "marketplace", "remove", name]
+                            .map(String::from)
+                            .to_vec()
+                    },
+                    install_steps: "/plugins in cursor-agent, or Settings -> Plugins",
+                }),
             },
         }
     }
+}
+
+/// `cursor-agent plugin marketplace add` takes a git URL (it rejects a bare
+/// `owner/repo`) and the ref as `--git-ref`, so `owner/repo#ref` becomes
+/// `https://github.com/owner/repo.git --git-ref ref`.
+fn marketplace_add_args(source: &str) -> Vec<String> {
+    let (location, reference) = match source.split_once('#') {
+        Some((location, reference)) => (location, Some(reference)),
+        None => (source, None),
+    };
+    let is_owner_repo = !location.contains("://")
+        && !location.starts_with("git@")
+        && location.split('/').count() == 2;
+    let url = if is_owner_repo {
+        format!("https://github.com/{location}.git")
+    } else {
+        location.to_string()
+    };
+    let mut args = vec!["plugin".into(), "marketplace".into(), "add".into(), url];
+    if let Some(reference) = reference.filter(|r| !r.is_empty()) {
+        args.extend(["--git-ref".into(), reference.into()]);
+    }
+    args
 }
 
 /// Canonical hook groups as Cursor's plugin hooks: `{event: [{command, timeout?,
@@ -214,5 +245,38 @@ impl HarnessAdapter for Cursor {
 
     fn importer(&self) -> Option<crate::kit::import::Importer> {
         Some(import::import_cursor)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_github_source_with_a_ref_becomes_a_url_and_git_ref() {
+        assert_eq!(
+            marketplace_add_args("michaelfromyeg/weft#dogfood/cursor"),
+            vec![
+                "plugin",
+                "marketplace",
+                "add",
+                "https://github.com/michaelfromyeg/weft.git",
+                "--git-ref",
+                "dogfood/cursor"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_git_url_is_passed_as_is() {
+        assert_eq!(
+            marketplace_add_args("https://gitlab.example/acme/plugins.git"),
+            vec![
+                "plugin",
+                "marketplace",
+                "add",
+                "https://gitlab.example/acme/plugins.git"
+            ]
+        );
     }
 }

@@ -400,8 +400,13 @@ Verified for `settings` components. Local: Claude Code 2.1.332, Codex 0.174.0, p
   Installing a local plugin directory directly works but prints a deprecation warning
   ("Only plugin@marketplace installs will be supported in a future release").
   `copilot plugin uninstall <p>` takes the bare name.
-- Cursor (cursor-agent 2026.12.04): `agent plugin marketplace add` only takes a git URL,
-  and there is no `plugin install`. Cursor loads a user's local plugins from
+- Cursor (cursor-agent 2026.12.04): `agent plugin marketplace add <git URL> [--git-ref
+  <ref>]` registers a marketplace at user scope (checked on a real account with a
+  weft-built marketplace pushed to a branch); it rejects a bare `owner/repo` ("Expected:
+  github.com/owner/repo"). `marketplace update <name>` re-indexes and `marketplace
+  remove <name>` removes it. There is no `plugin install`: plugins install from
+  `/plugins` in interactive mode. `weft marketplace` drives add and remove and prints
+  the in-app step for install. Cursor loads a user's local plugins from
   `~/.cursor/plugins/local/<plugin>/` (`loadUserLocalPlugins` in the bundled JS), so weft
   copies them there. There's no project-level plugin directory.
 

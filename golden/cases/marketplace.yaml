@@ -1,5 +1,5 @@
 - name: add-remove-install
-  harnesses: [claude, codex, copilot]
+  harnesses: [claude, codex, copilot, cursor-agent]
   steps:
     - weft: marketplace add github:acme/tools
     - weft: marketplace add ./local-mkt --target claude

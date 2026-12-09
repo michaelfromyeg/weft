@@ -6,7 +6,7 @@ exit 0
 | Registering marketplace acme/tools:
 |   skip Claude Code: not installed
 |   skip Codex CLI: not installed
-|   app  Cursor: register in-app -> Settings -> Plugins -> Team Marketplaces -> Add Marketplace -> Import from Repo, pointing at acme/tools
+|   skip Cursor: not installed
 |   skip Copilot CLI: not installed
 
 $ weft marketplace add acme/tools --target opencode
