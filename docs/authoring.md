@@ -306,14 +306,18 @@ Each run loads only the component under test, and never touches your harness con
 | opencode | built plugin as its config dir, `OPENCODE_CONFIG_DIR`                |
 | codex    | `weft apply --scope project` into `~/.weft/eval/codex`               |
 
+A case whose prompt starts with `/` runs that command: Claude Code, Cursor and Copilot
+take `/name args` as the prompt, and OpenCode's driver passes it as `--command name`.
+Codex has no custom commands, so command evals are UNTESTED there.
+
 Codex has no per-run plugin flag, so it runs in a fixed directory, `~/.weft/eval/codex`,
 emptied before each run. It runs with `--trust` (which Codex saves to
 `~/.codex/config.toml` once, for that directory) and `--dangerously-bypass-hook-trust`,
 since Codex leaves an untrusted project's MCP servers and hooks off. OpenCode has no
 command hooks; hook evals are UNTESTED there.
 
-`fixtures/eval-probe` is a plugin whose skill, MCP server and hook each hold a value the
-model can only get by loading them; `weft eval fixtures/eval-probe` shows what each
+`fixtures/eval-probe` is a plugin whose skill, MCP server, hook, subagent and command
+each hold a value the model can only get by loading them; `weft eval fixtures/eval-probe` shows what each
 installed harness really loads.
 
 ## `weft.lock`

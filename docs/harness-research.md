@@ -448,4 +448,10 @@ logged-in CLIs, and nothing installed: Claude Code 2.1.332, Codex 0.175.0, curso
 - Copilot CLI doesn't run the hooks of a `--plugin-dir` that is inside the working
   directory (its skills and MCP servers still load).
 - `codex exec` waits on stdin unless it is closed.
+- Subagents from a `--plugin-dir` plugin answer in Claude Code, cursor-agent and Copilot
+  CLI, from `OPENCODE_CONFIG_DIR` in OpenCode, and from an applied
+  `.codex/agents/<name>.toml` in Codex (its trace shows a `collab_tool_call`).
+- Commands: `-p "/name"` runs a plugin command in Claude Code, cursor-agent and Copilot
+  CLI. `opencode run "/name"` is sent as plain text; `opencode run --command name` runs
+  it.
 

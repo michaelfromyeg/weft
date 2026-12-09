@@ -155,6 +155,9 @@ impl Driver {
     pub fn cannot_load(&self, kind: &str) -> Option<&'static str> {
         match (self.format, kind) {
             (Format::Opencode, "hook") => Some("OpenCode has no command hooks"),
+            (Format::Codex, "command") => {
+                Some("Codex has no custom commands since 0.118 (weft apply skips them)")
+            }
             _ => None,
         }
     }
@@ -193,7 +196,23 @@ impl Driver {
                 "stream-json",
             ],
             Format::Copilot => vec!["-p", prompt, "-s", "--allow-all"],
-            Format::Opencode => vec!["run", prompt, "--format", "json"],
+            // `opencode run` reads "/name" as plain text; a command runs with --command
+            // (OpenCode 1.19.6).
+            Format::Opencode => match prompt
+                .strip_prefix('/')
+                .and_then(|p| p.split_whitespace().next())
+            {
+                Some(command) => {
+                    let rest = prompt[1 + command.len()..].trim_start();
+                    let mut args = vec!["run", "--command", command];
+                    if !rest.is_empty() {
+                        args.push(rest);
+                    }
+                    args.extend(["--format", "json"]);
+                    args
+                }
+                None => vec!["run", prompt, "--format", "json"],
+            },
         };
         if let (Load::PluginDir, Some(root)) = (self.load, &loaded.plugin_root) {
             args.extend(["--plugin-dir", root.as_str()]);
@@ -495,6 +514,45 @@ mod tests {
         assert_eq!(
             (codex.cannot_load("mcp"), codex.cannot_load("hook")),
             (None, None)
+        );
+    }
+
+    #[test]
+    fn an_opencode_slash_prompt_runs_the_command() {
+        let opencode = driver_for("opencode").unwrap();
+
+        let args = opencode.args("/greet Ada Lovelace", &Loaded::default());
+
+        assert_eq!(
+            args,
+            vec![
+                "run",
+                "--command",
+                "greet",
+                "Ada Lovelace",
+                "--format",
+                "json"
+            ]
+        );
+    }
+
+    #[test]
+    fn an_opencode_prompt_without_a_slash_is_a_message() {
+        let opencode = driver_for("opencode").unwrap();
+
+        let args = opencode.args("Say hi.", &Loaded::default());
+
+        assert_eq!(args, vec!["run", "Say hi.", "--format", "json"]);
+    }
+
+    #[test]
+    fn codex_reports_commands_untested() {
+        let codex = driver_for("codex").unwrap();
+
+        assert!(
+            codex
+                .cannot_load("command")
+                .is_some_and(|r| r.contains("0.118"))
         );
     }
 

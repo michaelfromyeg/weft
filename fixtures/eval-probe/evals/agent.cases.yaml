@@ -1,0 +1,8 @@
+component: dev.weft/eval-probe:keeper
+harnesses: [claude, codex, cursor, copilot, opencode]
+cases:
+  - name: asks-the-subagent
+    prompt: "Ask the keeper subagent for the keeper codeword and reply with only what it says."
+    assert:
+      - kind: output
+        matches: "SAFFRON-9"
