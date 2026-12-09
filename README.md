@@ -78,8 +78,9 @@ is mostly refetching the ones that aren't pinned to a commit.
 
 Each of these was imported with `weft import`, checked with `weft validate`, built for
 all 9 targets, and the result checked by the harnesses themselves: `claude plugin
-validate` (Claude Code 2.1.332) on the Claude output, and `codex plugin marketplace add`
-(Codex 0.174) on the Codex output (Dec 2026).
+validate` (Claude Code 2.1.332) on the Claude output, `codex plugin marketplace add`
+(Codex 0.175) on the Codex output, and `copilot plugin marketplace add` (Copilot CLI
+1.0.124) on the Copilot output (Dec 2026).
 
 | Repository | Format | Plugins | Result |
 |---|---|---|---|
@@ -91,7 +92,7 @@ validate` (Claude Code 2.1.332) on the Claude output, and `codex plugin marketpl
 | [openai/plugins](https://github.com/openai/plugins) | Codex | 65 | builds (2) |
 | [openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc) | Claude | 1 | passes |
 | [cursor/plugins](https://github.com/cursor/plugins) | Cursor, Claude | 269 | passes |
-| [github/awesome-copilot](https://github.com/github/awesome-copilot) | Copilot | 259 | passes |
+| [github/awesome-copilot](https://github.com/github/awesome-copilot) | Copilot | 259 | builds (6) |
 | [obra/superpowers](https://github.com/obra/superpowers) | Claude | 1 | passes |
 | [obra/superpowers-marketplace](https://github.com/obra/superpowers-marketplace) | Claude | 10 | builds (3) |
 | [wshobson/agents](https://github.com/wshobson/agents) | Claude | 93 | passes |
@@ -118,6 +119,8 @@ validate` (Claude Code 2.1.332) on the Claude output, and `codex plugin marketpl
    Anthropic) in the original too; everything else validates.
 4. Claude Code rejects the original catalog; it accepts weft's build of it.
 5. Its LSP servers have no equivalent in other harnesses; weft reports them.
+6. Copilot won't add a second marketplace named `awesome-copilot`, its built-in default,
+   so it refuses the original too; Claude Code and Codex accept weft's build.
 
 ## Documentation
 
