@@ -274,6 +274,19 @@ fn command_skill(ctx: &PluginCtx, reference: &str, leaf: &str) -> Result<Vec<Art
     )])
 }
 
+/// A hook command that reads `CLAUDE_PROJECT_DIR`, which Claude Code, Cursor and Copilot
+/// set and Antigravity doesn't: agy runs hooks in the plugin's directory and passes the
+/// project only as `cwd` in the JSON on stdin (agy 1.5.27). The command first exports
+/// that `cwd`, then gets the same input on its own stdin.
+fn with_project_dir(command: &str) -> String {
+    if !command.contains("CLAUDE_PROJECT_DIR") {
+        return command.to_string();
+    }
+    format!(
+        r#"input=$(cat); export CLAUDE_PROJECT_DIR="$(printf '%s' "$input" | sed -n 's/.*"cwd": *"\([^"]*\)".*/\1/p')"; printf '%s' "$input" | {{ {command}; }}"#
+    )
+}
+
 /// The plugin's hooks as Antigravity's `hooks.json`: one group named after the plugin,
 /// tool events as matcher groups with Antigravity's tool names, the others as flat
 /// handler lists. Events Antigravity lacks are left out with a warning.
@@ -295,9 +308,10 @@ fn hooks(plugin: &str, ctx: &PluginCtx) -> Result<Option<Artifact>> {
             .unwrap_or_default();
         for handler in &mut handlers {
             if let Some(Value::String(c)) = handler.get_mut("command") {
-                *c = c
-                    .replace("${CLAUDE_PLUGIN_ROOT}", ".")
-                    .replace("$CLAUDE_PLUGIN_ROOT", ".");
+                *c = with_project_dir(
+                    &c.replace("${CLAUDE_PLUGIN_ROOT}", ".")
+                        .replace("$CLAUDE_PLUGIN_ROOT", "."),
+                );
             }
         }
         let list = events
@@ -584,6 +598,44 @@ mod tests {
             entry["variables"],
             json!([{ "name": "API_TOKEN", "title": "API_TOKEN" }])
         );
+    }
+
+    #[test]
+    fn a_hook_reading_the_project_dir_gets_it_from_stdin() {
+        let command = with_project_dir("touch \"$CLAUDE_PROJECT_DIR/x\"");
+
+        let out = std::process::Command::new("sh")
+            .args(["-c", &format!("cd /tmp && {command} && echo ok")])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .and_then(|mut child| {
+                use std::io::Write;
+                let dir = crate::core::fsx::mkdtemp(&crate::path::join2(
+                    &crate::core::fsx::tmpdir(),
+                    "weft-agy-hook-",
+                ))
+                .unwrap();
+                write!(
+                    child.stdin.take().unwrap(),
+                    r#"{{"cwd":"{dir}","hookEventName":"SessionStart"}}"#
+                )?;
+                let output = child.wait_with_output()?;
+                let created = std::path::Path::new(&dir).join("x").exists();
+                let _ = std::fs::remove_dir_all(&dir);
+                Ok((
+                    String::from_utf8_lossy(&output.stdout).trim().to_string(),
+                    created,
+                ))
+            })
+            .unwrap();
+
+        assert_eq!(out, ("ok".to_string(), true));
+    }
+
+    #[test]
+    fn a_hook_without_the_project_dir_is_unchanged() {
+        assert_eq!(with_project_dir("./scripts/check.sh"), "./scripts/check.sh");
     }
 
     #[test]

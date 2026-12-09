@@ -32,6 +32,7 @@ enum Format {
     Cursor,
     Copilot,
     Opencode,
+    Antigravity,
 }
 
 /// How a run gets the plugin under evaluation, without installing it into the user's
@@ -50,6 +51,9 @@ pub enum Load {
     /// project's MCP servers and hooks off and saves `--trust` to its config, so the
     /// directory is fixed: one trust entry, not one per run.
     ProjectConfig,
+    /// Copy the built plugin into this directory of the scratch project, which the
+    /// harness loads workspace plugins from (agy 1.5.27: `.agents/plugins`).
+    ProjectPlugins(&'static str),
 }
 
 /// A harness CLI weft knows how to run headlessly.
@@ -99,6 +103,12 @@ const DRIVERS: &[Driver] = &[
         binary: "copilot",
         load: Load::PluginDir,
         format: Format::Copilot,
+    },
+    Driver {
+        target: "antigravity",
+        binary: "agy",
+        load: Load::ProjectPlugins(".agents/plugins"),
+        format: Format::Antigravity,
     },
     Driver {
         target: "opencode",
@@ -198,6 +208,13 @@ impl Driver {
                 "stream-json",
             ],
             Format::Copilot => vec!["-p", prompt, "-s", "--allow-all"],
+            Format::Antigravity => vec![
+                "-p",
+                prompt,
+                "--output-format",
+                "stream-json",
+                "--dangerously-skip-permissions",
+            ],
             // `opencode run` reads "/name" as plain text; a command runs with --command
             // (OpenCode 1.19.6).
             Format::Opencode => match prompt
@@ -239,6 +256,7 @@ impl Driver {
             Format::Codex => parse_codex_stream(&stdout)?,
             Format::Cursor => parse_cursor_stream(&stdout)?,
             Format::Opencode => parse_opencode_stream(&stdout)?,
+            Format::Antigravity => parse_agy_stream(&stdout)?,
             // Copilot's `-p` mode has no structured trace, only the final text.
             Format::Copilot => {
                 return Ok(Transcript {
@@ -409,6 +427,48 @@ fn parse_cursor_stream(raw: &str) -> Parsed {
     Ok((final_text, tool_calls))
 }
 
+/// agy `-p --output-format stream-json` (1.5.27): each finished step is a
+/// `step_update` with `state: DONE`; a `tool` or `subagent` step names its tool
+/// (`invoke_subagent` for a subagent), an MCP call is `call_mcp_tool` with its server
+/// and tool, recorded as `mcp_<server>_<tool>`; the final text is the `result` event's
+/// `response`.
+fn parse_agy_stream(raw: &str) -> Parsed {
+    let mut tool_calls = Vec::new();
+    let mut final_text = String::new();
+    for evt in parse_lines(raw)? {
+        if let Some(response) = evt.pointer("/result/response").and_then(Value::as_str) {
+            final_text = response.trim().to_string();
+            continue;
+        }
+        let Some(step) = evt.get("step_update") else {
+            continue;
+        };
+        let done = step.get("state").and_then(Value::as_str) == Some("DONE");
+        let kind = step.get("step_type").and_then(Value::as_str).unwrap_or("");
+        if !done || !matches!(kind, "tool" | "subagent") {
+            continue;
+        }
+        let tool = step
+            .get("tool_name")
+            .and_then(Value::as_str)
+            .unwrap_or("tool");
+        let params = step.pointer("/tool_info/parameters");
+        let mcp = params.and_then(|p| {
+            Some(format!(
+                "mcp_{}_{}",
+                p.get("ServerName")?.as_str()?,
+                p.get("ToolName")?.as_str()?
+            ))
+        });
+        let name = match (tool, mcp) {
+            ("call_mcp_tool", Some(mcp)) => mcp,
+            _ => tool.to_string(),
+        };
+        tool_calls.push(ToolCall { name });
+    }
+    Ok((final_text, tool_calls))
+}
+
 /// OpenCode `run --format json`: tool calls are `tool_use` events carrying a tool
 /// part; the final text is every `text` event's text, concatenated.
 fn parse_opencode_stream(raw: &str) -> Parsed {
@@ -468,6 +528,34 @@ mod tests {
             vec![ToolCall {
                 name: "collab_tool_call".into()
             }]
+        );
+    }
+
+    #[test]
+    fn an_agy_stream_names_mcp_and_subagent_calls() {
+        let raw = [
+            r#"{"event":"step_update","step_update":{"state":"ACTIVE","step_type":"tool","tool_name":"call_mcp_tool"}}"#,
+            r#"{"event":"step_update","step_update":{"state":"DONE","step_type":"tool","tool_name":"call_mcp_tool","tool_info":{"name":"call_mcp_tool","parameters":{"ServerName":"probe_vault","ToolName":"codeword"}}}}"#,
+            r#"{"event":"step_update","step_update":{"state":"DONE","step_type":"subagent","tool_name":"invoke_subagent"}}"#,
+            r#"{"event":"result","result":{"status":"SUCCESS","response":"VAULT-1\n"}}"#,
+        ]
+        .join("\n");
+
+        let parsed = parse_agy_stream(&raw).unwrap();
+
+        assert_eq!(
+            parsed,
+            (
+                "VAULT-1".to_string(),
+                vec![
+                    ToolCall {
+                        name: "mcp_probe_vault_codeword".into()
+                    },
+                    ToolCall {
+                        name: "invoke_subagent".into()
+                    },
+                ]
+            )
         );
     }
 

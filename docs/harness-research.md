@@ -512,7 +512,15 @@ subagents), `agy plugin validate`, and `agy changelog`. weft's output is checked
   a server-side flag). `agy plugin install <dir>` copies to
   `~/.gemini/config/plugins/<name>/`, and agy lists a plugin placed there directly the
   same way (`agy plugin list`, no sign-in needed).
-- Unverified: weft runs an MCP command inside the plugin as `./<path>` with
-  `cwd: ${PLUGIN_ROOT}`. The validator doesn't check commands, and agy wasn't signed
-  in, so whether that resolves at runtime is untested.
+- Verified live (agy 1.5.27, signed in): a plugin in a project's `.agents/plugins/<name>`
+  loads for `agy -p` in that project, with its skills, MCP servers, subagents, command
+  skills (`/name` runs one) and hooks. An MCP command inside the plugin runs as
+  `./<path>` with `cwd: ${PLUGIN_ROOT}`. Hooks run with `PWD` and `PLUGIN_ROOT` set to
+  the plugin directory and no project variable; the project is `cwd` in the stdin JSON,
+  so weft exports it as `CLAUDE_PROJECT_DIR` for a hook that reads it.
+- `agy -p --output-format stream-json`: `step_update` events (`state` ACTIVE/DONE,
+  `step_type` tool | subagent | agent_response, `tool_name`; an MCP call is
+  `call_mcp_tool` with `ServerName` and `ToolName`; a subagent is `invoke_subagent`),
+  then a `result` event with `response`. The validator doesn't check that a command
+  exists.
 

@@ -294,7 +294,9 @@ Evals work for every component kind, in one of two ways:
   behind with `verify` (exit 0 = pass) and an empty `assert: []`. Have the hook write under
   `"${CLAUDE_PROJECT_DIR:-$PWD}"`: Cursor and Copilot run plugin hooks from the plugin's
   own directory and set `CLAUDE_PROJECT_DIR` to the project; Codex sets no such variable
-  but runs hooks in the project.
+  but runs hooks in the project. Antigravity runs hooks in the plugin's directory with no
+  project variable, so weft's Antigravity build sets `CLAUDE_PROJECT_DIR` for a hook
+  that reads it.
 
 Each run loads only the component under test, and never touches your harness config:
 
@@ -304,6 +306,7 @@ Each run loads only the component under test, and never touches your harness con
 | cursor   | built plugin, `--plugin-dir` (with `--approve-mcps`)                 |
 | copilot  | built plugin, `--plugin-dir`                                         |
 | opencode | built plugin as its config dir, `OPENCODE_CONFIG_DIR`                |
+| antigravity | built plugin in the scratch project's `.agents/plugins/`          |
 | codex    | `weft apply --scope project` into `~/.weft/eval/codex`               |
 
 A case whose prompt starts with `/` runs that command: Claude Code, Cursor and Copilot

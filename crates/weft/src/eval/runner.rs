@@ -278,8 +278,14 @@ pub(super) fn load_into_scratch(
     let out = path::join2(scratch, "build");
     write_planned(&plan_build(&mut result, &out, false)).map_err(|e| Error::msg(e.to_string()))?;
     let name = &result.fb.plugin.name;
+    let plugin_root = path::join(&[out.as_str(), driver.target, "plugins", name]);
+    if let Load::ProjectPlugins(dir) = driver.load {
+        let dest = path::join(&[project.as_str(), dir, name]);
+        fsx::copy_tree(&plugin_root, &dest, &|_| true).map_err(|e| Error::msg(e.to_string()))?;
+        return Ok((Loaded::default(), project));
+    }
     let loaded = Loaded {
-        plugin_root: Some(path::join(&[out.as_str(), driver.target, "plugins", name])),
+        plugin_root: Some(plugin_root),
         dir_lock: None,
     };
     Ok((loaded, project))
