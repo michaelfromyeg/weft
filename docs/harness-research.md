@@ -126,7 +126,9 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   ref?, sha?}`, or `{source:"git-subdir", url, path, ref?, sha?}` (path resolves from the
   repo root and is REQUIRED for git-subdir: an entry without it is silently dropped,
   confirmed with `codex plugin list` on 0.174). 0.143 added `{source:"npm", package,
-  version?, registry?}`. `policy.installation`:
+  version?, registry?}` and a plain-string local path. `weft import --from codex` reads
+  all of these except an npm `registry` (weft fetches from the public registry only).
+  `policy.installation`:
   AVAILABLE|INSTALLED_BY_DEFAULT|NOT_AVAILABLE; `policy.authentication`: ON_INSTALL|ON_USE;
   `category` required. Register a repo: `codex plugin marketplace add owner/repo` (or in-session
   `/plugin marketplace add owner/repo`). CONFIRMED against AnswerDotAI/codex-plugins + the official

@@ -22,15 +22,29 @@ static GITHUB_URL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"github\.com/([^/]+)/([^\n\r\x{2028}\x{2029}]+?)(?:\.git)?$").unwrap()
 });
 
-/// Where a Codex marketplace entry's `source` object points, `None` when a field it
-/// needs is missing.
+/// Where a Codex marketplace entry's `source` points, `None` when a field it needs is
+/// missing or weft can't fetch it. Codex 0.175 (core-plugins/src/marketplace.rs) takes a
+/// plain local path, or an object: `local`, `url` / `git-subdir` (with `ref` or `sha`;
+/// the sha wins), or `npm` (`package`, `version`, `registry`).
 fn plugin_source(source: Option<&Value>) -> Option<PluginSource> {
+    if let Some(Value::String(path)) = source {
+        return (!path.is_empty()).then(|| PluginSource::Local(path.clone()));
+    }
     let text = |key| match js::prop(source, key) {
         Some(Value::String(s)) if !s.is_empty() => Some(s.as_str()),
         _ => None,
     };
     match text("source")? {
         "local" => Some(PluginSource::Local(text("path")?.to_string())),
+        // weft fetches from the public registry only.
+        "npm" if text("registry").is_some() => None,
+        "npm" => {
+            let package = text("package")?;
+            Some(PluginSource::Remote(match text("version") {
+                Some(version) => format!("npm:{package}@{version}"),
+                None => format!("npm:{package}"),
+            }))
+        }
         // A whole repository; openai/plugins lists two this way (Dec 2026).
         "git-subdir" | "url" => {
             let url = text("url")?;
@@ -42,7 +56,7 @@ fn plugin_source(source: Option<&Value>) -> Option<PluginSource> {
             if let Some(sub) = text("path") {
                 out.push_str(&format!("//{}", sub.strip_prefix("./").unwrap_or(sub)));
             }
-            if let Some(reference) = text("ref") {
+            if let Some(reference) = text("sha").or_else(|| text("ref")) {
                 out.push_str(&format!("#{reference}"));
             }
             Some(PluginSource::Remote(out))
@@ -338,6 +352,44 @@ mod tests {
         assert_eq!(
             servers,
             vec![("b".to_string(), json!({ "command": "node" }))]
+        );
+    }
+
+    #[test]
+    fn a_plain_string_source_is_a_local_path() {
+        assert_eq!(
+            plugin_source(Some(&json!("./plugins/x"))),
+            Some(PluginSource::Local("./plugins/x".into()))
+        );
+    }
+
+    #[test]
+    fn an_npm_source_keeps_its_version() {
+        assert_eq!(
+            plugin_source(Some(
+                &json!({ "source": "npm", "package": "@acme/tools", "version": "1.2.0" })
+            )),
+            Some(PluginSource::Remote("npm:@acme/tools@1.2.0".into()))
+        );
+    }
+
+    #[test]
+    fn an_npm_source_from_another_registry_is_undetermined() {
+        assert_eq!(
+            plugin_source(Some(
+                &json!({ "source": "npm", "package": "x", "registry": "https://npm.acme" })
+            )),
+            None
+        );
+    }
+
+    #[test]
+    fn a_sha_wins_over_a_ref() {
+        assert_eq!(
+            plugin_source(Some(&json!({
+                "source": "url", "url": "https://github.com/acme/tools.git", "ref": "main", "sha": "abc123"
+            }))),
+            Some(PluginSource::Remote("github:acme/tools#abc123".into()))
         );
     }
 
