@@ -253,15 +253,11 @@ impl HarnessAdapter for Copilot {
             |groups| copilot_events(groups, ctx),
             &[("version", json!(1))],
         )?;
+        // Copilot sets CLAUDE_PLUGIN_ROOT (and COPILOT_PLUGIN_ROOT, PLUGIN_ROOT) for a
+        // plugin's hooks, and expands ${CLAUDE_PLUGIN_ROOT} in its MCP server args
+        // (Copilot CLI 1.0.124; docs/harness-research.md).
         if hooks.is_some() {
             manifest.insert("hooks".into(), "./hooks/hooks.json".into());
-            if ctx
-                .hook_groups()?
-                .iter()
-                .any(|(_, g)| crate::json::to_js_string(g).contains("CLAUDE_PLUGIN_ROOT"))
-            {
-                ctx.warn("a hook command uses ${CLAUDE_PLUGIN_ROOT}, and Copilot's docs don't say whether its plugin hooks set it");
-            }
         }
         let mut artifacts = vec![Artifact::new(
             "plugin.json",
