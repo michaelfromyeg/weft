@@ -45,9 +45,10 @@ pub enum Load {
     /// Point this environment variable at the built plugin's directory, which the
     /// harness reads as a config directory (OpenCode 1.19: `OPENCODE_CONFIG_DIR`).
     ConfigDirEnv(&'static str),
-    /// Apply the plugin as project config in the scratch directory (Codex 0.175, which
-    /// has no per-run plugin flag). An untrusted project's MCP servers and hooks stay
-    /// off, so only skills are exercised.
+    /// Apply the plugin as project config in a fixed directory, `<weft home>/eval/<target>`
+    /// (Codex 0.175, which has no per-run plugin flag). Codex leaves an untrusted
+    /// project's MCP servers and hooks off and saves `--trust` to its config, so the
+    /// directory is fixed: one trust entry, not one per run.
     ProjectConfig,
 }
 
@@ -152,11 +153,8 @@ impl Driver {
 
     /// Why this harness can't load a component of `kind` for an eval run, if it can't.
     pub fn cannot_load(&self, kind: &str) -> Option<&'static str> {
-        match (self.load, self.format, kind) {
-            (Load::ProjectConfig, _, "mcp" | "hook") => Some(
-                "Codex leaves an untrusted project's MCP servers and hooks off, and trusting the eval's scratch project would save it to ~/.codex/config.toml",
-            ),
-            (_, Format::Opencode, "hook") => Some("OpenCode has no command hooks"),
+        match (self.format, kind) {
+            (Format::Opencode, "hook") => Some("OpenCode has no command hooks"),
             _ => None,
         }
     }
@@ -175,10 +173,15 @@ impl Driver {
                 "--allowedTools",
                 &allowed,
             ],
+            // --trust turns on the project's MCP servers (saved once for the fixed eval
+            // directory); hooks also need per-hook trust, bypassed for this run.
             Format::Codex => vec![
                 "exec",
                 "--json",
                 "--dangerously-bypass-approvals-and-sandbox",
+                "--trust",
+                "--dangerously-bypass-hook-trust",
+                "--skip-git-repo-check",
                 prompt,
             ],
             Format::Cursor => vec![
@@ -486,21 +489,13 @@ mod tests {
     }
 
     #[test]
-    fn codex_reports_mcp_servers_untested() {
+    fn codex_can_load_mcp_servers_and_hooks() {
         let codex = driver_for("codex").unwrap();
 
-        assert!(
-            codex
-                .cannot_load("mcp")
-                .is_some_and(|r| r.contains("untrusted"))
+        assert_eq!(
+            (codex.cannot_load("mcp"), codex.cannot_load("hook")),
+            (None, None)
         );
-    }
-
-    #[test]
-    fn codex_can_load_a_skill() {
-        let codex = driver_for("codex").unwrap();
-
-        assert_eq!(codex.cannot_load("skill"), None);
     }
 
     #[test]

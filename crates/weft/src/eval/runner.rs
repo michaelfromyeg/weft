@@ -246,12 +246,15 @@ pub(super) fn load_into_scratch(
     registry: &Registry,
     scratch: &str,
 ) -> crate::core::diagnostics::Result<(Loaded, String)> {
-    let project = path::join2(scratch, "project");
-    std::fs::create_dir_all(&project).map_err(|e| Error::msg(e.to_string()))?;
     if driver.load == Load::ProjectConfig {
+        let project = path::join(&[crate::core::home().as_str(), ".weft", "eval", driver.target]);
+        let _ = std::fs::remove_dir_all(&project);
+        std::fs::create_dir_all(&project).map_err(|e| Error::msg(e.to_string()))?;
         apply_to_scratch(plugin_dir, component_leaf, driver.target, &project)?;
         return Ok((Loaded::default(), project));
     }
+    let project = path::join2(scratch, "project");
+    std::fs::create_dir_all(&project).map_err(|e| Error::msg(e.to_string()))?;
     let (fb, _) = load_resolved(plugin_dir)?;
     let mut result = compile(
         fb,
