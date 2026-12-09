@@ -16,8 +16,9 @@ use super::{OPENCODE_CLI_RANGE, OPENCODE_CLI_VERSION_COMMAND};
 use crate::core::diagnostics::{Error, Result};
 use crate::kit::HarnessCompat;
 use crate::kit::config::{
-    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement, key,
-    place_agents_md, place_in_ignored_project_files, place_tree, read_mcp_server, skip,
+    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
+    entries_for, key, permission_mode, place_agents_md, place_in_ignored_project_files, place_tree,
+    read_mcp_server, read_settings, rules, skip, unsupported_env_and_attribution,
 };
 use crate::kit::frontmatter;
 use crate::schema::Component;
@@ -62,6 +63,149 @@ fn opencode_markdown(md: &str, reference: &str, subagent: bool) -> Result<Vec<u8
         data.insert("mode".into(), "subagent".into());
     }
     Ok(frontmatter::render(&Value::Object(data), &fm.body).into_bytes())
+}
+
+/// OpenCode 1.x ("V1") settings, in the `opencode.json` weft owns. OpenCode 1.19.6
+/// rejects the `permissions` rule list its current docs describe (that is opencode2);
+/// it reads `permission` (packages/core/src/v1/config/permission.ts at v1.19.6):
+/// - `permission.<tool>`: an action (allow | ask | deny), or `{pattern: action}`.
+///   Rules apply in key order and the last match wins; `*` and `?` are wildcards in
+///   both the tool and the pattern, and `"git diff *"` also matches `git diff`.
+/// - `bash` patterns match the command; `read` and `edit` (edit, write, patch)
+///   patterns match the path relative to the project's git worktree
+///   (packages/opencode/src/tool/{read,edit,write}.ts); an MCP tool is
+///   `<server>_<tool>`; `webfetch` takes an action only, with no domain.
+/// - `model`: "provider/model".
+///
+/// The permission object is written whole, so its key order (the rule order) is
+/// weft's: the mode first, then allow, ask and deny rules, so a deny wins.
+fn opencode_settings(settings: &Value, file: &str) -> Vec<PlaceResult> {
+    let mut out = Vec::new();
+    let mut permission: Map<String, Value> = Map::new();
+    let add = |permission: &mut Map<String, Value>, tool: &str, pattern: &str, action: &str| {
+        if pattern == "*" && !permission.contains_key(tool) {
+            permission.insert(tool.into(), action.into());
+            return;
+        }
+        let entry = permission
+            .entry(tool.to_string())
+            .or_insert_with(|| Value::Object(Map::new()));
+        if let Value::String(existing) = entry {
+            let existing = existing.clone();
+            *entry = Value::Object(Map::from_iter([("*".to_string(), existing.into())]));
+        }
+        if let Value::Object(patterns) = entry {
+            patterns.insert(pattern.into(), action.into());
+        }
+    };
+    if let Some(mode) = permission_mode(settings) {
+        // OpenCode allows every tool by default. Asking keeps reads free, as the other
+        // harnesses' ask modes do.
+        let base: &[(&str, &str)] = match mode {
+            "ask" => &[
+                ("*", "ask"),
+                ("read", "allow"),
+                ("glob", "allow"),
+                ("grep", "allow"),
+                ("list", "allow"),
+            ],
+            "accept-edits" => &[
+                ("*", "ask"),
+                ("read", "allow"),
+                ("glob", "allow"),
+                ("grep", "allow"),
+                ("list", "allow"),
+                ("edit", "allow"),
+            ],
+            "bypass" => &[("*", "allow")],
+            _ => &[],
+        };
+        if base.is_empty() {
+            out.push(skip(format!(
+                "permissions.mode {mode}: OpenCode has no reviewer mode"
+            )));
+        }
+        for (tool, action) in base {
+            add(&mut permission, tool, "*", action);
+        }
+    }
+    for list in ["allow", "ask", "deny"] {
+        for rule in rules(settings, list) {
+            match opencode_rule(rule) {
+                Ok((tool, pattern)) => add(&mut permission, &tool, &pattern, list),
+                Err(reason) => out.push(skip(format!(
+                    "permissions.{list} {}: {reason}",
+                    crate::json::to_js_string(rule)
+                ))),
+            }
+        }
+    }
+    if !permission.is_empty() {
+        out.push(PlaceResult::Place(Placement::entry(
+            file,
+            ConfigFormat::Json,
+            key(&["permission"]),
+            Value::Object(permission),
+        )));
+    }
+    match settings
+        .get("model")
+        .and_then(|m| m.get("opencode"))
+        .and_then(Value::as_str)
+    {
+        Some(model) if model.contains('/') => out.push(PlaceResult::Place(Placement::entry(
+            file,
+            ConfigFormat::Json,
+            key(&["model"]),
+            model.into(),
+        ))),
+        Some(model) if !model.is_empty() => out.push(skip(format!(
+            "model.opencode {model}: write it as provider/model"
+        ))),
+        _ => {}
+    }
+    if settings
+        .get("effort")
+        .is_some_and(|e| crate::js::truthy(Some(e)))
+    {
+        out.push(skip(
+            "effort: OpenCode sets reasoning effort per model variant, not as one setting",
+        ));
+    }
+    out.extend(unsupported_env_and_attribution(settings, "OpenCode"));
+    out.extend(entries_for(
+        file,
+        ConfigFormat::Json,
+        &[],
+        settings.get("passthrough").and_then(|p| p.get("opencode")),
+    ));
+    out
+}
+
+/// One rule as OpenCode's (tool, pattern), or why it has none. OpenCode matches a path
+/// relative to the project, as weft's path rules are, so `./.env` is `.env`; an
+/// absolute or home path can't be matched that way.
+fn opencode_rule(rule: &Value) -> std::result::Result<(String, String), &'static str> {
+    let text = |k: &str| rule.get(k).and_then(Value::as_str);
+    if let Some(shell) = text("shell") {
+        return Ok(("bash".into(), format!("{shell} *")));
+    }
+    if let Some(mcp) = text("mcp") {
+        let (server, tool) = mcp.split_once('/').unwrap_or((mcp, "*"));
+        return Ok((format!("{server}_{tool}"), "*".into()));
+    }
+    if text("fetch").is_some() {
+        return Err("OpenCode's webfetch permission can't name a domain");
+    }
+    let (tool, path) = match (text("read"), text("edit")) {
+        (Some(p), _) => ("read", p),
+        (_, Some(p)) => ("edit", p),
+        _ => return Err("OpenCode has no equivalent rule"),
+    };
+    if path.starts_with('/') || path.starts_with('~') {
+        return Err("OpenCode matches paths relative to the project, not absolute ones");
+    }
+    Ok((tool.into(), path.trim_start_matches("./").into()))
 }
 
 pub struct OpencodeConfig {
@@ -139,7 +283,13 @@ impl ConfigAdapter for OpencodeConfig {
             "hook" => Ok(vec![skip(
                 "OpenCode has no command hooks (its plugins are JavaScript modules)",
             )]),
-            "settings" => Ok(vec![skip("OpenCode settings aren't mapped yet")]),
+            "settings" => {
+                let file = match ctx.scope {
+                    ApplyScope::User => ".config/opencode/opencode.json",
+                    _ => "opencode.json",
+                };
+                Ok(opencode_settings(&read_settings(ctx, reference)?, file))
+            }
             _ => Ok(Vec::new()),
         }
     }
@@ -187,6 +337,101 @@ mod tests {
                 "headers": { "Authorization": "Bearer x" },
                 "enabled": true
             })
+        );
+    }
+
+    /// The value weft sets at `key`, and every skip reason.
+    fn placed(results: &[PlaceResult], key: &str) -> Option<Value> {
+        results.iter().find_map(|r| match r {
+            PlaceResult::Place(Placement {
+                owned: crate::kit::config::Owned::Entry { key: k, value, .. },
+                ..
+            }) if k.join(".") == key => Some(value.clone()),
+            _ => None,
+        })
+    }
+
+    fn skips(results: &[PlaceResult]) -> Vec<String> {
+        results
+            .iter()
+            .filter_map(|r| match r {
+                PlaceResult::Skip(reason) => Some(reason.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn accept_edits_with_rules_orders_the_mode_first_and_deny_last() {
+        let settings = json!({
+            "permissions": {
+                "mode": "accept-edits",
+                "allow": [{ "shell": "git diff" }, { "mcp": "github/get_issue" }],
+                "ask": [{ "shell": "git push" }],
+                "deny": [{ "read": "./.env" }, { "shell": "git diff" }]
+            }
+        });
+
+        let results = opencode_settings(&settings, "opencode.json");
+
+        assert_eq!(
+            crate::json::to_js_string(&placed(&results, "permission").unwrap()),
+            r#"{"*":"ask","read":{"*":"allow",".env":"deny"},"glob":"allow","grep":"allow","list":"allow","edit":"allow","bash":{"git diff *":"deny","git push *":"ask"},"github_get_issue":"allow"}"#
+        );
+    }
+
+    #[test]
+    fn a_path_rule_is_relative_to_the_project() {
+        let settings = json!({ "permissions": { "allow": [{ "edit": "./src/**" }] } });
+
+        let results = opencode_settings(&settings, "opencode.json");
+
+        assert_eq!(
+            placed(&results, "permission"),
+            Some(json!({ "edit": { "src/**": "allow" } }))
+        );
+    }
+
+    #[test]
+    fn an_absolute_path_rule_is_skipped() {
+        let settings = json!({ "permissions": { "deny": [{ "read": "/etc/hosts" }] } });
+
+        let results = opencode_settings(&settings, "opencode.json");
+
+        assert_eq!(
+            skips(&results),
+            vec![
+                r#"permissions.deny {"read":"/etc/hosts"}: OpenCode matches paths relative to the project, not absolute ones"#
+            ]
+        );
+    }
+
+    #[test]
+    fn a_domain_rule_and_the_auto_mode_are_skipped() {
+        let settings = json!({
+            "permissions": { "mode": "auto", "deny": [{ "fetch": "example.com" }] }
+        });
+
+        let results = opencode_settings(&settings, "opencode.json");
+
+        assert_eq!(
+            skips(&results),
+            vec![
+                "permissions.mode auto: OpenCode has no reviewer mode",
+                r#"permissions.deny {"fetch":"example.com"}: OpenCode's webfetch permission can't name a domain"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn the_model_is_written_as_provider_slash_model() {
+        let settings = json!({ "model": { "opencode": "anthropic/claude-sonnet-5-5" } });
+
+        let results = opencode_settings(&settings, "opencode.json");
+
+        assert_eq!(
+            placed(&results, "model"),
+            Some(json!("anthropic/claude-sonnet-5-5"))
         );
     }
 

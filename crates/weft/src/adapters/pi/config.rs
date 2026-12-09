@@ -7,8 +7,8 @@ use crate::core::diagnostics::Result;
 use crate::kit::HarnessCompat;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, key, place_agents_md, place_file, place_in_ignored_project_files, place_tree,
-    read_mcp_server, read_settings, skip,
+    entries_for, key, permission_mode, place_agents_md, place_file, place_in_ignored_project_files,
+    place_tree, read_mcp_server, read_settings, rules, skip, unsupported_env_and_attribution,
 };
 use crate::schema::Component;
 
@@ -239,42 +239,6 @@ impl ConfigAdapter for OmpConfig {
     }
 }
 
-/// What neither pi nor omp can express, reported the same way by both.
-fn unsupported(settings: &Value, harness: &str) -> Vec<PlaceResult> {
-    let mut out = Vec::new();
-    if settings
-        .get("env")
-        .and_then(Value::as_object)
-        .is_some_and(|env| !env.is_empty())
-    {
-        out.push(skip(format!(
-            "env: {harness} has no setting for command environment variables"
-        )));
-    }
-    if settings.get("attribution") == Some(&Value::Bool(false)) {
-        out.push(skip(format!(
-            "attribution: {harness} has no attribution setting"
-        )));
-    }
-    out
-}
-
-fn permission_mode(settings: &Value) -> Option<&str> {
-    settings
-        .get("permissions")
-        .and_then(|p| p.get("mode"))
-        .and_then(Value::as_str)
-        .filter(|m| !m.is_empty())
-}
-
-fn rules<'a>(settings: &'a Value, list: &str) -> &'a [Value] {
-    settings
-        .get("permissions")
-        .and_then(|p| p.get(list))
-        .and_then(Value::as_array)
-        .map_or(&[], Vec::as_slice)
-}
-
 /// pi's settings.json (`~/.pi/agent/settings.json`, a project's `.pi/settings.json`;
 /// pi 1.8.0 docs/settings.md): defaultProvider + defaultModel, and
 /// defaultThinkingLevel (off | minimal | low | medium | high | xhigh | max). pi has no
@@ -328,7 +292,7 @@ fn pi_settings(settings: &Value, root: &str) -> Vec<PlaceResult> {
             Some(&json!({ "defaultThinkingLevel": effort })),
         ));
     }
-    out.extend(unsupported(settings, "pi"));
+    out.extend(unsupported_env_and_attribution(settings, "pi"));
     out.extend(entries_for(
         &path,
         json,
@@ -396,7 +360,7 @@ fn omp_settings(settings: &Value, root: &str) -> Vec<PlaceResult> {
             Some(&json!({ "defaultThinkingLevel": effort })),
         ));
     }
-    out.extend(unsupported(settings, "oh-my-pi"));
+    out.extend(unsupported_env_and_attribution(settings, "oh-my-pi"));
     out.extend(entries_for(
         &path,
         yaml,
