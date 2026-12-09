@@ -24,9 +24,14 @@ fn install_scope(scope: &str) -> Scope {
     }
 }
 
-/// Whether the target's headless driver can run here (its CLI answers `--version`).
-fn harness_available(target: &str) -> bool {
-    crate::eval::driver_for(target).is_some_and(|d| d.available())
+/// Whether the target's harness is on this machine: its version command answers with a
+/// version.
+fn harness_available(registry: &adapters::Registry, target: &str) -> bool {
+    registry
+        .get(target)
+        .and_then(|a| a.harness())
+        .and_then(|h| h.version_command)
+        .is_some_and(|cmd| crate::core::harness::detect_version(cmd).is_some())
 }
 
 /// What runs and on whose authority, shown before a first install (spec §11).
@@ -124,8 +129,9 @@ pub(super) fn install(
     let mut targets = requested.clone();
     if !all {
         // Skip harnesses that aren't on this machine, and say so (spec §9.2).
-        let (present, missing): (Vec<String>, Vec<String>) =
-            requested.into_iter().partition(|t| harness_available(t));
+        let (present, missing): (Vec<String>, Vec<String>) = requested
+            .into_iter()
+            .partition(|t| harness_available(&registry, t));
         for t in &missing {
             log::info(&format!("  skipped {t}: harness not detected"));
         }

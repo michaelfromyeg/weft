@@ -482,3 +482,37 @@ logged-in CLIs, and nothing installed: Claude Code 2.1.332, Codex 0.175.0, curso
   CLI. `opencode run "/name"` is sent as plain text; `opencode run --command name` runs
   it.
 
+## Antigravity plugins (agy 1.5.27, verified 2026-12-09)
+
+From antigravity.google/docs (build-plugins, plugins, marketplace, hooks, mcp,
+subagents), `agy plugin validate`, and `agy changelog`. weft's output is checked with
+`agy plugin validate --strict`.
+
+- Manifest `.antigravity-plugin/plugin.json` (or `.gemini-plugin/`, or `plugin.json` at
+  the root): `name` (kebab-case), `version`, `description`, `author`, optional `logo`,
+  `displayName`, ... Components sit at the plugin root: `skills/<name>/SKILL.md` (the
+  folder must match `name`; only the first 24,000 bytes of the body load),
+  `agents/<name>.md` (`name` and `description` required; `model` is inherit |
+  flash_lite | flash | pro, anything else makes agy skip the agent; `tools` are
+  Antigravity's tool names), `rules/AGENTS.md` (always on), `hooks.json`,
+  `mcp_config.json`.
+- No commands: `commands/` is never loaded. `agy plugin import` turns Claude Code's
+  commands into skills; weft does too, with `disable-model-invocation: true`.
+- `hooks.json`: `{"<group>": {"PreToolUse": [{"matcher", "hooks": [...]}],
+  "SessionStart": [handlers]}}`. Events: SessionStart, PreInvocation, PostInvocation,
+  Stop, PreToolUse, PostToolUse. Commands run in the plugin's directory (`./x.sh`);
+  `${CLAUDE_PLUGIN_ROOT}` isn't set. Matchers use Antigravity's tool names
+  (`run_command`, `view_file`, `replace_file_content`, ...).
+- `mcp_config.json`: `{"mcpServers": {name: {command, args, env, cwd} | {serverUrl,
+  headers}}}`, no `type`, no SSE. `${PLUGIN_ROOT}` and `${PLUGIN_DATA}` expand in args,
+  cwd and env, not in command; other `${VAR}`s expand only when the server declares
+  them in `variables`, which the user fills in when enabling the plugin. Tool names are
+  `mcp_<plugin>_<server>_<tool>`: letters, digits, `_` and `-`, at most 64 characters.
+- Marketplaces list https zip archives with a sha256; users can't add one (the list is
+  a server-side flag). `agy plugin install <dir>` copies to
+  `~/.gemini/config/plugins/<name>/`, and agy lists a plugin placed there directly the
+  same way (`agy plugin list`, no sign-in needed).
+- Unverified: weft runs an MCP command inside the plugin as `./<path>` with
+  `cwd: ${PLUGIN_ROOT}`. The validator doesn't check commands, and agy wasn't signed
+  in, so whether that resolves at runtime is untested.
+

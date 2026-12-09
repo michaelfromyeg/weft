@@ -6,6 +6,7 @@ exit 0
 |   skipped codex: harness not detected
 |   skipped cursor: harness not detected
 |   skipped copilot: harness not detected
+|   skipped antigravity: harness not detected
 |   skipped zed: harness not detected
 |   skipped gemini: harness not detected
 |   skipped amp: harness not detected

@@ -9,6 +9,25 @@ exit 0
 |   cursor: 3 files (catalog at .weft-out/cursor)
 |   copilot: 2 files (catalog at .weft-out/copilot)
 |   opencode: 1 files (catalog at .weft-out/opencode)
+|   antigravity: 2 files (catalog at .weft-out/antigravity)
++ work/.weft-out/antigravity/plugins/targeted/.antigravity-plugin/plugin.json
+| {
+|   "name": "targeted",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.weft-out/antigravity/weft-marketplace.json
+| {
+|   "name": "targeted",
+|   "plugins": [
+|     {
+|       "name": "targeted",
+|       "source": "./plugins/targeted"
+|     }
+|   ]
+| }
 + work/.weft-out/claude/.claude-plugin/marketplace.json
 | {
 |   "name": "targeted",

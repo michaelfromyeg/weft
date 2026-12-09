@@ -8,8 +8,8 @@ harness, with built-in evals and trust.
 
 Every coding-agent harness now supports roughly the same extension primitives (skills,
 MCP servers, sub-agents, hooks, commands) bundled as a plugin and distributed through a
-marketplace. This includes Claude Code, OpenAI Codex, Cursor, GitHub Copilot, and
-OpenCode. But each harness has its own manifest format and marketplace mechanics.
+marketplace. This includes Claude Code, OpenAI Codex, Cursor, GitHub Copilot, Google
+Antigravity, and OpenCode. But each harness has its own manifest format and marketplace mechanics.
 Shipping one capability to all of them today means hand-writing several manifests,
 submitting to several catalogs, and keeping versions in sync by hand, with no standard
 way to test a component or signal that it is trustworthy.

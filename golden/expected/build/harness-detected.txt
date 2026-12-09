@@ -9,6 +9,7 @@ exit 0
 |   cursor: 4 files (catalog at .weft-out/cursor)
 |   copilot: 4 files (catalog at .weft-out/copilot)
 |   opencode: 4 files (catalog at .weft-out/opencode)
+|   antigravity: 5 files (catalog at .weft-out/antigravity)
 |   zed: 1 files (catalog at .weft-out/zed)
 |   gemini: 1 files (catalog at .weft-out/gemini)
 |   amp: 1 files (catalog at .weft-out/amp)
@@ -41,6 +42,66 @@ exit 0
 | 3. Propose the smallest fix for each, with `file:line` references.
 |
 | Prefer a few high-confidence findings over a long list of speculative nits.
++ work/.weft-out/antigravity/plugins/sample-plugin/.antigravity-plugin/plugin.json
+| {
+|   "name": "sample-plugin",
+|   "version": "0.1.0",
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|   "author": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   }
+| }
++ work/.weft-out/antigravity/plugins/sample-plugin/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.weft-out/antigravity/plugins/sample-plugin/mcp_config.json
+| {
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/antigravity/plugins/sample-plugin/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
++ work/.weft-out/antigravity/weft-marketplace.json
+| {
+|   "name": "sample-plugin",
+|   "plugins": [
+|     {
+|       "name": "sample-plugin",
+|       "source": "./plugins/sample-plugin"
+|     }
+|   ]
+| }
 + work/.weft-out/claude/.claude-plugin/marketplace.json
 | {
 |   "name": "sample-plugin",

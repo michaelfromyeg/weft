@@ -1,7 +1,7 @@
 # Weft
 
 Author a plugin once, then compile it to every coding-agent harness: Claude Code, OpenAI
-Codex, Cursor, GitHub Copilot, and OpenCode. Evals and trust come built in. Weft is a
+Codex, Cursor, GitHub Copilot, Google Antigravity, and OpenCode. Evals and trust come built in. Weft is a
 compiler plus conventions, not a hosted platform.
 
 ```sh
