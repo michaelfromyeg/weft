@@ -292,8 +292,9 @@ Evals work for every component kind, in one of two ways:
   executing it.
 - Event-driven (hook): a hook runs on its event, so its eval checks what the hook left
   behind with `verify` (exit 0 = pass) and an empty `assert: []`. Have the hook write under
-  `$CLAUDE_PROJECT_DIR`, which Claude Code, Cursor and Copilot all set to the project:
-  Cursor and Copilot run plugin hooks from the plugin's own directory, not the project's.
+  `"${CLAUDE_PROJECT_DIR:-$PWD}"`: Cursor and Copilot run plugin hooks from the plugin's
+  own directory and set `CLAUDE_PROJECT_DIR` to the project; Codex sets no such variable
+  but runs hooks in the project.
 
 Each run loads only the component under test, and never touches your harness config:
 
@@ -303,11 +304,13 @@ Each run loads only the component under test, and never touches your harness con
 | cursor   | built plugin, `--plugin-dir` (with `--approve-mcps`)                 |
 | copilot  | built plugin, `--plugin-dir`                                         |
 | opencode | built plugin as its config dir, `OPENCODE_CONFIG_DIR`                |
-| codex    | `weft apply --scope project` into the scratch project                |
+| codex    | `weft apply --scope project` into `~/.weft/eval/codex`               |
 
-Codex has no per-run plugin flag, and it leaves an untrusted project's MCP servers and
-hooks off, so those evals are reported UNTESTED on Codex rather than failed. OpenCode has
-no command hooks; hook evals are UNTESTED there.
+Codex has no per-run plugin flag, so it runs in a fixed directory, `~/.weft/eval/codex`,
+emptied before each run. It runs with `--trust` (which Codex saves to
+`~/.codex/config.toml` once, for that directory) and `--dangerously-bypass-hook-trust`,
+since Codex leaves an untrusted project's MCP servers and hooks off. OpenCode has no
+command hooks; hook evals are UNTESTED there.
 
 `fixtures/eval-probe` is a plugin whose skill, MCP server and hook each hold a value the
 model can only get by loading them; `weft eval fixtures/eval-probe` shows what each

@@ -432,14 +432,19 @@ logged-in CLIs, and nothing installed: Claude Code 2.1.332, Codex 0.175.0, curso
   output (`opencode.json` with an `mcp` block, `skills/`) loads from it.
 - Codex loads `.agents/skills` from an untrusted project. Its project MCP servers and
   hooks stay off unless the project is trusted, and `codex exec --trust` saves that trust
-  to `~/.codex/config.toml`.
+  to `~/.codex/config.toml`. Hooks also need per-hook trust, which
+  `--dangerously-bypass-hook-trust` skips for one run. Codex runs hook commands in the
+  session's working directory and sets no project-directory variable (Codex hooks docs:
+  "Commands run with the session `cwd` as their working directory"). Its trace names an
+  MCP call by the tool alone.
 - `${CLAUDE_PLUGIN_ROOT}` in a plugin MCP server's args is expanded by Claude Code,
   cursor-agent and Copilot CLI. OpenCode doesn't expand it.
 - Hook environment: all three of Claude Code, cursor-agent and Copilot CLI set
   `CLAUDE_PROJECT_DIR` and `CLAUDE_PLUGIN_ROOT` (cursor-agent also `CURSOR_PROJECT_DIR`
   and `CURSOR_PLUGIN_ROOT`; Copilot also `COPILOT_PROJECT_DIR`, `COPILOT_PLUGIN_ROOT` and
   `PLUGIN_ROOT`). Claude Code runs a hook in the project directory; cursor-agent and
-  Copilot run it in the plugin's directory.
+  Copilot run it in the plugin's directory. Portable hooks use
+  `"${CLAUDE_PROJECT_DIR:-$PWD}"`.
 - Copilot CLI doesn't run the hooks of a `--plugin-dir` that is inside the working
   directory (its skills and MCP servers still load).
 - `codex exec` waits on stdin unless it is closed.

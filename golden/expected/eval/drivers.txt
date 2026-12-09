@@ -112,11 +112,11 @@ exit 1
 | claude -p Explain the bug. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
 | claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
 | claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Explain the bug.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Explain the bug.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Do nothing.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Do nothing.
 | cursor-agent -p Review CHANGES.md and list any bugs. --force --approve-mcps --output-format stream-json --plugin-dir <SB>/tmp/<TMP>/build/cursor/plugins/sample-plugin
 | cursor-agent -p Review CHANGES.md and list any bugs. --force --approve-mcps --output-format stream-json --plugin-dir <SB>/tmp/<TMP>/build/cursor/plugins/sample-plugin
 | cursor-agent -p Explain the bug. --force --approve-mcps --output-format stream-json --plugin-dir <SB>/tmp/<TMP>/build/cursor/plugins/sample-plugin
@@ -132,6 +132,41 @@ exit 1
 | opencode run Explain the bug. --format json
 | opencode run Do nothing. --format json
 | opencode run Do nothing. --format json
++ home/.weft/eval/codex/.agents/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
++ home/.weft/eval/codex/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.acme/sample-plugin": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/code-review/SKILL.md",
+|           "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
+|           "targets": [
+|             "codex"
+|           ]
+|         }
+|       ],
+|       "only": [
+|         "code-review"
+|       ]
+|     }
+|   }
+| }
++ home/.weft/eval/codex/made.txt
 
 $ weft eval p --json
 exit 1
@@ -143,11 +178,11 @@ exit 1
 | claude -p Explain the bug. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
 | claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
 | claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Explain the bug.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Explain the bug.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Do nothing.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Do nothing.
 | cursor-agent -p Review CHANGES.md and list any bugs. --force --approve-mcps --output-format stream-json --plugin-dir <SB>/tmp/<TMP>/build/cursor/plugins/sample-plugin
 | cursor-agent -p Review CHANGES.md and list any bugs. --force --approve-mcps --output-format stream-json --plugin-dir <SB>/tmp/<TMP>/build/cursor/plugins/sample-plugin
 | cursor-agent -p Explain the bug. --force --approve-mcps --output-format stream-json --plugin-dir <SB>/tmp/<TMP>/build/cursor/plugins/sample-plugin
@@ -168,11 +203,11 @@ exit 1
 | claude -p Explain the bug. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
 | claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
 | claude -p Do nothing. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Review CHANGES.md and list any bugs.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Explain the bug.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
-| codex exec --json --dangerously-bypass-approvals-and-sandbox Do nothing.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Review CHANGES.md and list any bugs.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Explain the bug.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Do nothing.
+| codex exec --json --dangerously-bypass-approvals-and-sandbox --trust --dangerously-bypass-hook-trust --skip-git-repo-check Do nothing.
 | cursor-agent -p Review CHANGES.md and list any bugs. --force --approve-mcps --output-format stream-json --plugin-dir <SB>/tmp/<TMP>/build/cursor/plugins/sample-plugin
 | cursor-agent -p Review CHANGES.md and list any bugs. --force --approve-mcps --output-format stream-json --plugin-dir <SB>/tmp/<TMP>/build/cursor/plugins/sample-plugin
 | cursor-agent -p Explain the bug. --force --approve-mcps --output-format stream-json --plugin-dir <SB>/tmp/<TMP>/build/cursor/plugins/sample-plugin
