@@ -63,9 +63,11 @@ pub struct Driver {
 
 /// The plugin a run loads: the built plugin's directory, for `Load::PluginDir` and
 /// `Load::ConfigDirEnv`.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct Loaded {
     pub plugin_root: Option<String>,
+    /// For `Load::ProjectConfig`, the lock on the fixed directory, held while it's used.
+    pub dir_lock: Option<std::fs::File>,
 }
 
 // The allow-list (with acceptEdits) keeps the model answering the prompt rather than
@@ -468,6 +470,7 @@ mod tests {
     fn claude_allows_each_mcp_server_of_the_loaded_plugin() {
         let loaded = Loaded {
             plugin_root: Some(plugin_with_servers("probe", &["vault", "docs"])),
+            ..Loaded::default()
         };
 
         let allowed = claude_allowed_tools(&loaded);
@@ -483,6 +486,7 @@ mod tests {
         let copilot = driver_for("copilot").unwrap();
         let loaded = Loaded {
             plugin_root: Some("/build/copilot/plugins/p".into()),
+            ..Loaded::default()
         };
 
         let args = copilot.args("Hi.", &loaded);
