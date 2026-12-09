@@ -61,35 +61,15 @@ $ weft import codex --from codex --out from-codex
 exit 0
 -- stdout
 | Imported plugin "lint" -> from-codex/weft.yaml
-|   2 component file(s)
+|   0 component file(s)
 |   next: weft build from-codex
-+ work/from-codex/hooks/hooks.json
-| {
-|   "hooks": {
-|     "SessionStart": [
-|       {
-|         "hooks": [
-|           {
-|             "type": "command",
-|             "command": "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/start.py",
-|             "statusMessage": "Loading"
-|           }
-|         ]
-|       }
-|     ]
-|   }
-| }
-+ work/from-codex/scripts/start.py
-| print("hi")
 + work/from-codex/weft.yaml
 | name: lint
 | version: 1.0.0
 | owner:
 |   name: lint
 |   namespace: com.imported
-| components:
-|   - hook: hooks/hooks.json
-|   - hook: scripts
+| components: []
 
 $ weft import copilot --from copilot --out from-copilot
 exit 0

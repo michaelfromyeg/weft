@@ -73,6 +73,7 @@ exit 0
 |   set    .omp/config.yml defaultThinkingLevel
 | com.me/dots: made 68 change(s)
 -- stderr
+|   skip   com.me/dots:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
 |   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
 |   skip   com.me/dots:settings for codex: permissions.allow {"shell":"git diff"}: a Codex allow rule runs the command outside the sandbox, so it isn't written
 |   skip   com.me/dots:settings for codex: permissions.allow {"mcp":"github/get_issue"}: a Codex allow rule runs the command outside the sandbox, so it isn't written

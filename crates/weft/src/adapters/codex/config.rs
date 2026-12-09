@@ -2,7 +2,7 @@
 //! subagents as TOML in `.codex/agents`, MCP servers as tables in `.codex/config.toml`,
 //! and hooks in `.codex/hooks.json` (the same shape as Claude's), under `$HOME` or a
 //! project alike. Instructions are `~/.codex/AGENTS.md` or the project's AGENTS.md.
-//! Custom prompts (`~/.codex/prompts`) exist only at user scope.
+//! Commands are skipped: Codex removed custom prompts in 0.118.
 
 use serde_json::{Map, Value};
 
@@ -10,7 +10,7 @@ use crate::core::diagnostics::{Error, Result};
 use crate::kit::HarnessCompat;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, key, place_agents_md, place_file, place_in_ignored_project_files, place_tree,
+    entries_for, key, place_agents_md, place_in_ignored_project_files, place_tree,
     read_hook_groups, read_mcp_server, read_settings, skip,
 };
 use crate::kit::frontmatter;
@@ -98,22 +98,22 @@ impl ConfigAdapter for CodexConfig {
                     .map_err(|e| Error::msg(format!("{reference}: frontmatter: {e}")))?;
                 let name = fm.get("name").and_then(Value::as_str).unwrap_or(&leaf);
                 let description = fm.get("description").and_then(Value::as_str).unwrap_or("");
+                // Codex skips an agent file missing either, with a startup warning
+                // (agent-roles/src/loader.rs, 0.139 through 0.175).
+                if description.trim().is_empty() || crate::js::trim(&fm.body).is_empty() {
+                    return Ok(vec![skip(
+                        "Codex requires a subagent to have a description and instructions",
+                    )]);
+                }
                 Ok(vec![PlaceResult::Place(Placement::file(
                     format!(".codex/agents/{leaf}.toml"),
                     agent::render_agent_toml(name, description, &fm.body),
                 ))])
             }
-            "command" => {
-                let files = ctx.files(reference)?;
-                if ctx.scope != ApplyScope::User || files.len() != 1 {
-                    return Ok(Vec::new());
-                }
-                Ok(vec![place_file(
-                    ctx,
-                    reference,
-                    &format!(".codex/prompts/{leaf}.md"),
-                )?])
-            }
+            // Codex removed custom prompts (~/.codex/prompts) in 0.118.
+            "command" => Ok(vec![skip(
+                "Codex has no custom commands since 0.118; ship it as a skill instead",
+            )]),
             "instructions" => place_agents_md(component, ctx, ".codex/AGENTS.md"),
             "mcp" => {
                 let Some(server) = read_mcp_server(ctx, reference)? else {

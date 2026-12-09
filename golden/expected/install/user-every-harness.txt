@@ -179,12 +179,14 @@ exit 0
 | }
 + home/.weft/marketplaces/codex/sample-plugin/plugins/sample-plugin/.mcp.json
 | {
-|   "weather": {
-|     "command": "npx",
-|     "args": [
-|       "-y",
-|       "@acme/weather-mcp@1.0.0"
-|     ]
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
 |   }
 | }
 + home/.weft/marketplaces/codex/sample-plugin/plugins/sample-plugin/mcp/weather/server.json
@@ -397,7 +399,7 @@ exit 0
 |       "target": "codex",
 |       "scope": "user",
 |       "path": "<SB>/home/.weft/marketplaces/codex/sample-plugin/plugins/sample-plugin/.mcp.json",
-|       "hash": "9443c58423bc070c19467dce6dbee7eb4e65cf66c79072d2b4895e558a279243",
+|       "hash": "22343a50d5da314508aa5c0200b9c9cb872ad8041141a04e30a4981f99cf5c8b",
 |       "placement": "marketplace",
 |       "enabled": true
 |     },
@@ -490,8 +492,8 @@ exit 0
 |     },
 |     "codex": {
 |       "version": "0.1.0",
-|       "targetSchema": "codex-plugin/0.121",
-|       "harnessRange": ">=0.121.0 <0.140.0"
+|       "targetSchema": "codex-plugin/0.175",
+|       "harnessRange": ">=0.121.0 <0.176.0"
 |     },
 |     "copilot": {
 |       "version": "0.1.0",

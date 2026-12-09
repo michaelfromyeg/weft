@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
-use crate::core::diagnostics::{Error, Result};
+use crate::core::diagnostics::Result;
 use crate::kit::frontmatter::{self, Frontmatter};
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths,
@@ -21,14 +21,15 @@ use crate::path;
 use crate::schema::{Component, Plugin};
 
 /// Bump on any change to Codex's plugin, marketplace or sidecar shape (spec §5).
-const TARGET_SCHEMA: &str = "codex-plugin/0.121";
+const TARGET_SCHEMA: &str = "codex-plugin/0.175";
 
 /// Codex CLI and the version line weft's Codex formats were verified against: from
-/// v0.121 (the marketplace release) through v0.139 (manual install test: marketplace
-/// add + plugin install). Bump the ceiling when re-verified.
+/// v0.121 (the marketplace release) through v0.175 (Codex's source and release notes
+/// from 0.121 to 0.175; manual install test on 0.174: marketplace add, plugin add, and
+/// `codex plugin list`). Bump the ceiling when re-verified.
 pub const CODEX_CLI_NAME: &str = "Codex CLI";
 pub const CODEX_CLI_VERSION_COMMAND: &str = "codex --version";
-pub const CODEX_CLI_RANGE: &str = ">=0.121.0 <0.140.0";
+pub const CODEX_CLI_RANGE: &str = ">=0.121.0 <0.176.0";
 
 pub const CLI: PluginCli = PluginCli {
     bin: "codex",
@@ -62,16 +63,18 @@ static GITHUB_SOURCE: LazyLock<Regex> = LazyLock::new(|| {
 });
 static HTTP_URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^https?://").unwrap());
 
-/// Map a resolved entry source to Codex's discriminated source object: GitHub and git
-/// URLs become `{source: "git-subdir"}` (Codex resolves `path` from the repo root),
-/// anything else a `./`-relative `{source: "local"}`.
+/// Map a resolved entry source to Codex's discriminated source object: a GitHub
+/// subdirectory becomes `{source: "git-subdir"}` (`path` from the repo root, which Codex
+/// requires there), a repository root or git URL `{source: "url"}`, anything else a
+/// `./`-relative `{source: "local"}` (Codex 0.175 core-plugins/src/marketplace.rs).
 fn codex_source(source: &str) -> Value {
     if let Some(caps) = GITHUB_SOURCE.captures(source) {
         let owner = &caps[1];
         let repo_and_sub = &caps[2];
         let (repo, sub) = repo_and_sub.split_once('/').unwrap_or((repo_and_sub, ""));
         let mut s = Map::new();
-        s.insert("source".into(), "git-subdir".into());
+        let kind = if sub.is_empty() { "url" } else { "git-subdir" };
+        s.insert("source".into(), kind.into());
         s.insert(
             "url".into(),
             format!("https://github.com/{owner}/{repo}.git").into(),
@@ -85,7 +88,7 @@ fn codex_source(source: &str) -> Value {
         return Value::Object(s);
     }
     if HTTP_URL.is_match(source) || source.ends_with(".git") {
-        return json!({ "source": "git-subdir", "url": source });
+        return json!({ "source": "url", "url": source });
     }
     json!({ "source": "local", "path": crate::kit::dot_relative(source) })
 }
@@ -186,26 +189,37 @@ impl HarnessAdapter for Codex {
                 }
                 Ok(files)
             }
+            // Codex's plugin loader reads no subagents (through 0.175); `weft apply`
+            // places them in `.codex/agents` instead.
             "agent" => {
-                // Codex subagents are TOML files at agents/<leaf>.toml.
-                let md = ctx.read_string(reference)?;
-                let fm = frontmatter::parse(&md)
-                    .map_err(|e| Error::msg(format!("{reference}: frontmatter: {e}")))?;
-                let name = string_field(Some(&fm), "name").unwrap_or(&leaf);
-                let description = string_field(Some(&fm), "description").unwrap_or("");
-                Ok(vec![Artifact::new(
-                    format!("agents/{leaf}.toml"),
-                    agent::render_agent_toml(name, description, &fm.body),
-                    ArtifactKind::Agent,
-                )])
+                ctx.warn(format!(
+                    "Codex plugins can't carry subagents; left out {leaf} (use `weft apply` to add it to Codex's config)"
+                ));
+                Ok(Vec::new())
             }
-            // Codex documents no commands dir; placed best-effort.
-            "command" => copy_file_or_dir(
-                ctx,
-                reference,
-                &format!("commands/{leaf}"),
-                ArtifactKind::Command,
-            ),
+            // Codex 0.145+ turns a plugin's commands into skills on install, skipping
+            // any without a frontmatter description (core-plugins/src/command_migration.rs).
+            "command" => {
+                let files = copy_file_or_dir(
+                    ctx,
+                    reference,
+                    &format!("commands/{leaf}"),
+                    ArtifactKind::Command,
+                )?;
+                for f in files.iter().filter(|f| f.rel_path.ends_with(".md")) {
+                    let md = String::from_utf8_lossy(&f.contents);
+                    let described = frontmatter::parse(&md).ok().is_some_and(|fm| {
+                        string_field(Some(&fm), "description").is_some_and(|d| !d.trim().is_empty())
+                    });
+                    if !described {
+                        ctx.warn(format!(
+                            "Codex skips the command {} because it has no frontmatter description",
+                            f.rel_path
+                        ));
+                    }
+                }
+                Ok(files)
+            }
             // Codex declares hooks in a `hooks/hooks.json` manifest; this per-hook
             // placement is best-effort and not wired into it.
             "hook" => place_hook(ctx, reference),
@@ -261,12 +275,13 @@ impl HarnessAdapter for Codex {
             json_file(&Value::Object(manifest)),
             ArtifactKind::Manifest,
         )];
-        // MCP servers go in a sibling `.mcp.json` (a name -> config map) that the
-        // manifest references; Codex no longer reads a plugin-local config.toml.
+        // MCP servers go in a sibling `.mcp.json` that the manifest references. Codex
+        // 0.123+ also reads a bare name -> config map, but 0.121 and 0.122 read only
+        // the `{"mcpServers": ...}` wrapper (codex-mcp/src/plugin_config.rs).
         if !servers.is_empty() {
             artifacts.push(Artifact::new(
                 ".mcp.json",
-                json_file(&Value::Object(servers)),
+                json_file(&json!({ "mcpServers": servers })),
                 ArtifactKind::Manifest,
             ));
         }
@@ -329,10 +344,10 @@ mod tests {
     }
 
     #[test]
-    fn a_bare_github_repo_has_no_path_or_ref() {
+    fn a_bare_github_repo_is_a_url_source() {
         assert_eq!(
             codex_source("github:acme/tools"),
-            json!({ "source": "git-subdir", "url": "https://github.com/acme/tools.git" })
+            json!({ "source": "url", "url": "https://github.com/acme/tools.git" })
         );
     }
 
@@ -340,7 +355,7 @@ mod tests {
     fn a_git_url_is_used_as_is() {
         assert_eq!(
             codex_source("https://example.com/x.git"),
-            json!({ "source": "git-subdir", "url": "https://example.com/x.git" })
+            json!({ "source": "url", "url": "https://example.com/x.git" })
         );
     }
 
