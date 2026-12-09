@@ -8,7 +8,7 @@
 mod components;
 mod hooks;
 mod marketplace;
-mod mcp;
+mod server_json;
 
 use std::fs;
 
@@ -24,7 +24,7 @@ pub use hooks::{
     add_canonical_hooks, command_group, from_plugin_root, hook_sources, inside_plugin,
 };
 pub use marketplace::{marketplace, plugin_source};
-pub use mcp::{header_list, mcp_servers, npx_package, run_config_server, server_base};
+pub use server_json::{header_list, mcp_servers, npx_package, run_config_server, server_base};
 
 #[derive(Debug, Clone, Default)]
 pub struct ImportOptions {
