@@ -117,20 +117,26 @@ pub fn build_lock_entry(
     }
 }
 
-/// Upsert entries by plugin id: a reinstalled plugin replaces its record and
-/// artifacts; every other plugin stays.
+/// Upsert entries by plugin id: a reinstalled plugin replaces its record, and its
+/// artifacts for the targets the entry covers. Its artifacts for other targets, and
+/// every other plugin, stay.
 pub fn merge_lock(
     existing: Option<Lockfile>,
     entries: Vec<LockEntry>,
     generated_at: &str,
 ) -> Lockfile {
     let replacing: Vec<String> = entries.iter().map(|e| e.plugin.id.clone()).collect();
+    let replaced_target = |a: &ArtifactRecord| {
+        entries
+            .iter()
+            .any(|e| e.plugin.id == a.plugin && e.adapters.contains_key(&a.target))
+    };
     let (mut plugins, mut artifacts, mut adapters) = match existing {
         Some(lock) => (lock.plugins, lock.artifacts, lock.adapters),
         None => (Vec::new(), Vec::new(), Map::new()),
     };
     plugins.retain(|p| !replacing.contains(&p.id));
-    artifacts.retain(|a| !replacing.contains(&a.plugin));
+    artifacts.retain(|a| !replaced_target(a));
     for e in entries {
         plugins.push(e.plugin);
         artifacts.extend(e.artifacts);
@@ -216,5 +222,65 @@ mod tests {
     #[test]
     fn the_epoch() {
         assert_eq!(civil_from_days(0), (1970, 1, 1));
+    }
+
+    fn artifact(plugin: &str, target: &str, path: &str) -> ArtifactRecord {
+        ArtifactRecord {
+            plugin: plugin.into(),
+            component: "com.acme/skill".into(),
+            target: target.into(),
+            scope: "user".into(),
+            path: path.into(),
+            hash: "h".into(),
+            placement: "copy".into(),
+            enabled: true,
+        }
+    }
+
+    fn entry(plugin: &str, targets: &[&str], artifacts: Vec<ArtifactRecord>) -> LockEntry {
+        LockEntry {
+            plugin: PluginLock {
+                id: plugin.into(),
+                version: "1.0.0".into(),
+                reference: String::new(),
+                sha: String::new(),
+                dependencies: Vec::new(),
+                aliases: Map::new(),
+            },
+            artifacts,
+            adapters: targets
+                .iter()
+                .map(|t| (t.to_string(), Value::Null))
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn reinstalling_for_one_target_keeps_the_others() {
+        let first = merge_lock(
+            None,
+            vec![entry(
+                "com.acme/p",
+                &["claude", "codex"],
+                vec![
+                    artifact("com.acme/p", "claude", "/c/old"),
+                    artifact("com.acme/p", "codex", "/x/old"),
+                ],
+            )],
+            "t1",
+        );
+
+        let second = merge_lock(
+            Some(first),
+            vec![entry(
+                "com.acme/p",
+                &["codex"],
+                vec![artifact("com.acme/p", "codex", "/x/new")],
+            )],
+            "t2",
+        );
+
+        let paths: Vec<&str> = second.artifacts.iter().map(|a| a.path.as_str()).collect();
+        assert_eq!(paths, vec!["/c/old", "/x/new"]);
     }
 }

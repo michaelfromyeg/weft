@@ -44,8 +44,11 @@ inspectable output without touching any harness install directory.
 4. Transform. For each `(component x target)`, the adapter's `transform` produces
    native artifacts; `emit_manifest` produces the plugin-level manifest (e.g. Claude
    `plugin.json`); `emit_catalog` produces the marketplace catalog.
-5. Place. `build` writes `outDir/<target>/` in marketplace+plugin layout; `install`
-   copies the plugin tree into the scope's dirs and records every file.
+5. Place. `build` writes `outDir/<target>/` in marketplace+plugin layout. `install`
+   asks each adapter's `install_method`: a harness with a plugin CLI (Claude Code,
+   Codex, Copilot) gets a one-plugin local marketplace under `.weft/marketplaces/`,
+   which weft registers and installs with that CLI; any other harness gets the plugin
+   tree copied where it loads plugins (Cursor: `~/.cursor/plugins/local/`).
 6. Lockfile. `install` writes `weft.lock` with content hashes, scope/paths, adapter
    and target-schema versions, and the alias table.
 
@@ -61,6 +64,7 @@ pub trait HarnessAdapter: Sync {
     fn target_schema(&self) -> &'static str;   // the harness manifest schema it emits
     fn harness(&self) -> Option<&HarnessCompat>; // harness CLI + supported range (axis 4)
     fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths;
+    fn install_method(&self, scope: Scope, cwd: &str) -> InstallMethod; // CLI, place, or unsupported
     fn transform(&self, component: &Component, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
     fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
     fn emit_catalog(&self, marketplace: &ResolvedMarketplace) -> Vec<Artifact>;

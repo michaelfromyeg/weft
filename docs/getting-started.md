@@ -64,13 +64,25 @@ claude plugin validate out/claude --strict   # exit 0
 ## 4. Install
 
 ```sh
-weft install fixtures/sample-plugin \
-  --scope project --cwd /tmp/sandbox
+weft install fixtures/sample-plugin --scope user
 ```
 
 `install` prints a trust summary (components by kind, every executable artifact, every
-MCP server that will run, publisher-verification state), copies the plugin tree into
-`<cwd>/.claude/plugins/<plugin>/`, and writes `weft.lock` next to `weft.yaml`.
+MCP server that will run, publisher-verification state), then installs the plugin into
+each harness on this machine the way that harness supports:
+
+- Claude Code, Codex and Copilot: weft writes the plugin as a one-plugin marketplace
+  under `~/.weft/marketplaces/<harness>/<plugin>/` and runs the harness's own commands
+  (`claude plugin marketplace add ...`, then `claude plugin install
+  <plugin>@weft-<plugin>`), printing each one.
+- Cursor: weft copies the plugin to `~/.cursor/plugins/local/<plugin>/`, where Cursor
+  loads local plugins.
+
+It records every file and the scope in `~/.weft/weft.lock`. `weft update` rewrites what
+changed and reinstalls it; `weft uninstall` reverses both. At `--scope project`, only
+Claude Code installs plugins per project (weft uses its `local` scope, since Claude
+records the marketplace's absolute path); the other harnesses are skipped with a
+pointer to `weft apply --scope project`.
 
 Install never executes plugin code. It is strictly fetch, compile, place.
 Executable and passthrough artifacts are placed disabled; enabling them is a separate

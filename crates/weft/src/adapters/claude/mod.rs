@@ -8,9 +8,10 @@ use serde_json::{Map, Value};
 
 use crate::core::diagnostics::Result;
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, MarketplaceSupport,
-    PluginCtx, ResolvedMarketplace, Scope, author, canonical_events, catalog_plugin, copy_dir,
-    copy_file_or_dir, dot_relative, hooks_file, insert_opt, json_file, place_hook, strings,
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths,
+    MarketplaceSupport, PluginCli, PluginCtx, ResolvedMarketplace, Scope, author, canonical_events,
+    catalog_plugin, copy_dir, copy_file_or_dir, dot_relative, hooks_file, insert_opt, json_file,
+    place_hook, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -24,6 +25,19 @@ pub const CLAUDE_CODE_NAME: &str = "Claude Code";
 pub const CLAUDE_CODE_VERSION_COMMAND: &str = "claude --version";
 pub const CLAUDE_CODE_RANGE: &str = ">=2.0.0 <3.0.0";
 
+pub const CLI: PluginCli = PluginCli {
+    bin: "claude",
+    add_marketplace: |source| strings(&["plugin", "marketplace", "add", source]),
+    remove_marketplace: |name| strings(&["plugin", "marketplace", "remove", name]),
+    install: |plugin, mkt| strings(&["plugin", "install", &format!("{plugin}@{mkt}")]),
+    uninstall: |plugin, mkt| strings(&["plugin", "uninstall", &format!("{plugin}@{mkt}")]),
+    // A project install is personal (`local`: .claude/settings.local.json), since
+    // Claude records the marketplace's absolute path, which can't be shared.
+    scope_args: |scope| match scope {
+        Scope::User => strings(&["--scope", "user"]),
+        Scope::Project => strings(&["--scope", "local"]),
+    },
+};
 pub struct Claude {
     compat: HarnessCompat,
 }
@@ -35,14 +49,7 @@ impl Default for Claude {
                 name: CLAUDE_CODE_NAME,
                 version_command: Some(CLAUDE_CODE_VERSION_COMMAND),
                 range: CLAUDE_CODE_RANGE,
-                marketplace: Some(MarketplaceSupport::Cli {
-                    bin: "claude",
-                    add: |source| strings(&["plugin", "marketplace", "add", source]),
-                    remove: |name| strings(&["plugin", "marketplace", "remove", name]),
-                    install: |plugin, marketplace| {
-                        strings(&["plugin", "install", &format!("{plugin}@{marketplace}")])
-                    },
-                }),
+                marketplace: Some(MarketplaceSupport::Cli(CLI)),
             },
         }
     }
@@ -74,6 +81,13 @@ impl HarnessAdapter for Claude {
             plugins: path::join2(&root, "plugins"),
             root,
         }
+    }
+
+    /// Claude Code installs from a local marketplace through its CLI, at the user or
+    /// the project scope, and loads the plugin from the marketplace in place (verified
+    /// with Claude Code 2.1.332).
+    fn install_method(&self, _scope: Scope, _cwd: &str) -> InstallMethod {
+        InstallMethod::Cli(CLI)
     }
 
     fn transform(&self, component: &Component, ctx: &PluginCtx) -> Result<Vec<Artifact>> {

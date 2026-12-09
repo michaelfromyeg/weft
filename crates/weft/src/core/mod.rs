@@ -10,6 +10,7 @@ pub mod fsx;
 pub mod globs;
 pub mod harness;
 pub mod import;
+pub mod install;
 pub mod loader;
 pub mod lockfile;
 pub mod marketplace;

@@ -13,7 +13,7 @@
     - weft: install plugin --all --target claude
     - weft: sign
     - weft: verify
-    - sh: printf 'tampered\n' >> .claude/plugins/sample-plugin/skills/code-review/SKILL.md
+    - sh: printf 'tampered\n' >> .weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md
     - weft: verify --json
     - sh: printf 'AAAA\n' > weft.sig
     - weft: verify

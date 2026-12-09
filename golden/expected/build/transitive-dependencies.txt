@@ -58,9 +58,28 @@ exit 0
 |   badges: valid (computed) | signed/verified/scanned: not yet
 |
 | Installed com.me/app@1.0.0 (project)
-|   4 artifacts placed
+|   5 artifacts placed
 |   lockfile: <SB>/work/weft.lock
-+ work/.claude/plugins/app/.claude-plugin/plugin.json
+-- stderr
+| claude: its CLI isn't on PATH; to finish, run `claude plugin marketplace add <SB>/work/.weft/marketplaces/claude/app --scope local`
+| claude: its CLI isn't on PATH; to finish, run `claude plugin install app@weft-app --scope local`
++ work/.weft/marketplaces/.gitignore
+| *
++ work/.weft/marketplaces/claude/app/.claude-plugin/marketplace.json
+| {
+|   "name": "weft-app",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "app",
+|       "source": "./plugins/app",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft/marketplaces/claude/app/plugins/app/.claude-plugin/plugin.json
 | {
 |   "name": "app",
 |   "version": "1.0.0",
@@ -68,19 +87,19 @@ exit 0
 |     "name": "Me"
 |   }
 | }
-+ work/.claude/plugins/app/skills/deep/SKILL.md
++ work/.weft/marketplaces/claude/app/plugins/app/skills/deep/SKILL.md
 | ---
 | name: deep
 | description: A skill two dependencies down from the plugin being built.
 | ---
 | Deep.
-+ work/.claude/plugins/app/skills/left/SKILL.md
++ work/.weft/marketplaces/claude/app/plugins/app/skills/left/SKILL.md
 | ---
 | name: left
 | description: A dependency that itself depends on the base plugin.
 | ---
 | Left.
-+ work/.claude/plugins/app/skills/right/SKILL.md
++ work/.weft/marketplaces/claude/app/plugins/app/skills/right/SKILL.md
 | ---
 | name: right
 | description: A second dependency on the base plugin, making a diamond.
@@ -126,9 +145,9 @@ exit 0
 |       "component": "com.me/app:left",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/app/skills/left/SKILL.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/app/plugins/app/skills/left/SKILL.md",
 |       "hash": "19a942532b5b4533b35028e785cb29965e0b34f35cdc69530583994cb0239cf0",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -136,9 +155,9 @@ exit 0
 |       "component": "com.me/app:deep",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/app/skills/deep/SKILL.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/app/plugins/app/skills/deep/SKILL.md",
 |       "hash": "5cd73fed7639b985683fb0880f54505bacdf16c5b4a5e5facc7e161bddb4da42",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -146,9 +165,9 @@ exit 0
 |       "component": "com.me/app:right",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/app/skills/right/SKILL.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/app/plugins/app/skills/right/SKILL.md",
 |       "hash": "f8efa9a9f83406a424687c07748d76c0f5aefbf5b8d2400a75fcc34f7e5a57be",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -156,9 +175,19 @@ exit 0
 |       "component": "com.me/app",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/app/.claude-plugin/plugin.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/app/plugins/app/.claude-plugin/plugin.json",
 |       "hash": "3240a497c7650215093259c00ba98c758d2d32b6526bf96be2a152bb3c278804",
-|       "placement": "copy",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.me/app",
+|       "component": "marketplace",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.weft/marketplaces/claude/app/.claude-plugin/marketplace.json",
+|       "hash": "b6f8c9b44a16a2cb37e639f76fb2b665b252e99ee935a1e75f2b8e47be0a52d8",
+|       "placement": "marketplace",
 |       "enabled": true
 |     }
 |   ],

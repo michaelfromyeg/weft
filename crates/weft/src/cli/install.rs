@@ -5,11 +5,12 @@ use serde_json::json;
 
 use super::{exit, log, parse_list};
 use crate::adapters;
-use crate::core::api;
 use crate::core::compile::CompileResult;
 use crate::core::diagnostics::Result;
+use crate::core::install::{self as api, HarnessReport};
 use crate::core::loader::has_marketplace_manifest;
 use crate::core::lockfile::{lock_dir_for_scope, read_lock};
+use crate::core::marketplace::Status;
 use crate::core::resolve::resolve_source_dir;
 use crate::core::secrets::ValueSource;
 use crate::kit::Scope;
@@ -81,6 +82,32 @@ fn print_trust_summary(result: &CompileResult) {
     log::info("  badges: valid (computed) | signed/verified/scanned: not yet\n");
 }
 
+/// Print what weft did through each harness's CLI, and the targets it left out; exit
+/// non-zero when a harness command failed.
+fn print_harness_report(report: &HarnessReport) {
+    for s in &report.skipped {
+        log::warn(&format!("skipped {}: {}", s.target, s.reason));
+    }
+    for step in &report.steps {
+        match step.status {
+            Status::Ok => log::info(&format!("  {}: ran `{}`", step.target, step.command)),
+            Status::NotInstalled => log::warn(&format!(
+                "{}: its CLI isn't on PATH; to finish, run `{}`",
+                step.target, step.command
+            )),
+            _ => log::error(&format!(
+                "{}: `{}` failed: {}",
+                step.target,
+                step.command,
+                step.message.as_deref().unwrap_or("")
+            )),
+        }
+    }
+    if report.failed() {
+        exit(1);
+    }
+}
+
 pub(super) fn install(
     dir: &str,
     scope: &str,
@@ -145,6 +172,7 @@ pub(super) fn install(
             ));
         }
         log::info(&format!("  lockfile: {}", mp.lock_path));
+        print_harness_report(&mp.harness);
         return Ok(());
     }
 
@@ -183,6 +211,7 @@ pub(super) fn install(
         log::info(&line);
     }
     log::info(&format!("  lockfile: {}", res.lock_path));
+    print_harness_report(&res.harness);
     Ok(())
 }
 
@@ -193,13 +222,14 @@ pub(super) fn uninstall(dir: &str, scope: &str, plugin: Option<&str>) -> Result<
     } else {
         dir.to_string()
     };
-    let res = api::uninstall(&dir, plugin)?;
+    let res = api::uninstall(&adapters::registry(), &dir, plugin)?;
     log::data(&json!({ "removed": res.removed, "plugins": res.plugins }));
     log::info(&format!(
         "Uninstalled {} plugin(s), {} artifact(s)",
         res.plugins.len(),
         res.removed.len()
     ));
+    print_harness_report(&res.harness);
     Ok(())
 }
 
@@ -229,7 +259,7 @@ pub(super) fn update(
         allow_namespaces: None,
     };
     let res = api::update(dir, &adapters::registry(), &opts)?;
-    log::data(&json!({ "id": res.id, "changed": res.changed }));
+    log::data(&json!({ "id": res.id, "changed": res.changed, "removed": res.removed }));
     log::info(&format!(
         "Updated {}: {} artifact(s) changed",
         res.id,
@@ -238,5 +268,9 @@ pub(super) fn update(
     for p in &res.changed {
         log::info(&format!("  ~ {p}"));
     }
+    for p in &res.removed {
+        log::info(&format!("  - {p}"));
+    }
+    print_harness_report(&res.harness);
     Ok(())
 }

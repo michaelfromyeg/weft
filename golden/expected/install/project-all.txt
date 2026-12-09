@@ -12,216 +12,15 @@ exit 0
 |   badges: valid (computed) | signed/verified/scanned: not yet
 |
 | Installed com.acme/sample-plugin@0.1.0 (project)
-|   18 artifacts placed
+|   8 artifacts placed
 |   lockfile: <SB>/work/weft.lock
+-- stderr
+| skipped codex: Codex installs plugins for the user only; use --scope user, or `weft apply --scope project` for a project's config
+| skipped cursor: Cursor loads local plugins for the user only; use --scope user, or `weft apply --scope project` for a project's config
+| skipped copilot: Copilot installs plugins for the user only; use --scope user
+| claude: its CLI isn't on PATH; to finish, run `claude plugin marketplace add <SB>/work/.weft/marketplaces/claude/sample-plugin --scope local`
+| claude: its CLI isn't on PATH; to finish, run `claude plugin install sample-plugin@weft-sample-plugin --scope local`
 + work/.agents/skills/code-review/SKILL.md
-| ---
-| name: code-review
-| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
-| ---
-|
-| When asked to review code:
-|
-| 1. Read the diff or the files under review.
-| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
-| 3. Propose the smallest fix for each, with `file:line` references.
-|
-| Prefer a few high-confidence findings over a long list of speculative nits.
-+ work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json
-| {
-|   "name": "sample-plugin",
-|   "version": "0.1.0",
-|   "author": {
-|     "name": "Acme Tools",
-|     "email": "tools@acme.example"
-|   },
-|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
-|   "mcpServers": {
-|     "weather": {
-|       "command": "npx",
-|       "args": [
-|         "-y",
-|         "@acme/weather-mcp@1.0.0"
-|       ]
-|     }
-|   }
-| }
-+ work/.claude/plugins/sample-plugin/mcp/weather/server.json
-| {
-|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-|   "name": "com.acme/weather",
-|   "description": "Weather lookup MCP server: current conditions and forecasts.",
-|   "version": "1.0.0",
-|   "packages": [
-|     {
-|       "registryType": "npm",
-|       "identifier": "@acme/weather-mcp",
-|       "version": "1.0.0",
-|       "transport": { "type": "stdio" }
-|     }
-|   ]
-| }
-+ work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md
-| ---
-| name: code-review
-| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
-| ---
-|
-| When asked to review code:
-|
-| 1. Read the diff or the files under review.
-| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
-| 3. Propose the smallest fix for each, with `file:line` references.
-|
-| Prefer a few high-confidence findings over a long list of speculative nits.
-+ work/.codex/plugins/sample-plugin/.codex-plugin/plugin.json
-| {
-|   "name": "sample-plugin",
-|   "version": "0.1.0",
-|   "author": {
-|     "name": "Acme Tools",
-|     "email": "tools@acme.example"
-|   },
-|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
-|   "skills": "./skills/",
-|   "mcpServers": "./.mcp.json",
-|   "interface": {
-|     "displayName": "sample-plugin",
-|     "shortDescription": "A sample Weft plugin with a code-review skill and a weather MCP server."
-|   }
-| }
-+ work/.codex/plugins/sample-plugin/.mcp.json
-| {
-|   "weather": {
-|     "command": "npx",
-|     "args": [
-|       "-y",
-|       "@acme/weather-mcp@1.0.0"
-|     ]
-|   }
-| }
-+ work/.codex/plugins/sample-plugin/mcp/weather/server.json
-| {
-|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-|   "name": "com.acme/weather",
-|   "description": "Weather lookup MCP server: current conditions and forecasts.",
-|   "version": "1.0.0",
-|   "packages": [
-|     {
-|       "registryType": "npm",
-|       "identifier": "@acme/weather-mcp",
-|       "version": "1.0.0",
-|       "transport": { "type": "stdio" }
-|     }
-|   ]
-| }
-+ work/.codex/plugins/sample-plugin/skills/code-review/SKILL.md
-| ---
-| name: code-review
-| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
-| ---
-|
-| When asked to review code:
-|
-| 1. Read the diff or the files under review.
-| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
-| 3. Propose the smallest fix for each, with `file:line` references.
-|
-| Prefer a few high-confidence findings over a long list of speculative nits.
-+ work/.codex/plugins/sample-plugin/skills/code-review/agents/openai.yaml
-| interface:
-|   display_name: "code-review"
-|   short_description: "Review a code diff for correctness bugs and suggest concrete, minimal fixes."
-| policy:
-|   allow_implicit_invocation: true
-| dependencies:
-|   tools: []
-+ work/.copilot/installed-plugins/sample-plugin/mcp/weather/server.json
-| {
-|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-|   "name": "com.acme/weather",
-|   "description": "Weather lookup MCP server: current conditions and forecasts.",
-|   "version": "1.0.0",
-|   "packages": [
-|     {
-|       "registryType": "npm",
-|       "identifier": "@acme/weather-mcp",
-|       "version": "1.0.0",
-|       "transport": { "type": "stdio" }
-|     }
-|   ]
-| }
-+ work/.copilot/installed-plugins/sample-plugin/plugin.json
-| {
-|   "name": "sample-plugin",
-|   "version": "0.1.0",
-|   "author": {
-|     "name": "Acme Tools",
-|     "email": "tools@acme.example"
-|   },
-|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
-|   "mcpServers": {
-|     "weather": {
-|       "type": "local",
-|       "command": "npx",
-|       "args": [
-|         "-y",
-|         "@acme/weather-mcp@1.0.0"
-|       ],
-|       "tools": [
-|         "*"
-|       ]
-|     }
-|   }
-| }
-+ work/.copilot/installed-plugins/sample-plugin/skills/code-review/SKILL.md
-| ---
-| name: code-review
-| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
-| ---
-|
-| When asked to review code:
-|
-| 1. Read the diff or the files under review.
-| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
-| 3. Propose the smallest fix for each, with `file:line` references.
-|
-| Prefer a few high-confidence findings over a long list of speculative nits.
-+ work/.cursor/plugins/sample-plugin/.cursor-plugin/plugin.json
-| {
-|   "name": "sample-plugin",
-|   "version": "0.1.0",
-|   "author": {
-|     "name": "Acme Tools",
-|     "email": "tools@acme.example"
-|   },
-|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
-|   "mcpServers": {
-|     "weather": {
-|       "command": "npx",
-|       "args": [
-|         "-y",
-|         "@acme/weather-mcp@1.0.0"
-|       ]
-|     }
-|   }
-| }
-+ work/.cursor/plugins/sample-plugin/mcp/weather/server.json
-| {
-|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-|   "name": "com.acme/weather",
-|   "description": "Weather lookup MCP server: current conditions and forecasts.",
-|   "version": "1.0.0",
-|   "packages": [
-|     {
-|       "registryType": "npm",
-|       "identifier": "@acme/weather-mcp",
-|       "version": "1.0.0",
-|       "transport": { "type": "stdio" }
-|     }
-|   ]
-| }
-+ work/.cursor/plugins/sample-plugin/skills/code-review/SKILL.md
 | ---
 | name: code-review
 | description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
@@ -276,6 +75,72 @@ exit 0
 | 3. Propose the smallest fix for each, with `file:line` references.
 |
 | Prefer a few high-confidence findings over a long list of speculative nits.
++ work/.weft/marketplaces/.gitignore
+| *
++ work/.weft/marketplaces/claude/sample-plugin/.claude-plugin/marketplace.json
+| {
+|   "name": "weft-sample-plugin",
+|   "owner": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "sample-plugin",
+|       "source": "./plugins/sample-plugin",
+|       "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|       "version": "0.1.0"
+|     }
+|   ],
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server."
+| }
++ work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/.claude-plugin/plugin.json
+| {
+|   "name": "sample-plugin",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
 + work/weft.lock
 | {
 |   "weftVersion": "2.0.0",
@@ -299,9 +164,9 @@ exit 0
 |       "component": "com.acme/sample-plugin:code-review",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md",
 |       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -309,9 +174,9 @@ exit 0
 |       "component": "com.acme/sample-plugin:weather",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/mcp/weather/server.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/mcp/weather/server.json",
 |       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -319,119 +184,19 @@ exit 0
 |       "component": "com.acme/sample-plugin",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/.claude-plugin/plugin.json",
 |       "hash": "f3ea0b0e3f60ecc1090344e4b6a0687a8fb220c266589d3dede45e673ba9d4fe",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
 |       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin:code-review",
-|       "target": "codex",
+|       "component": "marketplace",
+|       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/sample-plugin/skills/code-review/SKILL.md",
-|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin:code-review",
-|       "target": "codex",
-|       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/sample-plugin/skills/code-review/agents/openai.yaml",
-|       "hash": "76ddca29a55518fd8a5c789c2388b1e4e9df32d535187bc6e2a9b2ad79a84989",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin:weather",
-|       "target": "codex",
-|       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/sample-plugin/mcp/weather/server.json",
-|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin",
-|       "target": "codex",
-|       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/sample-plugin/.codex-plugin/plugin.json",
-|       "hash": "69210de366058806ee50c79b510b88184d3f9d6e4c9591dd9b9440e90d0bff13",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin",
-|       "target": "codex",
-|       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/sample-plugin/.mcp.json",
-|       "hash": "9443c58423bc070c19467dce6dbee7eb4e65cf66c79072d2b4895e558a279243",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin:code-review",
-|       "target": "cursor",
-|       "scope": "project",
-|       "path": "<SB>/work/.cursor/plugins/sample-plugin/skills/code-review/SKILL.md",
-|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin:weather",
-|       "target": "cursor",
-|       "scope": "project",
-|       "path": "<SB>/work/.cursor/plugins/sample-plugin/mcp/weather/server.json",
-|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin",
-|       "target": "cursor",
-|       "scope": "project",
-|       "path": "<SB>/work/.cursor/plugins/sample-plugin/.cursor-plugin/plugin.json",
-|       "hash": "f3ea0b0e3f60ecc1090344e4b6a0687a8fb220c266589d3dede45e673ba9d4fe",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin:code-review",
-|       "target": "copilot",
-|       "scope": "project",
-|       "path": "<SB>/work/.copilot/installed-plugins/sample-plugin/skills/code-review/SKILL.md",
-|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin:weather",
-|       "target": "copilot",
-|       "scope": "project",
-|       "path": "<SB>/work/.copilot/installed-plugins/sample-plugin/mcp/weather/server.json",
-|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.acme/sample-plugin",
-|       "component": "com.acme/sample-plugin",
-|       "target": "copilot",
-|       "scope": "project",
-|       "path": "<SB>/work/.copilot/installed-plugins/sample-plugin/plugin.json",
-|       "hash": "1848d22f4cb10dce3ff61b86f810a1396475b88a3e28cb574ec7fa5ccc5f31be",
-|       "placement": "copy",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/.claude-plugin/marketplace.json",
+|       "hash": "5f949fe6023cca05f3c401c6f042b18c7867b070ec68524327e5b8bc84014b1f",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -511,23 +276,16 @@ exit 0
 $ weft uninstall
 exit 0
 -- stdout
-| Uninstalled 1 plugin(s), 18 artifact(s)
+| Uninstalled 1 plugin(s), 8 artifact(s)
+-- stderr
+| claude: its CLI isn't on PATH; to finish, run `claude plugin uninstall sample-plugin@weft-sample-plugin --scope local`
+| claude: its CLI isn't on PATH; to finish, run `claude plugin marketplace remove weft-sample-plugin --scope local`
 - work/.agents/skills/code-review/SKILL.md
-- work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json
-- work/.claude/plugins/sample-plugin/mcp/weather/server.json
-- work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md
-- work/.codex/plugins/sample-plugin/.codex-plugin/plugin.json
-- work/.codex/plugins/sample-plugin/.mcp.json
-- work/.codex/plugins/sample-plugin/mcp/weather/server.json
-- work/.codex/plugins/sample-plugin/skills/code-review/SKILL.md
-- work/.codex/plugins/sample-plugin/skills/code-review/agents/openai.yaml
-- work/.copilot/installed-plugins/sample-plugin/mcp/weather/server.json
-- work/.copilot/installed-plugins/sample-plugin/plugin.json
-- work/.copilot/installed-plugins/sample-plugin/skills/code-review/SKILL.md
-- work/.cursor/plugins/sample-plugin/.cursor-plugin/plugin.json
-- work/.cursor/plugins/sample-plugin/mcp/weather/server.json
-- work/.cursor/plugins/sample-plugin/skills/code-review/SKILL.md
 - work/.opencode/plugins/sample-plugin/mcp/weather/server.json
 - work/.opencode/plugins/sample-plugin/opencode.json
 - work/.opencode/plugins/sample-plugin/skills/code-review/SKILL.md
+- work/.weft/marketplaces/claude/sample-plugin/.claude-plugin/marketplace.json
+- work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/.claude-plugin/plugin.json
+- work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/mcp/weather/server.json
+- work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md
 - work/weft.lock

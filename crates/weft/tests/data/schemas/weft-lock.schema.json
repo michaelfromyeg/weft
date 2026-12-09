@@ -115,7 +115,8 @@
             "type": "string",
             "enum": [
               "copy",
-              "shared"
+              "shared",
+              "marketplace"
             ]
           },
           "enabled": {

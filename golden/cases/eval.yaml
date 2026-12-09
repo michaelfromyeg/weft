@@ -330,7 +330,7 @@
     FAKE_CLAUDE_OUTPUT: <SB>/t/claude.jsonl
     # Relative to the scratch project: copilot "answers" with the installed skill, so
     # the two sides differ.
-    FAKE_COPILOT_OUTPUT: .copilot/installed-plugins/sample-plugin/skills/code-review/SKILL.md
+    FAKE_COPILOT_OUTPUT: .weft-eval/copilot/plugins/sample-plugin/skills/code-review/SKILL.md
   steps:
     - weft: eval p --compare old
     - weft: eval p --compare old --json
@@ -350,7 +350,7 @@
           prompt: "Review the change."
           assert: []
   env:
-    FAKE_COPILOT_OUTPUT: .copilot/installed-plugins/sample-plugin/skills/code-review/SKILL.md
+    FAKE_COPILOT_OUTPUT: .weft-eval/copilot/plugins/sample-plugin/skills/code-review/SKILL.md
   steps:
     - sh: |
         printf '%s\n' --- 'name: code-review' 'description: Edited.' --- 'New instructions.' > p/skills/code-review/SKILL.md

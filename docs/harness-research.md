@@ -358,3 +358,29 @@ Verified for `settings` components. Local: Claude Code 2.1.332, Codex 0.174.0, p
   CLI-only, workspace policies non-functional), Copilot CLI (`defaultPermissionMode`
   user-only, tool rules only as flags), OpenCode 2.x (a `permissions` rule array,
   last match wins; weft's opencode adapter is verified only below 1.0).
+
+## Installing plugins through each harness's CLI (verified 2026-12-08)
+
+`weft install` uses these behaviors; each was checked by hand in a sandboxed home.
+
+- Claude Code 2.1.332: `claude plugin marketplace add <dir> --scope user|project|local`
+  and `claude plugin install <p>@<m> --scope ...` both succeed when repeated. A plugin
+  from a local directory marketplace "loads in place", so edits take effect at the next
+  session. At project scope Claude writes the marketplace's absolute path into
+  `.claude/settings.json`, so weft uses `--scope local` (`settings.local.json`).
+  `claude plugin uninstall <p>@<m> --scope ...` and `marketplace remove <m>` undo it.
+- Codex 0.174: `codex plugin marketplace add <dir>` and `codex plugin add <p>@<m>`
+  succeed when repeated. Codex copies the plugin to
+  `$CODEX_HOME/plugins/cache/<m>/<p>/<version>/`, and running `plugin add` again
+  refreshes that copy even at the same version. There's no project scope.
+  `codex plugin remove <p>@<m>` and `marketplace remove <m>` undo it; removing the
+  marketplace also removes its plugins.
+- Copilot CLI 1.0.123: `copilot plugin marketplace add <dir>` and `copilot plugin install
+  <p>@<m>` load the plugin "live from" the marketplace directory, with nothing copied.
+  Installing a local plugin directory directly works but prints a deprecation warning
+  ("Only plugin@marketplace installs will be supported in a future release").
+  `copilot plugin uninstall <p>` takes the bare name.
+- Cursor (cursor-agent 2026.12.04): `agent plugin marketplace add` only takes a git URL,
+  and there is no `plugin install`. Cursor loads a user's local plugins from
+  `~/.cursor/plugins/local/<plugin>/` (`loadUserLocalPlugins` in the bundled JS), so weft
+  copies them there. There's no project-level plugin directory.

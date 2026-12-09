@@ -17,6 +17,7 @@
 
 - name: user-scope
   fixtures: { work/plugin: fixtures/sample-plugin }
+  harnesses: [claude, codex]
   steps:
     - weft: install plugin --scope user --all --target claude,codex --json
     - weft: uninstall --scope user
@@ -51,6 +52,7 @@
 
 - name: marketplace
   fixtures: { work/mkt: fixtures/sample-marketplace }
+  harnesses: [claude]
   steps:
     - weft: install mkt --all --target claude,codex
     - weft: uninstall --plugin weather-tools
@@ -68,6 +70,7 @@
 
 - name: update
   fixtures: { work/plugin: fixtures/sample-plugin }
+  harnesses: [claude, codex]
   steps:
     - weft: install plugin --all --target claude,codex
     - weft: update plugin
@@ -90,3 +93,35 @@
   git: [work/src]
   steps:
     - weft: install file://<SB>/work/src --all --target claude
+
+- name: user-every-harness
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  harnesses: [claude, codex, copilot, cursor-agent, opencode]
+  steps:
+    - weft: install plugin --scope user --target claude,codex,copilot,cursor,opencode
+    - weft: uninstall --scope user
+
+- name: update-user
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  harnesses: [claude, codex]
+  steps:
+    - weft: install plugin --scope user --target claude,codex
+    - sh: printf '\nAlso check error handling.\n' >> plugin/skills/code-review/SKILL.md
+    - weft: update plugin --scope user
+    - sh: "grep -v 'mcp/weather' plugin/weft.yaml > weft.yaml.new && mv weft.yaml.new plugin/weft.yaml"
+    - weft: update plugin --scope user
+
+- name: harness-command-fails
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  harnesses: [claude]
+  env: { FAKE_EXIT: "1" }
+  steps:
+    - weft: install plugin --target claude
+
+- name: reinstall-one-target
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  harnesses: [claude, codex]
+  steps:
+    - weft: install plugin --scope user --target claude,codex
+    - weft: install plugin --scope user --target codex
+    - weft: uninstall --scope user
