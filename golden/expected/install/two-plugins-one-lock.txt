@@ -12,9 +12,31 @@ exit 0
 |   badges: valid (computed) | signed/verified/scanned: not yet
 |
 | Installed com.acme/sample-plugin@0.1.0 (project)
-|   3 artifacts placed
+|   4 artifacts placed
 |   lockfile: <SB>/work/weft.lock
-+ work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json
+-- stderr
+| claude: its CLI isn't on PATH; to finish, run `claude plugin marketplace add <SB>/work/.weft/marketplaces/claude/sample-plugin --scope local`
+| claude: its CLI isn't on PATH; to finish, run `claude plugin install sample-plugin@weft-sample-plugin --scope local`
++ work/.weft/marketplaces/.gitignore
+| *
++ work/.weft/marketplaces/claude/sample-plugin/.claude-plugin/marketplace.json
+| {
+|   "name": "weft-sample-plugin",
+|   "owner": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "sample-plugin",
+|       "source": "./plugins/sample-plugin",
+|       "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|       "version": "0.1.0"
+|     }
+|   ],
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server."
+| }
++ work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/.claude-plugin/plugin.json
 | {
 |   "name": "sample-plugin",
 |   "version": "0.1.0",
@@ -33,7 +55,7 @@ exit 0
 |     }
 |   }
 | }
-+ work/.claude/plugins/sample-plugin/mcp/weather/server.json
++ work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/mcp/weather/server.json
 | {
 |   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
 |   "name": "com.acme/weather",
@@ -48,7 +70,7 @@ exit 0
 |     }
 |   ]
 | }
-+ work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md
++ work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md
 | ---
 | name: code-review
 | description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
@@ -84,9 +106,9 @@ exit 0
 |       "component": "com.acme/sample-plugin:code-review",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md",
 |       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -94,9 +116,9 @@ exit 0
 |       "component": "com.acme/sample-plugin:weather",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/mcp/weather/server.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/mcp/weather/server.json",
 |       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -104,9 +126,19 @@ exit 0
 |       "component": "com.acme/sample-plugin",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/.claude-plugin/plugin.json",
 |       "hash": "f3ea0b0e3f60ecc1090344e4b6a0687a8fb220c266589d3dede45e673ba9d4fe",
-|       "placement": "copy",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "marketplace",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/.claude-plugin/marketplace.json",
+|       "hash": "5f949fe6023cca05f3c401c6f042b18c7867b070ec68524327e5b8bc84014b1f",
+|       "placement": "marketplace",
 |       "enabled": true
 |     }
 |   ],
@@ -131,9 +163,28 @@ exit 0
 |   badges: valid (computed) | signed/verified/scanned: not yet
 |
 | Installed com.example/all-kinds@1.0.0 (project)
-|   7 artifacts placed
+|   8 artifacts placed
 |   lockfile: <SB>/work/weft.lock
-+ work/.claude/plugins/all-kinds/.claude-plugin/plugin.json
+-- stderr
+| claude: its CLI isn't on PATH; to finish, run `claude plugin marketplace add <SB>/work/.weft/marketplaces/claude/all-kinds --scope local`
+| claude: its CLI isn't on PATH; to finish, run `claude plugin install all-kinds@weft-all-kinds --scope local`
++ work/.weft/marketplaces/claude/all-kinds/.claude-plugin/marketplace.json
+| {
+|   "name": "weft-all-kinds",
+|   "owner": {
+|     "name": "Test"
+|   },
+|   "plugins": [
+|     {
+|       "name": "all-kinds",
+|       "source": "./plugins/all-kinds",
+|       "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "description": "One component of every kind, each declaring an eval, to prove eval coverage."
+| }
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/.claude-plugin/plugin.json
 | {
 |   "name": "all-kinds",
 |   "version": "1.0.0",
@@ -151,33 +202,33 @@ exit 0
 |     }
 |   }
 | }
-+ work/.claude/plugins/all-kinds/agents/demo-agent.md
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/agents/demo-agent.md
 | ---
 | name: demo-agent
 | description: A demo sub-agent used to prove that agent evals run end to end.
 | ---
 | You are a demo agent. Reply DONE.
-+ work/.claude/plugins/all-kinds/commands/demo-command.md
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/commands/demo-command.md
 | ---
 | name: demo-command
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.
-+ work/.claude/plugins/all-kinds/hooks/demo-hook.sh (executable)
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/hooks/demo-hook.sh (executable)
 | #!/bin/sh
 | # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
 | echo "hook-ran" > "${1:-hook.marker}"
-+ work/.claude/plugins/all-kinds/hooks/demo-pass.sh (executable)
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/hooks/demo-pass.sh (executable)
 | #!/bin/sh
 | echo "passthrough-ran" > "${1:-pass.marker}"
-+ work/.claude/plugins/all-kinds/mcp/demo-mcp/server.json
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/mcp/demo-mcp/server.json
 | {
 |   "name": "com.example/demo-mcp",
 |   "description": "A demo MCP server used to prove mcp evals run.",
 |   "version": "1.0.0",
 |   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
 | }
-+ work/.claude/plugins/all-kinds/skills/demo-skill/SKILL.md
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/skills/demo-skill/SKILL.md
 | ---
 | name: demo-skill
 | description: A demo skill used to prove that skill evals run end to end.
@@ -221,9 +272,9 @@ exit 0
 |       "component": "com.acme/sample-plugin:code-review",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md",
 |       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -231,9 +282,9 @@ exit 0
 |       "component": "com.acme/sample-plugin:weather",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/mcp/weather/server.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/mcp/weather/server.json",
 |       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -241,9 +292,19 @@ exit 0
 |       "component": "com.acme/sample-plugin",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/.claude-plugin/plugin.json",
 |       "hash": "f3ea0b0e3f60ecc1090344e4b6a0687a8fb220c266589d3dede45e673ba9d4fe",
-|       "placement": "copy",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "marketplace",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/.claude-plugin/marketplace.json",
+|       "hash": "5f949fe6023cca05f3c401c6f042b18c7867b070ec68524327e5b8bc84014b1f",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -251,9 +312,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-skill",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/skills/demo-skill/SKILL.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/skills/demo-skill/SKILL.md",
 |       "hash": "63f836c91556e03918b4900d20d08981eb7d75a58a1f0132fcddaef86bedff47",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -261,9 +322,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-mcp",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/mcp/demo-mcp/server.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/mcp/demo-mcp/server.json",
 |       "hash": "19d64f238b5c95f41a7487e2170793e5c6a89390ca3b8817a55a6062ae32e135",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -271,9 +332,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-agent",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/agents/demo-agent.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/agents/demo-agent.md",
 |       "hash": "c2728970861f767b0bbf571a7169a43d1d7e15646ad954e2a997f4ccab132480",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -281,9 +342,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-command",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/commands/demo-command.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/commands/demo-command.md",
 |       "hash": "40863decdfef31b1f81e5b35d020162936949d4580a727d26812c0d22947edc8",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -291,9 +352,9 @@ exit 0
 |       "component": "com.example/all-kinds:hooks/demo-hook.sh",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-hook.sh",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/hooks/demo-hook.sh",
 |       "hash": "14eaa9d6824a969d9ce5419ac5e1e47b4152456582e9dc3c9a33be33082dbef6",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -301,9 +362,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-pass",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-pass.sh",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/hooks/demo-pass.sh",
 |       "hash": "01ee4e1bc43246ec6544c11ea108700c09cad1d3cd08693899a08f49a027d6e8",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": false
 |     },
 |     {
@@ -311,9 +372,19 @@ exit 0
 |       "component": "com.example/all-kinds",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/.claude-plugin/plugin.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/.claude-plugin/plugin.json",
 |       "hash": "25b92ca317d325b8ffb2c4cd6edc70de01226a46255c1fdf106c625d02a43611",
-|       "placement": "copy",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "marketplace",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/.claude-plugin/marketplace.json",
+|       "hash": "45bed013f3fd66bd68985224620d46f6eae0c4117754da99ecbf214ed23d2a3a",
+|       "placement": "marketplace",
 |       "enabled": true
 |     }
 |   ],
@@ -329,10 +400,14 @@ exit 0
 $ weft uninstall --plugin com.acme/sample-plugin
 exit 0
 -- stdout
-| Uninstalled 1 plugin(s), 3 artifact(s)
-- work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json
-- work/.claude/plugins/sample-plugin/mcp/weather/server.json
-- work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md
+| Uninstalled 1 plugin(s), 4 artifact(s)
+-- stderr
+| claude: its CLI isn't on PATH; to finish, run `claude plugin uninstall sample-plugin@weft-sample-plugin --scope local`
+| claude: its CLI isn't on PATH; to finish, run `claude plugin marketplace remove weft-sample-plugin --scope local`
+- work/.weft/marketplaces/claude/sample-plugin/.claude-plugin/marketplace.json
+- work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/.claude-plugin/plugin.json
+- work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/mcp/weather/server.json
+- work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md
 ~ work/weft.lock
 | {
 |   "weftVersion": "2.0.0",
@@ -360,9 +435,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-skill",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/skills/demo-skill/SKILL.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/skills/demo-skill/SKILL.md",
 |       "hash": "63f836c91556e03918b4900d20d08981eb7d75a58a1f0132fcddaef86bedff47",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -370,9 +445,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-mcp",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/mcp/demo-mcp/server.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/mcp/demo-mcp/server.json",
 |       "hash": "19d64f238b5c95f41a7487e2170793e5c6a89390ca3b8817a55a6062ae32e135",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -380,9 +455,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-agent",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/agents/demo-agent.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/agents/demo-agent.md",
 |       "hash": "c2728970861f767b0bbf571a7169a43d1d7e15646ad954e2a997f4ccab132480",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -390,9 +465,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-command",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/commands/demo-command.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/commands/demo-command.md",
 |       "hash": "40863decdfef31b1f81e5b35d020162936949d4580a727d26812c0d22947edc8",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -400,9 +475,9 @@ exit 0
 |       "component": "com.example/all-kinds:hooks/demo-hook.sh",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-hook.sh",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/hooks/demo-hook.sh",
 |       "hash": "14eaa9d6824a969d9ce5419ac5e1e47b4152456582e9dc3c9a33be33082dbef6",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -410,9 +485,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-pass",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-pass.sh",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/hooks/demo-pass.sh",
 |       "hash": "01ee4e1bc43246ec6544c11ea108700c09cad1d3cd08693899a08f49a027d6e8",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": false
 |     },
 |     {
@@ -420,9 +495,19 @@ exit 0
 |       "component": "com.example/all-kinds",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/.claude-plugin/plugin.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/.claude-plugin/plugin.json",
 |       "hash": "25b92ca317d325b8ffb2c4cd6edc70de01226a46255c1fdf106c625d02a43611",
-|       "placement": "copy",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.example/all-kinds",
+|       "component": "marketplace",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/.claude-plugin/marketplace.json",
+|       "hash": "45bed013f3fd66bd68985224620d46f6eae0c4117754da99ecbf214ed23d2a3a",
+|       "placement": "marketplace",
 |       "enabled": true
 |     }
 |   ],

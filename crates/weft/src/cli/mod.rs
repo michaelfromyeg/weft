@@ -72,7 +72,7 @@ enum Command {
     },
     /// Compile a plugin (or a marketplace of plugins) to harness manifests
     Build(BuildArgs),
-    /// Compile + place a plugin (or a whole marketplace) into harness scopes
+    /// Install a plugin (or a whole marketplace) into each harness: through its own plugin CLI where it has one, otherwise by placing the files it loads
     Install {
         /// Local dir, or a remote ref (github:/npm:/owner/repo, optional //subdir)
         #[arg(default_value = ".")]
@@ -96,7 +96,7 @@ enum Command {
         #[arg(long)]
         cwd: Option<String>,
     },
-    /// Remove what install placed into this project (read from its weft.lock)
+    /// Uninstall what install put into each harness (read from the scope's weft.lock)
     Uninstall {
         /// Install target holding weft.lock (default: derived from --scope)
         #[arg(default_value = ".")]

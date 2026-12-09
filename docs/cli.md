@@ -13,8 +13,8 @@ Commands:
   init         Scaffold a new plugin (weft.yaml + a sample skill)
   validate     Statically validate a plugin (the valid badge)
   build        Compile a plugin (or a marketplace of plugins) to harness manifests
-  install      Compile + place a plugin (or a whole marketplace) into harness scopes
-  uninstall    Remove what install placed into this project (read from its weft.lock)
+  install      Install a plugin (or a whole marketplace) into each harness: through its own plugin CLI where it has one, otherwise by placing the files it loads
+  uninstall    Uninstall what install put into each harness (read from the scope's weft.lock)
   apply        Write a plugin into every harness's own config (skills, agents, instructions, MCP servers, hooks), for the user or a project, removing what an earlier apply placed that it no longer declares
   unapply      Remove everything `weft apply` placed for a plugin (by id, e.g. com.me/dots)
   update       Re-resolve refs, recompile, and re-place only artifacts whose hash changed
@@ -181,10 +181,10 @@ Options:
 
 ## `weft install`
 
-Compile + place a plugin (or a whole marketplace) into harness scopes
+Install a plugin (or a whole marketplace) into each harness: through its own plugin CLI where it has one, otherwise by placing the files it loads
 
 ```
-Compile + place a plugin (or a whole marketplace) into harness scopes
+Install a plugin (or a whole marketplace) into each harness: through its own plugin CLI where it has one, otherwise by placing the files it loads
 
 Usage: weft install [OPTIONS] [DIR]
 
@@ -342,10 +342,10 @@ Options:
 
 ## `weft uninstall`
 
-Remove what install placed into this project (read from its weft.lock)
+Uninstall what install put into each harness (read from the scope's weft.lock)
 
 ```
-Remove what install placed into this project (read from its weft.lock)
+Uninstall what install put into each harness (read from the scope's weft.lock)
 
 Usage: weft uninstall [OPTIONS] [DIR]
 

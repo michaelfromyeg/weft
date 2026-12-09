@@ -195,7 +195,7 @@ pub static LOCKFILE: LazyLock<Schema> = LazyLock::new(|| {
                 req("scope", enumeration(&["user", "project"])),
                 req("path", string()),
                 req("hash", string()),
-                req("placement", enumeration(&["copy", "shared"])),
+                req("placement", enumeration(&["copy", "shared", "marketplace"])),
                 req("enabled", Schema::Bool),
             ])),
         ),

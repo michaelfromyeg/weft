@@ -1,6 +1,7 @@
 //! Run a component's evals: install it into a scratch project per harness, run every
 //! case headlessly, and evaluate the assertions.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
@@ -11,10 +12,12 @@ use super::drivers::{Driver, Transcript, driver_for};
 use super::process::sh;
 use super::{Assertion, Case, EvalFile};
 use crate::adapters::Registry;
-use crate::core::api::{self, InstallOptions};
+use crate::core::api::load_resolved;
+use crate::core::compile::compile;
 use crate::core::diagnostics::Error;
 use crate::core::fsx;
-use crate::kit::Scope;
+use crate::core::place::{plan_build, write_planned};
+
 use crate::path;
 
 const SCRIPT_TIMEOUT: Duration = Duration::from_secs(60);
@@ -220,8 +223,8 @@ fn run_harness(
     Ok((cases, score))
 }
 
-/// Install one component for one harness into `scratch`, as `weft install --scope
-/// project` would there.
+/// Build one component for one harness into `scratch/.weft-eval` (the `weft build`
+/// layout), without registering it with the harness.
 pub(super) fn install_scratch(
     plugin_dir: &str,
     component_leaf: &str,
@@ -229,14 +232,22 @@ pub(super) fn install_scratch(
     registry: &Registry,
     scratch: &str,
 ) -> crate::core::diagnostics::Result<()> {
-    let opts = InstallOptions {
-        scope: Scope::Project,
-        cwd: scratch,
-        targets: Some(vec![target.to_string()]),
-        only: Some(vec![component_leaf.to_string()]),
-        allow_namespaces: None,
-    };
-    api::install(plugin_dir, registry, &opts).map(|_| ())
+    let (fb, _) = load_resolved(plugin_dir)?;
+    let mut result = compile(
+        fb,
+        registry,
+        Some(&[target.to_string()]),
+        Some(&[component_leaf.to_string()]),
+        &HashMap::new(),
+    )?;
+    if result.diagnostics.has_errors() {
+        return Err(Error::compile(
+            "compile failed",
+            result.diagnostics.errors(),
+        ));
+    }
+    let out = path::join2(scratch, ".weft-eval");
+    write_planned(&plan_build(&mut result, &out, false)).map_err(|e| Error::msg(e.to_string()))
 }
 
 /// A fresh scratch directory under the system temp dir.

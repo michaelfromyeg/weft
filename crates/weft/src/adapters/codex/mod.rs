@@ -13,9 +13,9 @@ use serde_json::{Map, Value, json};
 use crate::core::diagnostics::{Error, Result};
 use crate::kit::frontmatter::{self, Frontmatter};
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, MarketplaceSupport,
-    PluginCtx, ResolvedMarketplace, Scope, author, canonical_events, copy_dir, copy_file_or_dir,
-    hooks_file, json_file, place_hook, strings,
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths,
+    MarketplaceSupport, PluginCli, PluginCtx, ResolvedMarketplace, Scope, author, canonical_events,
+    copy_dir, copy_file_or_dir, hooks_file, json_file, place_hook, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -30,6 +30,15 @@ pub const CODEX_CLI_NAME: &str = "Codex CLI";
 pub const CODEX_CLI_VERSION_COMMAND: &str = "codex --version";
 pub const CODEX_CLI_RANGE: &str = ">=0.121.0 <0.140.0";
 
+pub const CLI: PluginCli = PluginCli {
+    bin: "codex",
+    add_marketplace: |source| strings(&["plugin", "marketplace", "add", source]),
+    remove_marketplace: |name| strings(&["plugin", "marketplace", "remove", name]),
+    // Codex installs with `plugin add` and uninstalls with `plugin remove`.
+    install: |plugin, mkt| strings(&["plugin", "add", &format!("{plugin}@{mkt}")]),
+    uninstall: |plugin, mkt| strings(&["plugin", "remove", &format!("{plugin}@{mkt}")]),
+    scope_args: |_| Vec::new(),
+};
 pub struct Codex {
     compat: HarnessCompat,
 }
@@ -41,15 +50,7 @@ impl Default for Codex {
                 name: CODEX_CLI_NAME,
                 version_command: Some(CODEX_CLI_VERSION_COMMAND),
                 range: CODEX_CLI_RANGE,
-                marketplace: Some(MarketplaceSupport::Cli {
-                    bin: "codex",
-                    add: |source| strings(&["plugin", "marketplace", "add", source]),
-                    remove: |name| strings(&["plugin", "marketplace", "remove", name]),
-                    // Codex installs with `plugin add`, not `plugin install`.
-                    install: |plugin, marketplace| {
-                        strings(&["plugin", "add", &format!("{plugin}@{marketplace}")])
-                    },
-                }),
+                marketplace: Some(MarketplaceSupport::Cli(CLI)),
             },
         }
     }
@@ -145,6 +146,18 @@ impl HarnessAdapter for Codex {
             plugins: path::join2(&root, "plugins"),
             root,
         }
+    }
+
+    /// Codex installs from a local marketplace through its CLI, for the user only, and
+    /// keeps its own copy of the plugin, so an update reinstalls it (verified with
+    /// Codex 0.174).
+    fn install_method(&self, scope: Scope, _cwd: &str) -> InstallMethod {
+        if scope == Scope::Project {
+            return InstallMethod::Unsupported(
+                "Codex installs plugins for the user only; use --scope user, or `weft apply --scope project` for a project's config",
+            );
+        }
+        InstallMethod::Cli(CLI)
     }
 
     fn transform(&self, component: &Component, ctx: &PluginCtx) -> Result<Vec<Artifact>> {

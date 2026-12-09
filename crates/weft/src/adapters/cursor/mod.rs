@@ -8,9 +8,9 @@ use serde_json::{Map, Value, json};
 
 use crate::core::diagnostics::Result;
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, MarketplaceSupport,
-    PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir, copy_file_or_dir,
-    hooks_file, json_file, place_hook,
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths,
+    MarketplaceSupport, PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir,
+    copy_file_or_dir, hooks_file, json_file, place_hook,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -96,6 +96,20 @@ impl HarnessAdapter for Cursor {
         InstallPaths {
             plugins: path::join2(&root, "plugins"),
             root,
+        }
+    }
+
+    /// Cursor loads a user's local plugins from ~/.cursor/plugins/local/<plugin>
+    /// (`loadUserLocalPlugins` in cursor-agent 2026.12.04); its marketplaces take only
+    /// git URLs, and it has no project-level plugin directory.
+    fn install_method(&self, scope: Scope, _cwd: &str) -> InstallMethod {
+        match scope {
+            Scope::User => InstallMethod::Place {
+                plugins: path::join(&[&crate::core::home(), ".cursor", "plugins", "local"]),
+            },
+            Scope::Project => InstallMethod::Unsupported(
+                "Cursor loads local plugins for the user only; use --scope user, or `weft apply --scope project` for a project's config",
+            ),
         }
     }
 

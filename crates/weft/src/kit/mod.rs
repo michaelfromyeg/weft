@@ -109,6 +109,34 @@ pub struct InstallPaths {
     pub plugins: String,
 }
 
+/// How `weft install` puts a plugin where a harness loads it.
+pub enum InstallMethod {
+    /// Copy its files under `plugins` (one directory per plugin, unless the adapter is
+    /// flat): the harness reads them from there.
+    Place { plugins: String },
+    /// Write it as a one-plugin local marketplace, then have the harness's own CLI
+    /// register that marketplace and install the plugin from it. Reinstalling after
+    /// an update refreshes a harness that keeps its own copy.
+    Cli(PluginCli),
+    /// The harness can't install plugins at this scope; the message says what to use.
+    Unsupported(&'static str),
+}
+
+/// A harness CLI's plugin commands. Each returns the arguments after `bin`.
+#[derive(Clone, Copy)]
+pub struct PluginCli {
+    pub bin: &'static str,
+    /// Register a marketplace: a local directory or a repository (repeating it is
+    /// harmless).
+    pub add_marketplace: fn(source: &str) -> Vec<String>,
+    pub remove_marketplace: fn(name: &str) -> Vec<String>,
+    /// Install `plugin` from `marketplace` (repeating it is harmless).
+    pub install: fn(plugin: &str, marketplace: &str) -> Vec<String>,
+    pub uninstall: fn(plugin: &str, marketplace: &str) -> Vec<String>,
+    /// Arguments that put any of the commands above at the install's scope.
+    pub scope_args: fn(scope: Scope) -> Vec<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
     User,
@@ -150,12 +178,7 @@ pub struct ResolvedMarketplace {
 /// How weft drives a harness's own marketplace: through its CLI, or by telling the
 /// user the in-app steps.
 pub enum MarketplaceSupport {
-    Cli {
-        bin: &'static str,
-        add: fn(&str) -> Vec<String>,
-        remove: fn(&str) -> Vec<String>,
-        install: fn(&str, &str) -> Vec<String>,
-    },
+    Cli(PluginCli),
     Gui(&'static str),
 }
 
@@ -318,6 +341,13 @@ pub trait HarnessAdapter: Sync {
         false
     }
     fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths;
+    /// How `weft install` installs a plugin for this harness at `scope`: by default,
+    /// its files placed where `detect` says the harness reads plugins.
+    fn install_method(&self, scope: Scope, cwd: &str) -> InstallMethod {
+        InstallMethod::Place {
+            plugins: self.detect(scope, cwd).plugins,
+        }
+    }
     /// One component's native artifacts.
     fn transform(&self, component: &Component, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
     /// The plugin-level manifest(s), e.g. Claude's `plugin.json`.

@@ -12,218 +12,14 @@ exit 0
 |   badges: valid (computed) | signed/verified/scanned: not yet
 |
 | Installed com.example/all-kinds@1.0.0 (project)
-|   32 artifacts placed
+|   13 artifacts placed
 |   lockfile: <SB>/work/weft.lock
-+ work/.claude/plugins/all-kinds/.claude-plugin/plugin.json
-| {
-|   "name": "all-kinds",
-|   "version": "1.0.0",
-|   "author": {
-|     "name": "Test"
-|   },
-|   "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
-|   "mcpServers": {
-|     "demo-mcp": {
-|       "command": "npx",
-|       "args": [
-|         "-y",
-|         "demo-mcp@1.0.0"
-|       ]
-|     }
-|   }
-| }
-+ work/.claude/plugins/all-kinds/agents/demo-agent.md
-| ---
-| name: demo-agent
-| description: A demo sub-agent used to prove that agent evals run end to end.
-| ---
-| You are a demo agent. Reply DONE.
-+ work/.claude/plugins/all-kinds/commands/demo-command.md
-| ---
-| name: demo-command
-| description: A demo slash command used to prove that command evals run.
-| ---
-| Print the word DEMO.
-+ work/.claude/plugins/all-kinds/hooks/demo-hook.sh (executable)
-| #!/bin/sh
-| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
-| echo "hook-ran" > "${1:-hook.marker}"
-+ work/.claude/plugins/all-kinds/hooks/demo-pass.sh (executable)
-| #!/bin/sh
-| echo "passthrough-ran" > "${1:-pass.marker}"
-+ work/.claude/plugins/all-kinds/mcp/demo-mcp/server.json
-| {
-|   "name": "com.example/demo-mcp",
-|   "description": "A demo MCP server used to prove mcp evals run.",
-|   "version": "1.0.0",
-|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
-| }
-+ work/.claude/plugins/all-kinds/skills/demo-skill/SKILL.md
-| ---
-| name: demo-skill
-| description: A demo skill used to prove that skill evals run end to end.
-| ---
-| When asked, reply with the word DEMO.
-+ work/.codex/plugins/all-kinds/.codex-plugin/plugin.json
-| {
-|   "name": "all-kinds",
-|   "version": "1.0.0",
-|   "author": {
-|     "name": "Test"
-|   },
-|   "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
-|   "skills": "./skills/",
-|   "mcpServers": "./.mcp.json",
-|   "interface": {
-|     "displayName": "all-kinds",
-|     "shortDescription": "One component of every kind, each declaring an eval, to prove eval coverage."
-|   }
-| }
-+ work/.codex/plugins/all-kinds/.mcp.json
-| {
-|   "demo-mcp": {
-|     "command": "npx",
-|     "args": [
-|       "-y",
-|       "demo-mcp@1.0.0"
-|     ]
-|   }
-| }
-+ work/.codex/plugins/all-kinds/agents/demo-agent.toml
-| name = "demo-agent"
-| description = "A demo sub-agent used to prove that agent evals run end to end."
-| developer_instructions = """
-| You are a demo agent. Reply DONE.
-| """
-+ work/.codex/plugins/all-kinds/commands/demo-command.md
-| ---
-| name: demo-command
-| description: A demo slash command used to prove that command evals run.
-| ---
-| Print the word DEMO.
-+ work/.codex/plugins/all-kinds/hooks/demo-hook.sh (executable)
-| #!/bin/sh
-| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
-| echo "hook-ran" > "${1:-hook.marker}"
-+ work/.codex/plugins/all-kinds/mcp/demo-mcp/server.json
-| {
-|   "name": "com.example/demo-mcp",
-|   "description": "A demo MCP server used to prove mcp evals run.",
-|   "version": "1.0.0",
-|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
-| }
-+ work/.codex/plugins/all-kinds/skills/demo-skill/SKILL.md
-| ---
-| name: demo-skill
-| description: A demo skill used to prove that skill evals run end to end.
-| ---
-| When asked, reply with the word DEMO.
-+ work/.codex/plugins/all-kinds/skills/demo-skill/agents/openai.yaml
-| interface:
-|   display_name: "demo-skill"
-|   short_description: "A demo skill used to prove that skill evals run end to end."
-| policy:
-|   allow_implicit_invocation: true
-| dependencies:
-|   tools: []
-+ work/.copilot/installed-plugins/all-kinds/agents/demo-agent.agent.md
-| ---
-| name: demo-agent
-| description: A demo sub-agent used to prove that agent evals run end to end.
-| ---
-| You are a demo agent. Reply DONE.
-+ work/.copilot/installed-plugins/all-kinds/commands/demo-command.md
-| ---
-| name: demo-command
-| description: A demo slash command used to prove that command evals run.
-| ---
-| Print the word DEMO.
-+ work/.copilot/installed-plugins/all-kinds/hooks/demo-hook.sh (executable)
-| #!/bin/sh
-| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
-| echo "hook-ran" > "${1:-hook.marker}"
-+ work/.copilot/installed-plugins/all-kinds/mcp/demo-mcp/server.json
-| {
-|   "name": "com.example/demo-mcp",
-|   "description": "A demo MCP server used to prove mcp evals run.",
-|   "version": "1.0.0",
-|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
-| }
-+ work/.copilot/installed-plugins/all-kinds/plugin.json
-| {
-|   "name": "all-kinds",
-|   "version": "1.0.0",
-|   "author": {
-|     "name": "Test"
-|   },
-|   "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
-|   "mcpServers": {
-|     "demo-mcp": {
-|       "type": "local",
-|       "command": "npx",
-|       "args": [
-|         "-y",
-|         "demo-mcp@1.0.0"
-|       ],
-|       "tools": [
-|         "*"
-|       ]
-|     }
-|   }
-| }
-+ work/.copilot/installed-plugins/all-kinds/skills/demo-skill/SKILL.md
-| ---
-| name: demo-skill
-| description: A demo skill used to prove that skill evals run end to end.
-| ---
-| When asked, reply with the word DEMO.
-+ work/.cursor/plugins/all-kinds/.cursor-plugin/plugin.json
-| {
-|   "name": "all-kinds",
-|   "version": "1.0.0",
-|   "author": {
-|     "name": "Test"
-|   },
-|   "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
-|   "mcpServers": {
-|     "demo-mcp": {
-|       "command": "npx",
-|       "args": [
-|         "-y",
-|         "demo-mcp@1.0.0"
-|       ]
-|     }
-|   }
-| }
-+ work/.cursor/plugins/all-kinds/agents/demo-agent.md
-| ---
-| name: demo-agent
-| description: A demo sub-agent used to prove that agent evals run end to end.
-| ---
-| You are a demo agent. Reply DONE.
-+ work/.cursor/plugins/all-kinds/commands/demo-command.md
-| ---
-| name: demo-command
-| description: A demo slash command used to prove that command evals run.
-| ---
-| Print the word DEMO.
-+ work/.cursor/plugins/all-kinds/hooks/demo-hook.sh (executable)
-| #!/bin/sh
-| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
-| echo "hook-ran" > "${1:-hook.marker}"
-+ work/.cursor/plugins/all-kinds/mcp/demo-mcp/server.json
-| {
-|   "name": "com.example/demo-mcp",
-|   "description": "A demo MCP server used to prove mcp evals run.",
-|   "version": "1.0.0",
-|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
-| }
-+ work/.cursor/plugins/all-kinds/skills/demo-skill/SKILL.md
-| ---
-| name: demo-skill
-| description: A demo skill used to prove that skill evals run end to end.
-| ---
-| When asked, reply with the word DEMO.
+-- stderr
+| skipped codex: Codex installs plugins for the user only; use --scope user, or `weft apply --scope project` for a project's config
+| skipped cursor: Cursor loads local plugins for the user only; use --scope user, or `weft apply --scope project` for a project's config
+| skipped copilot: Copilot installs plugins for the user only; use --scope user
+| claude: its CLI isn't on PATH; to finish, run `claude plugin marketplace add <SB>/work/.weft/marketplaces/claude/all-kinds --scope local`
+| claude: its CLI isn't on PATH; to finish, run `claude plugin install all-kinds@weft-all-kinds --scope local`
 + work/.opencode/plugins/all-kinds/agents/demo-agent.md
 | ---
 | name: demo-agent
@@ -263,6 +59,74 @@ exit 0
 | description: A demo skill used to prove that skill evals run end to end.
 | ---
 | When asked, reply with the word DEMO.
++ work/.weft/marketplaces/.gitignore
+| *
++ work/.weft/marketplaces/claude/all-kinds/.claude-plugin/marketplace.json
+| {
+|   "name": "weft-all-kinds",
+|   "owner": {
+|     "name": "Test"
+|   },
+|   "plugins": [
+|     {
+|       "name": "all-kinds",
+|       "source": "./plugins/all-kinds",
+|       "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "description": "One component of every kind, each declaring an eval, to prove eval coverage."
+| }
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/.claude-plugin/plugin.json
+| {
+|   "name": "all-kinds",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Test"
+|   },
+|   "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|   "mcpServers": {
+|     "demo-mcp": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "demo-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/agents/demo-agent.md
+| ---
+| name: demo-agent
+| description: A demo sub-agent used to prove that agent evals run end to end.
+| ---
+| You are a demo agent. Reply DONE.
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/commands/demo-command.md
+| ---
+| name: demo-command
+| description: A demo slash command used to prove that command evals run.
+| ---
+| Print the word DEMO.
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/hooks/demo-hook.sh (executable)
+| #!/bin/sh
+| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
+| echo "hook-ran" > "${1:-hook.marker}"
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/hooks/demo-pass.sh (executable)
+| #!/bin/sh
+| echo "passthrough-ran" > "${1:-pass.marker}"
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/mcp/demo-mcp/server.json
+| {
+|   "name": "com.example/demo-mcp",
+|   "description": "A demo MCP server used to prove mcp evals run.",
+|   "version": "1.0.0",
+|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
+| }
++ work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.
 + work/weft.lock
 | {
 |   "weftVersion": "2.0.0",
@@ -290,9 +154,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-skill",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/skills/demo-skill/SKILL.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/skills/demo-skill/SKILL.md",
 |       "hash": "63f836c91556e03918b4900d20d08981eb7d75a58a1f0132fcddaef86bedff47",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -300,9 +164,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-mcp",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/mcp/demo-mcp/server.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/mcp/demo-mcp/server.json",
 |       "hash": "19d64f238b5c95f41a7487e2170793e5c6a89390ca3b8817a55a6062ae32e135",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -310,9 +174,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-agent",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/agents/demo-agent.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/agents/demo-agent.md",
 |       "hash": "c2728970861f767b0bbf571a7169a43d1d7e15646ad954e2a997f4ccab132480",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -320,9 +184,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-command",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/commands/demo-command.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/commands/demo-command.md",
 |       "hash": "40863decdfef31b1f81e5b35d020162936949d4580a727d26812c0d22947edc8",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -330,9 +194,9 @@ exit 0
 |       "component": "com.example/all-kinds:hooks/demo-hook.sh",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-hook.sh",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/hooks/demo-hook.sh",
 |       "hash": "14eaa9d6824a969d9ce5419ac5e1e47b4152456582e9dc3c9a33be33082dbef6",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -340,9 +204,9 @@ exit 0
 |       "component": "com.example/all-kinds:demo-pass",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/hooks/demo-pass.sh",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/hooks/demo-pass.sh",
 |       "hash": "01ee4e1bc43246ec6544c11ea108700c09cad1d3cd08693899a08f49a027d6e8",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": false
 |     },
 |     {
@@ -350,209 +214,19 @@ exit 0
 |       "component": "com.example/all-kinds",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/all-kinds/.claude-plugin/plugin.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/plugins/all-kinds/.claude-plugin/plugin.json",
 |       "hash": "25b92ca317d325b8ffb2c4cd6edc70de01226a46255c1fdf106c625d02a43611",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
 |       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-skill",
-|       "target": "codex",
+|       "component": "marketplace",
+|       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/all-kinds/skills/demo-skill/SKILL.md",
-|       "hash": "63f836c91556e03918b4900d20d08981eb7d75a58a1f0132fcddaef86bedff47",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-skill",
-|       "target": "codex",
-|       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/all-kinds/skills/demo-skill/agents/openai.yaml",
-|       "hash": "725fde507768964184c801a654d04434c1436165350cd429246e29a1efe3137a",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-mcp",
-|       "target": "codex",
-|       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/all-kinds/mcp/demo-mcp/server.json",
-|       "hash": "19d64f238b5c95f41a7487e2170793e5c6a89390ca3b8817a55a6062ae32e135",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-agent",
-|       "target": "codex",
-|       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/all-kinds/agents/demo-agent.toml",
-|       "hash": "5aefe9eabcff38d4f96368fa505506e94b105eacead8de6b071adf7722645bc5",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-command",
-|       "target": "codex",
-|       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/all-kinds/commands/demo-command.md",
-|       "hash": "40863decdfef31b1f81e5b35d020162936949d4580a727d26812c0d22947edc8",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:hooks/demo-hook.sh",
-|       "target": "codex",
-|       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/all-kinds/hooks/demo-hook.sh",
-|       "hash": "14eaa9d6824a969d9ce5419ac5e1e47b4152456582e9dc3c9a33be33082dbef6",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds",
-|       "target": "codex",
-|       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/all-kinds/.codex-plugin/plugin.json",
-|       "hash": "2ced3e8767e25e9bb5cda0c17ebb5669efb3538a1f961e1c1fdbbfa6ed270f1d",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds",
-|       "target": "codex",
-|       "scope": "project",
-|       "path": "<SB>/work/.codex/plugins/all-kinds/.mcp.json",
-|       "hash": "6712221fc4619d091e02a785a7f82e091a6b4a068bc218db6c605efca732225b",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-skill",
-|       "target": "cursor",
-|       "scope": "project",
-|       "path": "<SB>/work/.cursor/plugins/all-kinds/skills/demo-skill/SKILL.md",
-|       "hash": "63f836c91556e03918b4900d20d08981eb7d75a58a1f0132fcddaef86bedff47",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-mcp",
-|       "target": "cursor",
-|       "scope": "project",
-|       "path": "<SB>/work/.cursor/plugins/all-kinds/mcp/demo-mcp/server.json",
-|       "hash": "19d64f238b5c95f41a7487e2170793e5c6a89390ca3b8817a55a6062ae32e135",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-agent",
-|       "target": "cursor",
-|       "scope": "project",
-|       "path": "<SB>/work/.cursor/plugins/all-kinds/agents/demo-agent.md",
-|       "hash": "c2728970861f767b0bbf571a7169a43d1d7e15646ad954e2a997f4ccab132480",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-command",
-|       "target": "cursor",
-|       "scope": "project",
-|       "path": "<SB>/work/.cursor/plugins/all-kinds/commands/demo-command.md",
-|       "hash": "40863decdfef31b1f81e5b35d020162936949d4580a727d26812c0d22947edc8",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:hooks/demo-hook.sh",
-|       "target": "cursor",
-|       "scope": "project",
-|       "path": "<SB>/work/.cursor/plugins/all-kinds/hooks/demo-hook.sh",
-|       "hash": "14eaa9d6824a969d9ce5419ac5e1e47b4152456582e9dc3c9a33be33082dbef6",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds",
-|       "target": "cursor",
-|       "scope": "project",
-|       "path": "<SB>/work/.cursor/plugins/all-kinds/.cursor-plugin/plugin.json",
-|       "hash": "25b92ca317d325b8ffb2c4cd6edc70de01226a46255c1fdf106c625d02a43611",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-skill",
-|       "target": "copilot",
-|       "scope": "project",
-|       "path": "<SB>/work/.copilot/installed-plugins/all-kinds/skills/demo-skill/SKILL.md",
-|       "hash": "63f836c91556e03918b4900d20d08981eb7d75a58a1f0132fcddaef86bedff47",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-mcp",
-|       "target": "copilot",
-|       "scope": "project",
-|       "path": "<SB>/work/.copilot/installed-plugins/all-kinds/mcp/demo-mcp/server.json",
-|       "hash": "19d64f238b5c95f41a7487e2170793e5c6a89390ca3b8817a55a6062ae32e135",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-agent",
-|       "target": "copilot",
-|       "scope": "project",
-|       "path": "<SB>/work/.copilot/installed-plugins/all-kinds/agents/demo-agent.agent.md",
-|       "hash": "c2728970861f767b0bbf571a7169a43d1d7e15646ad954e2a997f4ccab132480",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:demo-command",
-|       "target": "copilot",
-|       "scope": "project",
-|       "path": "<SB>/work/.copilot/installed-plugins/all-kinds/commands/demo-command.md",
-|       "hash": "40863decdfef31b1f81e5b35d020162936949d4580a727d26812c0d22947edc8",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds:hooks/demo-hook.sh",
-|       "target": "copilot",
-|       "scope": "project",
-|       "path": "<SB>/work/.copilot/installed-plugins/all-kinds/hooks/demo-hook.sh",
-|       "hash": "14eaa9d6824a969d9ce5419ac5e1e47b4152456582e9dc3c9a33be33082dbef6",
-|       "placement": "copy",
-|       "enabled": true
-|     },
-|     {
-|       "plugin": "com.example/all-kinds",
-|       "component": "com.example/all-kinds",
-|       "target": "copilot",
-|       "scope": "project",
-|       "path": "<SB>/work/.copilot/installed-plugins/all-kinds/plugin.json",
-|       "hash": "3921b774c4e973861fd17024df2f73724c6c281ad5f89cc38b3a0d2d36846096",
-|       "placement": "copy",
+|       "path": "<SB>/work/.weft/marketplaces/claude/all-kinds/.claude-plugin/marketplace.json",
+|       "hash": "45bed013f3fd66bd68985224620d46f6eae0c4117754da99ecbf214ed23d2a3a",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {

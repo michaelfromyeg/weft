@@ -44,8 +44,21 @@ pub enum Action<'a> {
     },
 }
 
-fn run_cli(bin: &str, args: &[String]) -> (Status, Option<String>) {
-    let output = Command::new(bin).args(args).stdin(Stdio::null()).output();
+pub(crate) fn command_line(bin: &str, args: &[String]) -> String {
+    std::iter::once(bin)
+        .chain(args.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Run a harness CLI, in `cwd` when given.
+pub(crate) fn run_cli(bin: &str, args: &[String], cwd: Option<&str>) -> (Status, Option<String>) {
+    let mut command = Command::new(bin);
+    command.args(args).stdin(Stdio::null());
+    if let Some(cwd) = cwd {
+        command.current_dir(cwd);
+    }
+    let output = command.output();
     match output {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Status::NotInstalled, None),
         Err(e) => (Status::Failed, Some(e.to_string())),
@@ -103,25 +116,17 @@ pub fn dispatch(registry: &Registry, targets: &[String], action: &Action) -> Vec
                     message: Some(message),
                 });
             }
-            MarketplaceSupport::Cli {
-                bin,
-                add,
-                remove,
-                install,
-            } => {
+            MarketplaceSupport::Cli(cli) => {
                 let args = match action {
-                    Action::Add(source) => add(normalize_source(source)),
-                    Action::Remove(name) => remove(name),
+                    Action::Add(source) => (cli.add_marketplace)(normalize_source(source)),
+                    Action::Remove(name) => (cli.remove_marketplace)(name),
                     Action::Install {
                         plugin,
                         marketplace,
-                    } => install(plugin, marketplace),
+                    } => (cli.install)(plugin, marketplace),
                 };
-                let command = std::iter::once(bin.to_string())
-                    .chain(args.iter().cloned())
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                let (status, message) = run_cli(bin, &args);
+                let command = command_line(cli.bin, &args);
+                let (status, message) = run_cli(cli.bin, &args, None);
                 results.push(ActionResult {
                     target: target.clone(),
                     name,

@@ -12,8 +12,11 @@ exit 0
 |   badges: valid (computed) | signed/verified/scanned: not yet
 |
 | Installed com.acme/sample-plugin@0.1.0 (project)
-|   3 artifacts placed
+|   4 artifacts placed
 |   lockfile: <SB>/work/weft.lock
+-- stderr
+| claude: its CLI isn't on PATH; to finish, run `claude plugin marketplace add <SB>/work/.weft/marketplaces/claude/sample-plugin --scope local`
+| claude: its CLI isn't on PATH; to finish, run `claude plugin install sample-plugin@weft-sample-plugin --scope local`
 + home/.weft/cache/026d4e26506d4adf/evals/code-review.cases.yaml
 | component: com.acme/sample-plugin:code-review
 | harnesses: [claude]
@@ -69,7 +72,26 @@ exit 0
 |   - skill: skills/code-review
 |     evals: evals/code-review.cases.yaml
 |   - mcp: mcp/weather
-+ work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json
++ work/.weft/marketplaces/.gitignore
+| *
++ work/.weft/marketplaces/claude/sample-plugin/.claude-plugin/marketplace.json
+| {
+|   "name": "weft-sample-plugin",
+|   "owner": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "sample-plugin",
+|       "source": "./plugins/sample-plugin",
+|       "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|       "version": "0.1.0"
+|     }
+|   ],
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server."
+| }
++ work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/.claude-plugin/plugin.json
 | {
 |   "name": "sample-plugin",
 |   "version": "0.1.0",
@@ -88,7 +110,7 @@ exit 0
 |     }
 |   }
 | }
-+ work/.claude/plugins/sample-plugin/mcp/weather/server.json
++ work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/mcp/weather/server.json
 | {
 |   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
 |   "name": "com.acme/weather",
@@ -103,7 +125,7 @@ exit 0
 |     }
 |   ]
 | }
-+ work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md
++ work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md
 | ---
 | name: code-review
 | description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
@@ -139,9 +161,9 @@ exit 0
 |       "component": "com.acme/sample-plugin:code-review",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/skills/code-review/SKILL.md",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md",
 |       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -149,9 +171,9 @@ exit 0
 |       "component": "com.acme/sample-plugin:weather",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/mcp/weather/server.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/mcp/weather/server.json",
 |       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
-|       "placement": "copy",
+|       "placement": "marketplace",
 |       "enabled": true
 |     },
 |     {
@@ -159,9 +181,19 @@ exit 0
 |       "component": "com.acme/sample-plugin",
 |       "target": "claude",
 |       "scope": "project",
-|       "path": "<SB>/work/.claude/plugins/sample-plugin/.claude-plugin/plugin.json",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/.claude-plugin/plugin.json",
 |       "hash": "f3ea0b0e3f60ecc1090344e4b6a0687a8fb220c266589d3dede45e673ba9d4fe",
-|       "placement": "copy",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "marketplace",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.weft/marketplaces/claude/sample-plugin/.claude-plugin/marketplace.json",
+|       "hash": "5f949fe6023cca05f3c401c6f042b18c7867b070ec68524327e5b8bc84014b1f",
+|       "placement": "marketplace",
 |       "enabled": true
 |     }
 |   ],

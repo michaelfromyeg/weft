@@ -8,9 +8,9 @@ use serde_json::{Map, Value, json};
 
 use crate::core::diagnostics::Result;
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallPaths, MarketplaceSupport,
-    PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir, dot_relative,
-    hooks_file, json_file, place_hook, strings,
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths,
+    MarketplaceSupport, PluginCli, PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin,
+    copy_dir, dot_relative, hooks_file, json_file, place_hook, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -19,6 +19,15 @@ use crate::schema::{Component, Plugin};
 /// /2: the catalog moved to `.github/plugin/marketplace.json` with a `metadata` wrapper.
 const TARGET_SCHEMA: &str = "copilot-plugin/2";
 
+pub const CLI: PluginCli = PluginCli {
+    bin: "copilot",
+    add_marketplace: |source| strings(&["plugin", "marketplace", "add", source]),
+    remove_marketplace: |name| strings(&["plugin", "marketplace", "remove", name]),
+    install: |plugin, mkt| strings(&["plugin", "install", &format!("{plugin}@{mkt}")]),
+    // Copilot uninstalls by bare name.
+    uninstall: |plugin, _mkt| strings(&["plugin", "uninstall", plugin]),
+    scope_args: |_| Vec::new(),
+};
 pub struct Copilot {
     compat: HarnessCompat,
 }
@@ -32,14 +41,7 @@ impl Default for Copilot {
                 // Verified against Copilot CLI v1.0.62 (manual install test: marketplace
                 // add + plugin install).
                 range: ">=1.0.0 <2.0.0",
-                marketplace: Some(MarketplaceSupport::Cli {
-                    bin: "copilot",
-                    add: |source| strings(&["plugin", "marketplace", "add", source]),
-                    remove: |name| strings(&["plugin", "marketplace", "remove", name]),
-                    install: |plugin, marketplace| {
-                        strings(&["plugin", "install", &format!("{plugin}@{marketplace}")])
-                    },
-                }),
+                marketplace: Some(MarketplaceSupport::Cli(CLI)),
             },
         }
     }
@@ -170,6 +172,18 @@ impl HarnessAdapter for Copilot {
             plugins: path::join2(&root, "installed-plugins"),
             root,
         }
+    }
+
+    /// Copilot installs from a local marketplace through its CLI, for the user only,
+    /// and loads the plugin from the marketplace in place (verified with Copilot CLI
+    /// 1.0.123; installing a plugin directory directly is deprecated there).
+    fn install_method(&self, scope: Scope, _cwd: &str) -> InstallMethod {
+        if scope == Scope::Project {
+            return InstallMethod::Unsupported(
+                "Copilot installs plugins for the user only; use --scope user",
+            );
+        }
+        InstallMethod::Cli(CLI)
     }
 
     fn transform(&self, component: &Component, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
