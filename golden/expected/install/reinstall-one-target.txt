@@ -174,7 +174,7 @@ exit 0
 |   tools: []
 + home/.weft/weft.lock
 | {
-|   "weftVersion": "2.1.0",
+|   "weftVersion": "2.2.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
@@ -330,7 +330,7 @@ exit 0
 | codex plugin add sample-plugin@weft-sample-plugin
 ~ home/.weft/weft.lock
 | {
-|   "weftVersion": "2.1.0",
+|   "weftVersion": "2.2.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {

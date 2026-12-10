@@ -85,7 +85,7 @@ exit 0
 | Prefer a few high-confidence findings over a long list of speculative nits.
 + work/weft.lock
 | {
-|   "weftVersion": "2.1.0",
+|   "weftVersion": "2.2.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
@@ -236,7 +236,7 @@ exit 0
 | When asked, reply with the word DEMO.
 ~ work/weft.lock
 | {
-|   "weftVersion": "2.1.0",
+|   "weftVersion": "2.2.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
@@ -410,7 +410,7 @@ exit 0
 - work/.weft/marketplaces/claude/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md
 ~ work/weft.lock
 | {
-|   "weftVersion": "2.1.0",
+|   "weftVersion": "2.2.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
