@@ -2151,8 +2151,6 @@ exit 0
 - home/.codex/AGENTS.md
 - home/.codex/agents/reviewer.toml
 ~ home/.codex/config.toml
-|
-| [shell_environment_policy.set]
 - home/.codex/hooks.json
 - home/.codex/rules/dots.rules
 - home/.config/opencode/AGENTS.md
@@ -2172,10 +2170,6 @@ exit 0
 - home/.omp/agent/agents/reviewer.md
 - home/.omp/agent/commands/ship.md
 ~ home/.omp/agent/config.yml
-| tools:
-|   approval: {}
-| bash: {}
-| modelRoles: {}
 - home/.omp/agent/mcp.json
 - home/.omp/agent/skills/greet/SKILL.md
 - home/.omp/agent/skills/greet/scripts/wave.sh

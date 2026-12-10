@@ -16,9 +16,9 @@ use super::{OPENCODE_CLI_RANGE, OPENCODE_CLI_VERSION_COMMAND};
 use crate::core::diagnostics::{Error, Result};
 use crate::kit::HarnessCompat;
 use crate::kit::config::{
-    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, key, permission_mode, place_agents_md, place_in_ignored_project_files, place_tree,
-    read_mcp_server, read_settings, rules, skip, unsupported_env_and_attribution,
+    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement, key,
+    passthrough_entries, permission_mode, place_agents_md, place_in_ignored_project_files,
+    place_tree, read_mcp_server, read_settings, rules, skip, unsupported_env_and_attribution,
 };
 use crate::kit::frontmatter;
 use crate::schema::Component;
@@ -173,10 +173,9 @@ fn opencode_settings(settings: &Value, file: &str) -> Vec<PlaceResult> {
         ));
     }
     out.extend(unsupported_env_and_attribution(settings, "OpenCode"));
-    out.extend(entries_for(
+    out.extend(passthrough_entries(
         file,
         ConfigFormat::Json,
-        &[],
         settings.get("passthrough").and_then(|p| p.get("opencode")),
     ));
     out

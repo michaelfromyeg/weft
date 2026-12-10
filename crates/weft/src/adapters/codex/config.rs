@@ -10,8 +10,8 @@ use crate::core::diagnostics::{Error, Result};
 use crate::kit::HarnessCompat;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, key, place_agents_md, place_in_ignored_project_files, place_tree,
-    read_hook_groups, read_mcp_server, read_settings, skip,
+    entries_for, key, passthrough_entries, place_agents_md, place_in_ignored_project_files,
+    place_tree, read_hook_groups, read_mcp_server, read_settings, skip,
 };
 use crate::kit::frontmatter;
 use crate::schema::Component;
@@ -284,10 +284,9 @@ fn codex_settings(settings: &Value, namespace: &str, plugin: &str) -> Vec<PlaceR
             "attribution: Codex has no setting for commit or PR attribution",
         ));
     }
-    out.extend(entries_for(
+    out.extend(passthrough_entries(
         path,
         toml,
-        &[],
         settings.get("passthrough").and_then(|p| p.get("codex")),
     ));
     out

@@ -1151,8 +1151,6 @@ exit 0
 |
 | [mcp_servers.mine]
 | command = "mine"
-|
-| [shell_environment_policy.set]
 - home/.codex/hooks.json
 - home/.codex/rules/dots.rules
 - home/.omp/agent/AGENTS.md
@@ -1161,10 +1159,6 @@ exit 0
 ~ home/.omp/agent/config.yml
 | # oh-my-pi config
 | theme: dark
-| tools:
-|   approval: {}
-| bash: {}
-| modelRoles: {}
 - home/.omp/agent/mcp.json
 - home/.omp/agent/skills/greet/SKILL.md
 - home/.omp/agent/skills/greet/scripts/wave.sh

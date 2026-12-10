@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::core::diagnostics::Result;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, key, place_tree, read_mcp_server, read_settings, skip,
+    entries_for, key, passthrough_entries, place_tree, read_mcp_server, read_settings, skip,
 };
 use crate::schema::Component;
 
@@ -182,10 +182,9 @@ fn antigravity_settings(settings: &Value) -> Vec<PlaceResult> {
     if settings.get("attribution") == Some(&Value::Bool(false)) {
         out.push(skip("attribution: Antigravity has no attribution setting"));
     }
-    out.extend(entries_for(
+    out.extend(passthrough_entries(
         path,
         json,
-        &[],
         settings
             .get("passthrough")
             .and_then(|p| p.get("antigravity")),

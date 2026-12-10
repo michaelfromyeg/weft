@@ -7,8 +7,9 @@ use crate::core::diagnostics::Result;
 use crate::kit::HarnessCompat;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, key, permission_mode, place_agents_md, place_file, place_in_ignored_project_files,
-    place_tree, read_mcp_server, read_settings, rules, skip, unsupported_env_and_attribution,
+    entries_for, key, passthrough_entries, permission_mode, place_agents_md, place_file,
+    place_in_ignored_project_files, place_tree, read_mcp_server, read_settings, rules, skip,
+    unsupported_env_and_attribution,
 };
 use crate::schema::Component;
 
@@ -293,10 +294,9 @@ fn pi_settings(settings: &Value, root: &str) -> Vec<PlaceResult> {
         ));
     }
     out.extend(unsupported_env_and_attribution(settings, "pi"));
-    out.extend(entries_for(
+    out.extend(passthrough_entries(
         &path,
         json,
-        &[],
         settings.get("passthrough").and_then(|p| p.get("pi")),
     ));
     out
@@ -361,10 +361,9 @@ fn omp_settings(settings: &Value, root: &str) -> Vec<PlaceResult> {
         ));
     }
     out.extend(unsupported_env_and_attribution(settings, "oh-my-pi"));
-    out.extend(entries_for(
+    out.extend(passthrough_entries(
         &path,
         yaml,
-        &[],
         settings.get("passthrough").and_then(|p| p.get("omp")),
     ));
     out

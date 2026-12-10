@@ -182,6 +182,10 @@ more arguments), `read` / `edit` (a path glob), `fetch` (a domain), or `mcp`
 (`server/tool`, tool may be `*`). None of these rules are a security boundary in any
 harness.
 
+`passthrough` is placed leaf by leaf: `codex: { tui: { vim_mode_default: true } }` sets
+only `tui.vim_mode_default`, so the other keys Codex keeps under `[tui]` stay, and
+`weft unapply` removes only that key. Arrays are placed whole.
+
 ### MCP components
 
 The `server.json` is the MCP-standard ServerJSON (the same shape the official MCP Registry

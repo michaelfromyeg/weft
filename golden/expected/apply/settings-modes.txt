@@ -431,8 +431,6 @@ exit 0
 - home/.cursor/cli-config.json
 - home/.gemini/antigravity-cli/settings.json
 ~ home/.omp/agent/config.yml
-| tools: {}
-| bash: {}
 - home/.pi/agent/settings.json
 ~ home/.weft/applied.json
 | {

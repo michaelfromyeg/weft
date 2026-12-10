@@ -261,6 +261,36 @@
     - weft: unapply com.me/modes
     - weft: apply q --into q-home
 
+- name: settings-passthrough-leaves
+  files:
+    home/.codex/config.toml: |
+      [tui]
+      screen_reader_detection_done = true
+
+      [tui.model_availability_nux]
+      "gpt-6.1-sol" = 4
+    home/.claude/settings.json: |
+      { "modelSettings": { "claude-opus-5-5": { "effortLevel": "high" } } }
+    work/p/weft.yaml: |
+      name: pass
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - settings: settings.yaml
+    work/p/settings.yaml: |
+      passthrough:
+        codex:
+          tui:
+            vim_mode_default: true
+            keymap: { composer: { undo: [ctrl-shift-z, alt-z] } }
+        claude:
+          editorMode: vim
+          modelSettings: { claude-sonnet-5-5: { effortLevel: low } }
+  steps:
+    - weft: apply p --target claude,codex
+    - weft: apply p --target claude,codex
+    - weft: unapply com.me/pass
+
 - name: invalid-settings
   files:
     work/p/weft.yaml: |

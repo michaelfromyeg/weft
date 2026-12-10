@@ -12,8 +12,8 @@ use serde_json::{Map, Value, json};
 use crate::core::diagnostics::Result;
 use crate::kit::HarnessCompat;
 use crate::kit::config::{
-    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, key, place_file, place_tree, read_hook_groups, read_mcp_server, read_settings,
+    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement, key,
+    passthrough_entries, place_file, place_tree, read_hook_groups, read_mcp_server, read_settings,
     skip,
 };
 use crate::schema::Component;
@@ -315,10 +315,9 @@ fn settings(ctx: &ConfigCtx, reference: &str) -> Result<Vec<PlaceResult>> {
     if settings.get("attribution") == Some(&Value::Bool(false)) {
         out.push(entry(key(&["attribution"]), false.into()));
     }
-    out.extend(entries_for(
+    out.extend(passthrough_entries(
         path,
         ConfigFormat::Json,
-        &[],
         settings.get("passthrough").and_then(|p| p.get("claude")),
     ));
     Ok(out)
