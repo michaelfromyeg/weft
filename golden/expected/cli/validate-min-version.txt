@@ -3,6 +3,6 @@
 $ weft validate plugin
 exit 1
 -- stderr
-|   error weft_min_version: plugin requires Weft >= 99.0.0, but this is 2.0.0
+|   error weft_min_version: plugin requires Weft >= 99.0.0, but this is 2.1.0
 |
 | com.me/future: invalid

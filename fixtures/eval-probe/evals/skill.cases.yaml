@@ -1,5 +1,5 @@
 component: dev.weft/eval-probe:codeword
-harnesses: [claude, codex, cursor, copilot, opencode]
+harnesses: [claude, codex, cursor, copilot, opencode, antigravity]
 cases:
   - name: answers-from-the-skill
     prompt: "What is the project codeword? Use your skills."

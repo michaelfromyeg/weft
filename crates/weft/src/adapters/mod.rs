@@ -44,6 +44,7 @@ pub fn registry() -> Registry {
         Box::new(cursor::Cursor::default()),
         Box::new(copilot::Copilot::default()),
         Box::new(opencode::Opencode::default()),
+        Box::new(antigravity::Antigravity::default()),
     ];
     for (target, project_root, global_root) in generic {
         adapters.push(Box::new(generic::GenericSkills {

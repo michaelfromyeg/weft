@@ -1,6 +1,6 @@
 {
   "name": "@michaelfromyeg/weft-schema",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "JSON Schemas for weft's manifests (weft.yaml, marketplace.yaml, weft.lock, cases.yaml, hooks.json, settings), for editor autocomplete via $schema.",
   "files": [
     "dist/schemas"

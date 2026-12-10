@@ -1,5 +1,5 @@
 component: dev.weft/eval-probe:session
-harnesses: [claude, codex, cursor, copilot, opencode]
+harnesses: [claude, codex, cursor, copilot, opencode, antigravity]
 # The SessionStart hook creates .weft-hook-ran in the session's directory; nothing else
 # does, so the file exists only if the harness ran the plugin's hook.
 cases:

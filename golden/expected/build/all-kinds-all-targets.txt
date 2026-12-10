@@ -9,6 +9,7 @@ exit 0
 |   cursor: 7 files (catalog at .weft-out/cursor)
 |   copilot: 7 files (catalog at .weft-out/copilot)
 |   opencode: 6 files (catalog at .weft-out/opencode)
+|   antigravity: 8 files (catalog at .weft-out/antigravity)
 |   zed: 1 files (catalog at .weft-out/zed)
 |   gemini: 1 files (catalog at .weft-out/gemini)
 |   amp: 1 files (catalog at .weft-out/amp)
@@ -27,6 +28,67 @@ exit 0
 | description: A demo skill used to prove that skill evals run end to end.
 | ---
 | When asked, reply with the word DEMO.
++ work/.weft-out/antigravity/plugins/all-kinds/.antigravity-plugin/plugin.json
+| {
+|   "name": "all-kinds",
+|   "version": "1.0.0",
+|   "description": "One component of every kind, each declaring an eval, to prove eval coverage.",
+|   "author": {
+|     "name": "Test"
+|   }
+| }
++ work/.weft-out/antigravity/plugins/all-kinds/agents/demo-agent.md
+| ---
+| name: demo-agent
+| description: A demo sub-agent used to prove that agent evals run end to end.
+| ---
+| You are a demo agent. Reply DONE.
++ work/.weft-out/antigravity/plugins/all-kinds/hooks/demo-hook.sh (executable)
+| #!/bin/sh
+| # A demo hook; an eval exercises it via setup+verify (hooks are event-driven, not prompt-driven).
+| echo "hook-ran" > "${1:-hook.marker}"
++ work/.weft-out/antigravity/plugins/all-kinds/mcp/demo-mcp/server.json
+| {
+|   "name": "com.example/demo-mcp",
+|   "description": "A demo MCP server used to prove mcp evals run.",
+|   "version": "1.0.0",
+|   "packages": [{ "registryType": "npm", "identifier": "demo-mcp", "version": "1.0.0" }]
+| }
++ work/.weft-out/antigravity/plugins/all-kinds/mcp_config.json
+| {
+|   "mcpServers": {
+|     "demo-mcp": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "demo-mcp@1.0.0"
+|       ]
+|     }
+|   }
+| }
++ work/.weft-out/antigravity/plugins/all-kinds/skills/demo-command/SKILL.md
+| ---
+| name: demo-command
+| description: A demo slash command used to prove that command evals run.
+| disable-model-invocation: true
+| ---
+| Print the word DEMO.
++ work/.weft-out/antigravity/plugins/all-kinds/skills/demo-skill/SKILL.md
+| ---
+| name: demo-skill
+| description: A demo skill used to prove that skill evals run end to end.
+| ---
+| When asked, reply with the word DEMO.
++ work/.weft-out/antigravity/weft-marketplace.json
+| {
+|   "name": "all-kinds",
+|   "plugins": [
+|     {
+|       "name": "all-kinds",
+|       "source": "./plugins/all-kinds"
+|     }
+|   ]
+| }
 + work/.weft-out/claude/.claude-plugin/marketplace.json
 | {
 |   "name": "all-kinds",

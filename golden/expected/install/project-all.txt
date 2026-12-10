@@ -102,7 +102,7 @@ exit 0
 | Prefer a few high-confidence findings over a long list of speculative nits.
 + work/weft.lock
 | {
-|   "weftVersion": "2.0.0",
+|   "weftVersion": "2.1.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
@@ -183,7 +183,7 @@ exit 0
 |     "cursor": {
 |       "version": "0.1.0",
 |       "targetSchema": "cursor-plugin/2",
-|       "harnessRange": ">=2.0.0 <3.0.0"
+|       "harnessRange": ">=2026.12.4 <2026.13.0"
 |     },
 |     "copilot": {
 |       "version": "0.1.0",

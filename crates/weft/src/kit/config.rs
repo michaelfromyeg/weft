@@ -507,7 +507,7 @@ pub fn read_mcp_server(ctx: &ConfigCtx, reference: &str) -> Result<Option<McpSer
     Ok(launch.map(|launch| McpServer { name, launch }))
 }
 
-fn mcp_launch(server: &Value) -> Option<McpLaunch> {
+pub fn mcp_launch(server: &Value) -> Option<McpLaunch> {
     let truthy = |v: Option<&Value>| crate::js::truthy(v);
     if truthy(server.get("command")) {
         return Some(McpLaunch::Stdio {

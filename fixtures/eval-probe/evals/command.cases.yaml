@@ -1,5 +1,5 @@
 component: dev.weft/eval-probe:orchid
-harnesses: [claude, codex, cursor, copilot, opencode]
+harnesses: [claude, codex, cursor, copilot, opencode, antigravity]
 cases:
   - name: runs-the-command
     prompt: "/orchid"

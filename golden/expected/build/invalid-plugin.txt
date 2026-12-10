@@ -4,5 +4,4 @@ $ weft build plugin --no-harness-check
 exit 1
 -- stderr
 |
-| compile failed:
-|   error components[0]: referenced path "skills/nope" does not exist
+| <SB>/work/plugin/skills/nope/SKILL.md: No such file or directory (os error 2)
