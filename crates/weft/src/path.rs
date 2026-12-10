@@ -1,13 +1,44 @@
-//! POSIX path strings with Node's `path` semantics. weft prints and records paths
-//! (in lockfiles, ledgers, messages), so they are joined and normalized exactly as
-//! Node's `path.join`, `path.resolve` and `path.relative` would.
+//! Path strings with Node's POSIX `path` semantics. weft prints and records paths (in
+//! lockfiles, ledgers, messages), so they are joined and normalized exactly as Node's
+//! `path.join`, `path.resolve` and `path.relative` would.
+//!
+//! On Windows, paths are kept with forward slashes (`C:/Users/me/x`): a backslash is
+//! read as `/`, and a path's root is a drive (`C:/`) or `/`. Each function's `*_as`
+//! variant takes the platform, so the Windows rules are tested everywhere.
+
+const WINDOWS: bool = cfg!(windows);
+
+/// The length of `p`'s root: `/`, or on Windows also a drive (`C:/`); 0 when relative.
+fn root_len(p: &str, windows: bool) -> usize {
+    let b = p.as_bytes();
+    if windows && b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'/' {
+        return 3;
+    }
+    usize::from(p.starts_with('/'))
+}
+
+/// `p` with Windows separators as `/`.
+fn slashes(p: &str, windows: bool) -> std::borrow::Cow<'_, str> {
+    if windows && p.contains('\\') {
+        p.replace('\\', "/").into()
+    } else {
+        p.into()
+    }
+}
 
 /// `path.normalize`.
 pub fn normalize(p: &str) -> String {
+    normalize_as(p, WINDOWS)
+}
+
+fn normalize_as(p: &str, windows: bool) -> String {
     if p.is_empty() {
         return ".".into();
     }
-    let absolute = p.starts_with('/');
+    let p = slashes(p, windows);
+    let root = &p[..root_len(&p, windows)];
+    let p = &p[root.len()..];
+    let absolute = !root.is_empty();
     let trailing = p.ends_with('/');
     let mut parts: Vec<&str> = Vec::new();
     for seg in p.split('/') {
@@ -27,10 +58,15 @@ pub fn normalize(p: &str) -> String {
     if out.is_empty() && !absolute {
         out.push('.');
     }
-    if trailing && !out.is_empty() && out != "/" {
+    if trailing && !out.is_empty() {
         out.push('/');
     }
-    if absolute { format!("/{out}") } else { out }
+    if absolute {
+        let root = root.trim_end_matches('/');
+        format!("{root}/{out}")
+    } else {
+        out
+    }
 }
 
 /// `path.join(...parts)`.
@@ -52,7 +88,7 @@ pub fn join2(a: &str, b: &str) -> String {
 }
 
 pub fn is_absolute(p: &str) -> bool {
-    p.starts_with('/')
+    root_len(&slashes(p, WINDOWS), WINDOWS) > 0
 }
 
 /// `path.resolve(...parts)` against the process's working directory.
@@ -93,11 +129,17 @@ pub fn resolve1(p: &str) -> String {
     resolve(&[p])
 }
 
-/// The process's working directory, as Node's `process.cwd()` reports it.
+/// The process's working directory, as Node's `process.cwd()` reports it (with `/`
+/// separators on Windows).
 pub fn cwd() -> String {
     std::env::current_dir()
-        .map(|p| p.display().to_string())
+        .map(|p| from_os(&p.display().to_string()))
         .unwrap_or_else(|_| "/".into())
+}
+
+/// A path the OS gave weft (a working directory, a home, a temp dir) in weft's form.
+pub fn from_os(p: &str) -> String {
+    slashes(p, WINDOWS).into_owned()
 }
 
 /// `path.relative(from, to)`.
@@ -106,6 +148,10 @@ pub fn relative(from: &str, to: &str) -> String {
     let to = resolve1(to);
     if from == to {
         return String::new();
+    }
+    // On different drives there's no relative path, as in Node's win32 `relative`.
+    if from[..root_len(&from, WINDOWS)] != to[..root_len(&to, WINDOWS)] {
+        return to;
     }
     let f: Vec<&str> = from.split('/').filter(|s| !s.is_empty()).collect();
     let t: Vec<&str> = to.split('/').filter(|s| !s.is_empty()).collect();
@@ -117,16 +163,22 @@ pub fn relative(from: &str, to: &str) -> String {
 
 /// `path.dirname`.
 pub fn dirname(p: &str) -> String {
+    dirname_as(p, WINDOWS)
+}
+
+fn dirname_as(p: &str, windows: bool) -> String {
     if p.is_empty() {
         return ".".into();
     }
+    let p = slashes(p, windows);
+    let root = &p[..root_len(&p, windows)];
     let trimmed = p.trim_end_matches('/');
-    if trimmed.is_empty() {
-        return "/".into();
+    if trimmed.len() <= root.trim_end_matches('/').len() {
+        return root.to_string();
     }
     match trimmed.rfind('/') {
         None => ".".into(),
-        Some(0) => "/".into(),
+        Some(i) if i < root.len() => root.to_string(),
         Some(i) => match trimmed[..i].trim_end_matches('/') {
             "" => "/".into(),
             dir => dir.to_string(),
@@ -136,6 +188,7 @@ pub fn dirname(p: &str) -> String {
 
 /// `path.basename`.
 pub fn basename(p: &str) -> String {
+    let p = slashes(p, WINDOWS);
     let trimmed = p.trim_end_matches('/');
     match trimmed.rfind('/') {
         Some(i) => trimmed[i + 1..].to_string(),
@@ -189,6 +242,49 @@ mod tests {
     #[test]
     fn dirname_of_an_absolute_file() {
         assert_eq!(dirname("/x/y.md"), "/x");
+    }
+
+    #[test]
+    fn a_windows_path_normalizes_with_forward_slashes() {
+        assert_eq!(
+            normalize_as("C:\\Users\\me\\..\\x\\y", true),
+            "C:/Users/x/y"
+        );
+    }
+
+    #[test]
+    fn a_windows_drive_root_keeps_its_slash() {
+        assert_eq!(normalize_as("C:/a/..", true), "C:/");
+    }
+
+    #[test]
+    fn dot_dot_stops_at_a_windows_drive() {
+        assert_eq!(normalize_as("C:/../x", true), "C:/x");
+    }
+
+    #[test]
+    fn a_drive_is_just_a_relative_name_off_windows() {
+        assert_eq!(normalize_as("C:/a/..", false), "C:");
+    }
+
+    #[test]
+    fn dirname_of_a_file_at_a_windows_drive_root() {
+        assert_eq!(dirname_as("C:/x.md", true), "C:/");
+    }
+
+    #[test]
+    fn dirname_of_a_windows_drive_root() {
+        assert_eq!(dirname_as("C:/", true), "C:/");
+    }
+
+    #[test]
+    fn dirname_of_a_nested_windows_file() {
+        assert_eq!(dirname_as("C:\\x\\y.md", true), "C:/x");
+    }
+
+    #[test]
+    fn dirname_of_the_root() {
+        assert_eq!(dirname_as("/", false), "/");
     }
 
     #[test]

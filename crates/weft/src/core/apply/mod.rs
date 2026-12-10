@@ -155,8 +155,9 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
             pass.diagnostics.errors(),
         ));
     }
-    let link =
-        scope == ApplyScope::Project && is_within(&real_location(&fb.root), &real_location(base));
+    let link = crate::core::fsx::SYMLINKS
+        && scope == ApplyScope::Project
+        && is_within(&real_location(&fb.root), &real_location(base));
     let wanted = opts.targets.as_ref();
     let is_wanted = |t: &str| wanted.is_none_or(|w| w.iter().any(|x| x == t));
     let targets: Vec<String> = opts

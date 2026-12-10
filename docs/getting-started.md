@@ -10,7 +10,8 @@ Install the standalone binary with Homebrew (macOS and Linux):
 brew install michaelfromyeg/tap/weft
 ```
 
-or download one from the [releases](https://github.com/michaelfromyeg/weft/releases).
+or download one from the [releases](https://github.com/michaelfromyeg/weft/releases)
+(on Windows, `weft-<version>-windows-x64.zip`, with `weft.exe` inside).
 To run it from a checkout of this repo instead, with a Rust toolchain:
 
 ```sh

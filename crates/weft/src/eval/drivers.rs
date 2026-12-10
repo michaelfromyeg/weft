@@ -1,7 +1,6 @@
 //! Headless drivers for each harness CLI and the parsing of their transcripts. Facts
 //! about each harness's output format are in docs/harness-research.md.
 
-use std::process::Command;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -157,7 +156,7 @@ impl Driver {
     /// Whether `<binary> --version` exits 0 within ten seconds.
     pub fn available(&self) -> bool {
         process::run(
-            Command::new(self.binary).arg("--version"),
+            crate::core::program::command(self.binary).arg("--version"),
             Duration::from_secs(10),
         )
         .is_ok_and(|f| f.code == Some(0))
@@ -242,7 +241,7 @@ impl Driver {
     /// Run one prompt headlessly in `cwd`. A transcript the parser can't read is an
     /// error, as it was in TypeScript (see `parse_lines`).
     pub fn run(&self, prompt: &str, cwd: &str, loaded: &Loaded) -> Result<Transcript, String> {
-        let mut command = Command::new(self.binary);
+        let mut command = crate::core::program::command(self.binary);
         command.args(self.args(prompt, loaded)).current_dir(cwd);
         if let (Load::ConfigDirEnv(var), Some(root)) = (self.load, &loaded.plugin_root) {
             command.env(var, root);

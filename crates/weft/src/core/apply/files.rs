@@ -2,7 +2,6 @@
 //! what weft didn't place. Every effect goes through `Io`, a no-op in a dry run.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 
 use super::ledger::ignore_local_state;
 use super::{ApplyAction, io};
@@ -29,11 +28,7 @@ impl Io {
         }
         crate::core::fsx::write(p, contents).map_err(io)?;
         if let Some(exec) = executable {
-            fs::set_permissions(
-                p,
-                fs::Permissions::from_mode(if exec { 0o755 } else { 0o644 }),
-            )
-            .map_err(io)?;
+            crate::core::fsx::set_executable(p, exec).map_err(io)?;
         }
         Ok(())
     }
@@ -44,7 +39,7 @@ impl Io {
         }
         remove_any(p);
         fs::create_dir_all(path::dirname(p)).map_err(io)?;
-        std::os::unix::fs::symlink(target, p).map_err(io)
+        crate::core::fsx::symlink(target, p).map_err(io)
     }
 
     pub(super) fn remove(&self, p: &str, base: &str) -> Result<()> {
@@ -94,7 +89,7 @@ fn prune_empty_dirs(dir: &str, base: &str) {
 }
 
 fn is_executable(p: &str) -> bool {
-    fs::metadata(p).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
+    crate::core::fsx::is_executable(p)
 }
 
 pub(super) fn write_file(

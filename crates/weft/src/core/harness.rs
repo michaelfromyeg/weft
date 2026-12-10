@@ -2,7 +2,7 @@
 //! format was verified against (versioning axis 4).
 
 use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use crate::core::version::{coerce, format};
@@ -40,9 +40,7 @@ pub struct HarnessCheck {
 /// Run a shell command and return its stdout, or none if it fails, exits non-zero or
 /// runs longer than `timeout`.
 pub fn run_shell(command: &str, timeout: Duration) -> Option<String> {
-    let mut child = Command::new("/bin/sh")
-        .arg("-c")
-        .arg(command)
+    let mut child = crate::core::program::shell(command)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

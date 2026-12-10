@@ -345,6 +345,9 @@ impl ConfigAdapter for ClaudeDesktopConfig {
         }
         let path = if ctx.platform.os == Os::Darwin {
             Some("Library/Application Support/Claude/claude_desktop_config.json".to_string())
+        } else if ctx.platform.os == Os::Win32 {
+            // %APPDATA% under the user's profile.
+            Some("AppData/Roaming/Claude/claude_desktop_config.json".to_string())
         } else {
             // On WSL the app is the Windows one, configured under the Windows profile.
             ctx.platform

@@ -1,7 +1,7 @@
 //! Drive each harness's own marketplace CLI from one command (spec §6.4): register a
 //! marketplace, remove it, or install a plugin from it, on every harness that has one.
 
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use crate::adapters::Registry;
 use crate::kit::MarketplaceSupport;
@@ -53,7 +53,7 @@ pub(crate) fn command_line(bin: &str, args: &[String]) -> String {
 
 /// Run a harness CLI, in `cwd` when given.
 pub(crate) fn run_cli(bin: &str, args: &[String], cwd: Option<&str>) -> (Status, Option<String>) {
-    let mut command = Command::new(bin);
+    let mut command = crate::core::program::command(bin);
     command.args(args).stdin(Stdio::null());
     if let Some(cwd) = cwd {
         command.current_dir(cwd);

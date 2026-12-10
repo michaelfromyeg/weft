@@ -16,6 +16,7 @@ pub mod lockfile;
 pub mod marketplace;
 pub mod namespace;
 pub mod place;
+pub mod program;
 pub mod resolve;
 pub mod secrets;
 pub mod sign;
@@ -24,7 +25,13 @@ pub mod version;
 
 /// The user's home directory (`$HOME`), as Node's `os.homedir()` reads it.
 pub fn home() -> String {
-    std::env::var("HOME").unwrap_or_else(|_| "/".into())
+    // Windows sets USERPROFILE; HOME is usually unset there.
+    let var = if cfg!(windows) && std::env::var_os("HOME").is_none() {
+        "USERPROFILE"
+    } else {
+        "HOME"
+    };
+    std::env::var(var).map_or_else(|_| "/".into(), |h| crate::path::from_os(&h))
 }
 
 /// Expand a leading `~` to the home directory.
