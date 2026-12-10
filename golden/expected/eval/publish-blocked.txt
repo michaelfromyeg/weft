@@ -12,7 +12,7 @@ exit 1
 | Eval: com.acme/sample-plugin:code-review
 |   claude: FAIL
 |     - reads-before-reviewing: fail
-|         trace: fail (0/1 samples passed (minPassRate 1))
+|         trace: fail (0/1 samples passed (minPassRate 1); a failing sample called no tools)
 |         output: fail (0/1 samples matched (minPassRate 1))
 -- stderr
 |
@@ -29,7 +29,7 @@ $ weft publish p --json
 exit 1
 -- stdout
 | {"id":"com.acme/sample-plugin","version":"0.1.0","ok":false,"valid":true,"scanClean":true,"badges":["valid","scanned"],"harnessCoverage":[]}
-| {"component":"com.acme/sample-plugin:code-review","harnesses":[{"harness":"claude","status":"tested","cases":[{"name":"reads-before-reviewing","assertions":[{"kind":"trace","status":"fail","detail":"0/1 samples passed (minPassRate 1)"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"}],"score":0,"pass":false}],"score":0,"pass":false}]}
+| {"component":"com.acme/sample-plugin:code-review","harnesses":[{"harness":"claude","status":"tested","cases":[{"name":"reads-before-reviewing","assertions":[{"kind":"trace","status":"fail","detail":"0/1 samples passed (minPassRate 1); a failing sample called no tools"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"}],"score":0,"pass":false}],"score":0,"pass":false}]}
 -- stderr
 |
 | Publish BLOCKED: the deterministic tier failed.

@@ -348,7 +348,8 @@ fn parse_codex_stream(raw: &str) -> Parsed {
             {
                 final_text = js::to_string(text);
             }
-        } else if kind != "reasoning" {
+        } else if kind != "reasoning" && kind != "error" {
+            // An `error` item reports a failure (Codex 0.175), not a tool call.
             let name = if kind == "mcp_tool_call" {
                 non_nullish(prop(item, "tool"))
                     .or_else(|| non_nullish(prop(item, "name")))
@@ -450,6 +451,24 @@ mod tests {
         )
         .unwrap();
         root
+    }
+
+    #[test]
+    fn a_codex_error_item_is_not_a_tool_call() {
+        let raw = [
+            r#"{"type":"item.completed","item":{"type":"error","message":"retrying"}}"#,
+            r#"{"type":"item.completed","item":{"type":"collab_tool_call","tool":"wait"}}"#,
+        ]
+        .join("\n");
+
+        let (_, calls) = parse_codex_stream(&raw).unwrap();
+
+        assert_eq!(
+            calls,
+            vec![ToolCall {
+                name: "collab_tool_call".into()
+            }]
+        );
     }
 
     #[test]

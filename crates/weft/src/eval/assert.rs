@@ -144,14 +144,24 @@ fn evaluate_trace(a: &TraceAssert, transcripts: &[Transcript]) -> AssertResult {
     } else {
         passes as f64 / transcripts.len() as f64
     };
+    let mut detail = format!(
+        "{passes}/{} samples passed (minPassRate {})",
+        transcripts.len(),
+        js_number(a.min_pass_rate)
+    );
+    // Name what a failing sample did call, since tool names differ by harness.
+    if let Some(failed) = transcripts.iter().find(|t| !trace_sample_passes(a, t)) {
+        let names: Vec<&str> = failed.tool_calls.iter().map(|c| c.name.as_str()).collect();
+        detail.push_str(&if names.is_empty() {
+            "; a failing sample called no tools".to_string()
+        } else {
+            format!("; a failing sample called: {}", names.join(", "))
+        });
+    }
     AssertResult {
         kind: "trace",
         status: pass_or_fail(rate >= a.min_pass_rate),
-        detail: format!(
-            "{passes}/{} samples passed (minPassRate {})",
-            transcripts.len(),
-            js_number(a.min_pass_rate)
-        ),
+        detail,
     }
 }
 
@@ -425,6 +435,19 @@ mod tests {
             &[transcript("", &["Read"]), transcript("", &["Grep"])],
         );
         assert_eq!(r.status, AssertStatus::Fail);
+    }
+
+    #[test]
+    fn a_failed_trace_names_the_tools_a_sample_called() {
+        let a = trace(Some("Task"));
+        let t = transcript("", &["Read", "Agent"]);
+
+        let result = evaluate_trace(&a, &[t]);
+
+        assert_eq!(
+            result.detail,
+            "0/1 samples passed (minPassRate 1); a failing sample called: Read, Agent"
+        );
     }
 
     #[test]
