@@ -413,7 +413,16 @@ mod tests {
 
         let while_held = outcome(other.try_lock());
         drop(held);
-        let after = outcome(other.try_lock());
+        // A process another test forks can hold a copy of the lock's descriptor until
+        // it execs, and flock releases only when every copy is closed, so retry briefly.
+        let mut after = outcome(other.try_lock());
+        for _ in 0..50 {
+            if after == "locked" {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            after = outcome(other.try_lock());
+        }
         let _ = std::fs::remove_dir_all(&parent);
 
         assert_eq!(

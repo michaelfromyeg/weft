@@ -23,7 +23,7 @@ jobs:
         # merge later, or before pushing with `cargo xtask check` on a Mac.
         os: [ubuntu-latest, macos-latest]
         exclude:
-          - os: none # TEMPORARY: macOS on this PR to diagnose a Mac-only test failure
+          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
