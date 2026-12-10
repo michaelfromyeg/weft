@@ -31,8 +31,10 @@ Weft is a compiler plus conventions (not a hosted platform) that fixes this:
 brew install michaelfromyeg/tap/weft    # macOS and Linux; one small static binary
 ```
 
-Or download a binary from the [releases](https://github.com/michaelfromyeg/weft/releases),
-or build from source with `cargo install --path crates/weft`.
+On Windows, download `weft-<version>-windows-x64.zip` from the
+[releases](https://github.com/michaelfromyeg/weft/releases) and put `weft.exe` on your
+PATH. Every platform's binary is there too, or build from source with
+`cargo install --path crates/weft`.
 
 ## Quickstart
 

@@ -13,6 +13,10 @@ pub fn tmpdir() -> String {
             let trimmed = t.trim_end_matches('/');
             if trimmed.is_empty() { "/" } else { trimmed }.to_string()
         }
+        // Windows has no /tmp; its temp dir comes from TEMP.
+        _ if cfg!(windows) => crate::path::from_os(&std::env::temp_dir().display().to_string())
+            .trim_end_matches('/')
+            .to_string(),
         _ => "/tmp".into(),
     }
 }
@@ -83,7 +87,7 @@ pub fn copy_tree(src: &str, dest: &str, keep: &dyn Fn(&str) -> bool) -> io::Resu
             fs::create_dir_all(parent)?;
         }
         let _ = fs::remove_file(dest);
-        std::os::unix::fs::symlink(fs::read_link(src)?, dest)?;
+        symlink(&fs::read_link(src)?.to_string_lossy(), dest)?;
     } else if meta.is_dir() {
         fs::create_dir_all(dest)?;
         let mut names: Vec<String> = fs::read_dir(src)?
@@ -113,18 +117,65 @@ pub fn write(path: &str, contents: &[u8]) -> io::Result<()> {
 
 /// Write a file with its executable bit set or cleared (0755 or 0644).
 pub fn write_mode(path: &str, contents: &[u8], executable: bool) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
     write(path, contents)?;
-    fs::set_permissions(
-        path,
-        fs::Permissions::from_mode(if executable { 0o755 } else { 0o644 }),
-    )
+    set_executable(path, executable)
 }
 
-/// Whether a file has any executable bit set.
+/// Set or clear a file's executable bits (0755 or 0644). Windows has no executable
+/// bit, so there it does nothing.
+pub fn set_executable(path: &str, executable: bool) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(
+            path,
+            fs::Permissions::from_mode(if executable { 0o755 } else { 0o644 }),
+        )
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (path, executable);
+        Ok(())
+    }
+}
+
+/// Whether a file has any executable bit set; always false on Windows.
 pub fn is_executable(path: &str) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        false
+    }
+}
+
+/// Whether placements may be symlinks. Creating one on Windows takes Developer Mode or
+/// an administrator, so weft copies there instead.
+pub const SYMLINKS: bool = cfg!(unix);
+
+/// A symlink at `link` pointing at `target` (relative to the link's directory, or
+/// absolute). On Windows it is a directory or file link, by what `target` is.
+pub fn symlink(target: &str, link: &str) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, link)
+    }
+    #[cfg(windows)]
+    {
+        let resolved = Path::new(link)
+            .parent()
+            .unwrap_or(Path::new("."))
+            .join(target);
+        if resolved.is_dir() {
+            std::os::windows::fs::symlink_dir(target, link)
+        } else {
+            std::os::windows::fs::symlink_file(target, link)
+        }
+    }
 }
 
 pub fn exists(path: &str) -> bool {

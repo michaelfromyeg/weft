@@ -1,4 +1,15 @@
+#[cfg(unix)]
 mod golden;
+
+/// The golden corpus runs on Unix: its cases are shell scripts in POSIX sandboxes. On
+/// Windows, `cargo xtask check` runs the tests and builds without it.
+#[cfg(not(unix))]
+mod golden {
+    pub fn run(_args: &[String]) -> anyhow::Result<bool> {
+        eprintln!("note: the golden corpus runs on Unix only; skipped");
+        Ok(true)
+    }
+}
 
 use std::path::Path;
 use std::process::{Command, ExitCode};
@@ -80,6 +91,12 @@ fn check() -> anyhow::Result<bool> {
         (CLI, &["apply", "--scope", "project", "--check"]),
     ];
     for (program, args) in steps {
+        // This repo's applied config is committed with symlinks, which a Windows
+        // checkout has as plain files and weft copies rather than links there.
+        if cfg!(windows) && args.first() == Some(&"apply") {
+            eprintln!("note: the project config check runs on Unix only; skipped");
+            continue;
+        }
         if !step(program, args)? {
             return Ok(false);
         }

@@ -28,7 +28,9 @@ pre-commit install                    # once: fmt and shell checks on commit
 pre-commit install --hook-type pre-push   # once: cargo xtask check before pushing
 ```
 
-CI runs `cargo xtask check` on Linux and macOS, and builds every release binary.
+CI runs `cargo xtask check` on Linux, macOS and Windows, and builds every release binary.
+The golden corpus is Unix-only; on Windows, `packaging/windows/smoke.ps1` checks the CLI
+with drive-letter paths instead.
 
 ## Conventions
 
@@ -55,7 +57,7 @@ Bump `version` in `crates/weft/Cargo.toml` (and `npm/weft-schema/package.json` w
 the schemas change), re-record the golden corpus and regenerate docs/cli.md, and
 merge. Then tag the merge commit `vX.Y.Z` and push the tag;
 `.github/workflows/release.yml` creates the GitHub Release, attaches static binaries
-for macOS and Linux (arm64 and x64), pushes the updated formula to the
+for macOS and Linux (arm64 and x64) and Windows (x64), pushes the updated formula to the
 `michaelfromyeg/homebrew-tap` repo (`brew install michaelfromyeg/tap/weft`), and
 publishes the JSON Schemas as `@michaelfromyeg/weft-schema`. The tap push needs the
 `HOMEBREW_TAP_TOKEN` secret and npm needs `NPM_TOKEN`.

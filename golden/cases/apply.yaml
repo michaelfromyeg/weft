@@ -321,3 +321,9 @@
   steps:
     - weft: apply p --target claude,codex,opencode
     - weft: apply p --scope project --target claude,codex,opencode
+
+- name: user-dots-windows
+  fixtures: { work/dots: golden/fixtures/dots }
+  env: { WEFT_PLATFORM: win32 }
+  steps:
+    - weft: apply dots --target claude-desktop

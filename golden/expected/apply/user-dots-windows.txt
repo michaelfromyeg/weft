@@ -1,0 +1,48 @@
+# apply/user-dots-windows
+
+$ weft apply dots --target claude-desktop
+exit 0
+-- stdout
+|   set    ~/AppData/Roaming/Claude/claude_desktop_config.json mcpServers.weather
+| com.me/dots: made 1 change(s)
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/dots": {
+|       "placements": [
+|         {
+|           "kind": "entry",
+|           "path": "AppData/Roaming/Claude/claude_desktop_config.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "weather"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/weather-mcp@1.2.0"
+|             ]
+|           },
+|           "targets": [
+|             "claude-desktop"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
++ home/AppData/Roaming/Claude/claude_desktop_config.json
+| {
+|   "mcpServers": {
+|     "weather": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ]
+|     }
+|   }
+| }

@@ -104,10 +104,16 @@ jobs:
           - runner: ubuntu-24.04-arm
             platforms: linux-arm64
             native: linux-arm64
+          - runner: windows-latest
+            platforms: windows-x64
+            native: windows-x64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
       contents: write # upload to the GitHub Release
+    defaults:
+      run:
+        shell: bash # Git Bash on Windows
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,10 +124,17 @@ jobs:
       - name: Build binaries
         run: bash packaging/homebrew/build-binaries.sh "${GITHUB_REF_NAME#v}" dist ${{ matrix.platforms }}
       - name: Check the binary reports the tagged version
+        env:
+          NATIVE: ${{ matrix.native }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          tar -xzf "dist/weft-${version}-${{ matrix.native }}.tar.gz" -C "${RUNNER_TEMP}"
-          actual="$("${RUNNER_TEMP}/weft" --version)"
+          if [ "${NATIVE}" = windows-x64 ]; then
+            7z x -bso0 -o"${RUNNER_TEMP}" "dist/weft-${version}-${NATIVE}.zip"
+            actual="$("${RUNNER_TEMP}/weft.exe" --version)"
+          else
+            tar -xzf "dist/weft-${version}-${NATIVE}.tar.gz" -C "${RUNNER_TEMP}"
+            actual="$("${RUNNER_TEMP}/weft" --version)"
+          fi
           if [ "${actual}" != "${version}" ]; then
             echo "::error::weft --version printed ${actual}, but the tag is ${GITHUB_REF_NAME}."
             exit 1
@@ -129,7 +142,7 @@ jobs:
       - name: Upload binaries to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${GITHUB_REF_NAME}" dist/*.tar.gz --clobber
+        run: gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
 
   homebrew:
     needs: binaries

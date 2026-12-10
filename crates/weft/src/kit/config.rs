@@ -198,6 +198,9 @@ impl Platform {
         if cfg!(target_os = "macos") {
             return plain(Os::Darwin);
         }
+        if cfg!(windows) {
+            return plain(Os::Win32);
+        }
         if !cfg!(target_os = "linux") {
             return plain(Os::Other);
         }
@@ -253,7 +256,6 @@ impl ConfigCtx<'_> {
 
     /// Every file under a plugin directory, or the single file `reference` names.
     pub fn files(&self, reference: &str) -> Result<Vec<SourceFile>> {
-        use std::os::unix::fs::PermissionsExt;
         let abs = path::join2(&self.fb.root, reference);
         let listed = if std::path::Path::new(&abs).is_dir() {
             self.fb.list(reference)
@@ -264,10 +266,8 @@ impl ConfigCtx<'_> {
         listed
             .iter()
             .map(|rel| {
-                let mode = std::fs::metadata(path::join2(&self.fb.root, rel))
-                    .map_err(|e| Error::msg(e.to_string()))?
-                    .permissions()
-                    .mode();
+                let file = path::join2(&self.fb.root, rel);
+                std::fs::metadata(&file).map_err(|e| Error::msg(e.to_string()))?;
                 Ok(SourceFile {
                     rel: if single && rel == reference {
                         path::basename(reference)
@@ -275,7 +275,7 @@ impl ConfigCtx<'_> {
                         path::relative(reference, rel)
                     },
                     contents: self.read(rel)?,
-                    executable: mode & 0o111 != 0,
+                    executable: crate::core::fsx::is_executable(&file),
                 })
             })
             .collect()
