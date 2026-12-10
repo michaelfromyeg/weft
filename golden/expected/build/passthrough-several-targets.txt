@@ -1,0 +1,91 @@
+# build/passthrough-several-targets
+
+$ weft build p --target claude,codex,cursor --no-harness-check
+exit 0
+-- stdout
+| Built com.me/guard -> .weft-out/
+|   claude: 3 files (catalog at .weft-out/claude)
+|   codex: 3 files (catalog at .weft-out/codex)
+|   cursor: 2 files (catalog at .weft-out/cursor)
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "guard",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "guard",
+|       "source": "./plugins/guard",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/claude/plugins/guard/.claude-plugin/plugin.json
+| {
+|   "name": "guard",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.weft-out/claude/plugins/guard/hooks/guard.sh (executable)
+| #!/bin/sh
+| exit 0
++ work/.weft-out/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "guard",
+|   "interface": {
+|     "displayName": "guard"
+|   },
+|   "plugins": [
+|     {
+|       "name": "guard",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/guard"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/.weft-out/codex/plugins/guard/.codex-plugin/plugin.json
+| {
+|   "name": "guard",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "interface": {
+|     "displayName": "guard"
+|   }
+| }
++ work/.weft-out/codex/plugins/guard/hooks/guard.sh (executable)
+| #!/bin/sh
+| exit 0
++ work/.weft-out/cursor/.cursor-plugin/marketplace.json
+| {
+|   "name": "guard",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "guard",
+|       "source": "plugins/guard",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/cursor/plugins/guard/.cursor-plugin/plugin.json
+| {
+|   "name": "guard",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }

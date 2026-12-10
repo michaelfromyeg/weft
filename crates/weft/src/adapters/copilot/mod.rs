@@ -259,6 +259,7 @@ impl HarnessAdapter for Copilot {
         if hooks.is_some() {
             manifest.insert("hooks".into(), "./hooks/hooks.json".into());
         }
+        ctx.merge_native_manifest(&mut manifest);
         let mut artifacts = vec![Artifact::new(
             "plugin.json",
             json_file(&Value::Object(manifest)),

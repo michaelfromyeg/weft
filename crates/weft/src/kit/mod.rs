@@ -5,6 +5,7 @@ pub mod config;
 pub mod frontmatter;
 pub mod import;
 pub mod mcp;
+pub mod native;
 
 use serde_json::{Map, Value, json};
 
@@ -278,6 +279,12 @@ impl PluginCtx<'_> {
             }
         }
         Ok(out)
+    }
+
+    /// The plugin's `native` manifest fields for this target, merged over the manifest
+    /// weft built.
+    pub fn merge_native_manifest(&self, manifest: &mut Map<String, Value>) {
+        native::merge(manifest, &self.plugin.native_fields(self.target));
     }
 
     /// Note something this target can't carry, for the build's warnings.

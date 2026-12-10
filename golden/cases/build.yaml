@@ -341,3 +341,87 @@
       components: []
   steps:
     - weft: build mkt --target claude --no-harness-check
+
+- name: passthrough-several-targets
+  files:
+    work/p/weft.yaml: |
+      name: guard
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - passthrough: hooks/guard.sh
+          target: [claude, codex]
+          kind: script
+    work/p/hooks/guard.sh: |
+      #!/bin/sh
+      exit 0
+  steps:
+    - weft: build p --target claude,codex,cursor --no-harness-check
+
+- name: native-manifest-fields
+  files:
+    work/p/weft.yaml: |
+      name: tools
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      description: Some tools.
+      components:
+        - skill: skills/hello
+      native:
+        claude: { homepage: https://example.com, description: Claude's own description }
+        codex: { interface: { brandColor: "#123456" } }
+        cursor: { keywords: [tools] }
+        copilot: { license: MIT }
+        opencode: { $schema: https://opencode.ai/config.json }
+        antigravity: { author: null }
+    work/p/skills/hello/SKILL.md: |
+      ---
+      name: hello
+      description: Says hello.
+      ---
+      Say hello.
+  steps:
+    - weft: build p --target claude,codex,cursor,copilot,opencode,antigravity --no-harness-check
+    - weft: validate p
+
+- name: native-agent-fields
+  files:
+    work/p/weft.yaml: |
+      name: review
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - agent: agents/reviewer.md
+          native:
+            claude: { model: opus }
+            codex: { model: gpt-6, model_reasoning_effort: high }
+            cursor: { tools: null }
+    work/p/agents/reviewer.md: |
+      ---
+      name: reviewer
+      description: Reviews a diff.
+      tools: Read, Grep
+      ---
+      Review the diff.
+  steps:
+    - weft: build p --target claude,codex,cursor,copilot --no-harness-check
+
+- name: native-mcp-fields
+  files:
+    work/p/weft.yaml: |
+      name: gh
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - mcp: mcp/github
+          native:
+            claude: { env: { GITHUB_HOST: github.example.com } }
+            codex: { startup_timeout_sec: 30 }
+            cursor: { envFile: .env }
+            copilot: { tools: [get_issue] }
+            opencode: { enabled: false }
+            antigravity: { disabled: true }
+    work/p/mcp/github/server.json: |
+      { "name": "io.github.acme/github", "description": "GitHub.", "packages": [{ "registryType": "npm", "identifier": "@acme/github-mcp", "version": "1.2.0", "transport": { "type": "stdio" } }] }
+  steps:
+    - weft: build p --no-harness-check

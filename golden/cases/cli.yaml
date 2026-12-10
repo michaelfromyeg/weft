@@ -198,3 +198,15 @@
   steps:
     - weft: validate plugin
     - weft: build plugin --target opencode --no-harness-check
+
+- name: validate-native-unknown-harness
+  files:
+    work/plugin/weft.yaml: |
+      name: p
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components: []
+      native:
+        cladue: { homepage: https://example.com }
+  steps:
+    - weft: validate plugin

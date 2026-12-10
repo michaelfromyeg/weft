@@ -109,7 +109,10 @@ pub fn servers(
         let Ok(server) = crate::json::parse(&text) else {
             continue;
         };
-        if let Some(config) = run_config(&server) {
+        if let Some(mut config) = run_config(&server) {
+            if let (Value::Object(entry), Some(native)) = (&mut config, c.native_for(ctx.target)) {
+                crate::kit::native::merge(entry, native);
+            }
             servers.insert(server_name(&server), config);
         }
     }

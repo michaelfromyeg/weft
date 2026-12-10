@@ -407,16 +407,16 @@ fn tool_safe(name: &str) -> String {
 /// The plugin's MCP servers as `mcp_config.json`, reaching the plugin's own files
 /// through `${PLUGIN_ROOT}`. Antigravity has no SSE transport.
 fn mcp_config(ctx: &PluginCtx) -> Option<Artifact> {
-    let mut servers = Map::new();
-    let raw = crate::kit::mcp::servers(ctx, |server| Some(server.clone()));
-    for (name, server) in raw {
-        match mcp_launch(&server) {
+    let entries = crate::kit::mcp::servers(ctx, |server| {
+        let name = crate::kit::mcp::server_name(server);
+        match mcp_launch(server) {
             Some(McpLaunch::Remote {
                 transport: "sse", ..
             }) => {
                 ctx.warn(format!(
                     "Antigravity has no SSE MCP servers; left out {name}"
                 ));
+                None
             }
             Some(launch) => {
                 let mut entry = antigravity_mcp_entry(&launch);
@@ -427,18 +427,25 @@ fn mcp_config(ctx: &PluginCtx) -> Option<Artifact> {
                 }
                 plugin_relative_command(&mut entry, &name, ctx);
                 declare_variables(&mut entry);
-                let safe = tool_safe(&name);
-                if safe != name {
-                    ctx.warn(format!(
-                        "MCP server {name} is {safe} for Antigravity, whose tool names allow only letters, digits, _ and -"
-                    ));
-                }
-                servers.insert(safe, entry);
+                Some(entry)
             }
-            None => ctx.warn(format!(
-                "MCP server {name} declares nothing to run; left out"
-            )),
+            None => {
+                ctx.warn(format!(
+                    "MCP server {name} declares nothing to run; left out"
+                ));
+                None
+            }
         }
+    });
+    let mut servers = Map::new();
+    for (name, entry) in entries {
+        let safe = tool_safe(&name);
+        if safe != name {
+            ctx.warn(format!(
+                "MCP server {name} is {safe} for Antigravity, whose tool names allow only letters, digits, _ and -"
+            ));
+        }
+        servers.insert(safe, entry);
     }
     (!servers.is_empty()).then(|| {
         Artifact::new(
@@ -521,6 +528,7 @@ impl HarnessAdapter for Antigravity {
             "author".into(),
             author(&plugin.owner.name, plugin.owner.email.as_deref()),
         );
+        ctx.merge_native_manifest(&mut manifest);
         let mut artifacts = vec![Artifact::new(
             ".antigravity-plugin/plugin.json",
             json_file(&Value::Object(manifest)),

@@ -41,10 +41,12 @@ native:                         # optional -- a harness's own manifest fields
 ```
 
 `native` passes a harness's own plugin-manifest fields through, for that harness only,
-when weft has no portable equivalent. `weft import` uses it for Claude Code's
-`userConfig` (values asked for when the plugin is enabled, read as
-`${user_config.KEY}`). The Claude Code adapter writes them into `plugin.json`, leaving
-out a field the declared or detected Claude Code version predates; other targets warn
+when weft has no portable equivalent. They are merged over the manifest weft generates
+(`plugin.json`; for OpenCode, which has none, the plugin's `opencode.json`): objects
+merge key by key, `null` removes a key weft would write, and anything else replaces
+it. `weft import` uses it for Claude Code's `userConfig` (values asked for when the
+plugin is enabled, read as `${user_config.KEY}`), which the Claude Code adapter leaves
+out when the declared or detected Claude Code version predates it; other targets warn
 that they can't fill `${user_config.*}`.
 
 A component's fully-qualified id is `{owner.namespace}/{plugin.name}:{leaf}`, for example
@@ -77,6 +79,26 @@ Shared optional fields on every kind except `passthrough`:
   `weft apply` (user or project config).
 - `evals: path/to/cases.yaml`.
 
+`agent` and `mcp` components also take `native`: a harness's own keys, by harness,
+for what has no portable form. An agent's are merged into the agent file weft writes
+for that harness (frontmatter, or Codex's subagent TOML), so a model id can differ
+by harness; with `weft apply --scope project` such an agent is a copy rather than a
+link to the source. An MCP server's are merged into its entry in the harness's config
+or plugin manifest (Cursor's `envFile`, Copilot's `tools`, Codex's
+`startup_timeout_sec`). Objects merge key by key, `null` removes a key, anything else
+replaces it.
+
+```yaml
+- agent: agents/reviewer.md
+  native:
+    claude: { model: opus }
+    codex: { model: gpt-6, model_reasoning_effort: high }
+    cursor: { tools: null }
+- mcp: mcp/github
+  native:
+    copilot: { tools: [get_issue] }
+```
+
 A top-level `targets:` in `weft.yaml` is the default for every component that doesn't
 name its own, so a project that uses three harnesses doesn't need `--target` on each
 `weft apply`.
@@ -93,11 +115,12 @@ matches nothing is an error. Quote patterns that start with `*`.
   nested: true
 ```
 
-`passthrough` is for an artifact you want copied verbatim to one harness:
+`passthrough` is for an artifact you want copied verbatim to one harness, or to
+several (`target: [claude, codex]`):
 
 ```yaml
 - passthrough: hooks/guard.sh
-  target: claude
+  target: claude        # or a list
   kind: hook            # hook | plugin | script
   default_enabled: false
 ```

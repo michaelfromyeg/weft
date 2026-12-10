@@ -6,7 +6,7 @@ pub mod config;
 pub mod import;
 pub mod mcp;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::core::diagnostics::Result;
 use crate::kit::{
@@ -139,12 +139,19 @@ impl HarnessAdapter for Opencode {
             })
         });
         crate::kit::mcp::warn_user_config(ctx, &servers, "OpenCode");
-        if servers.is_empty() {
+        // OpenCode plugins have no manifest; native.opencode goes into the opencode.json
+        // the plugin's config directory holds.
+        let mut config = Map::new();
+        if !servers.is_empty() {
+            config.insert("mcp".into(), Value::Object(servers));
+        }
+        ctx.merge_native_manifest(&mut config);
+        if config.is_empty() {
             return Ok(Vec::new());
         }
         Ok(vec![Artifact::new(
             "opencode.json",
-            json_file(&json!({ "mcp": servers })),
+            json_file(&Value::Object(config)),
             ArtifactKind::Manifest,
         )])
     }

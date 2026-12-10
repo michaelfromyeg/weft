@@ -6,6 +6,10 @@
 //! so the recording no longer expects an issue for a missing `hooks`; likewise a
 //! marketplace entry's `plugin` (a `native` entry has none; loading checks for one).
 //! The `file` component kind is newer than the recording, so it joins the kind list.
+//! A passthrough's `target` may also be a list, so a `target` that is neither a string
+//! nor a list is the union's "Invalid input" (a string still lists the harnesses).
+//! A record keyed by harness (`model`, `passthrough`, `native`) names the harnesses for
+//! an unknown key, where zod said "Invalid key in record".
 
 use weft::schema::{self, defs};
 

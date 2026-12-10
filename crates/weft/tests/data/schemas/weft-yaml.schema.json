@@ -161,6 +161,34 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "native": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "claude",
+                    "codex",
+                    "cursor",
+                    "copilot",
+                    "opencode",
+                    "zed",
+                    "gemini",
+                    "amp",
+                    "aider",
+                    "pi",
+                    "omp",
+                    "antigravity",
+                    "claude-desktop"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
               }
             },
             "required": [
@@ -197,6 +225,34 @@
               },
               "agent": {
                 "type": "string"
+              },
+              "native": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "claude",
+                    "codex",
+                    "cursor",
+                    "copilot",
+                    "opencode",
+                    "zed",
+                    "gemini",
+                    "amp",
+                    "aider",
+                    "pi",
+                    "omp",
+                    "antigravity",
+                    "claude-desktop"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
               }
             },
             "required": [
@@ -358,21 +414,47 @@
                 "type": "string"
               },
               "target": {
-                "type": "string",
-                "enum": [
-                  "claude",
-                  "codex",
-                  "cursor",
-                  "copilot",
-                  "opencode",
-                  "zed",
-                  "gemini",
-                  "amp",
-                  "aider",
-                  "pi",
-                  "omp",
-                  "antigravity",
-                  "claude-desktop"
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "claude",
+                      "codex",
+                      "cursor",
+                      "copilot",
+                      "opencode",
+                      "zed",
+                      "gemini",
+                      "amp",
+                      "aider",
+                      "pi",
+                      "omp",
+                      "antigravity",
+                      "claude-desktop"
+                    ]
+                  },
+                  {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "claude",
+                        "codex",
+                        "cursor",
+                        "copilot",
+                        "opencode",
+                        "zed",
+                        "gemini",
+                        "amp",
+                        "aider",
+                        "pi",
+                        "omp",
+                        "antigravity",
+                        "claude-desktop"
+                      ]
+                    }
+                  }
                 ]
               },
               "kind": {
@@ -492,7 +574,22 @@
     "native": {
       "type": "object",
       "propertyNames": {
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "cursor",
+          "copilot",
+          "opencode",
+          "zed",
+          "gemini",
+          "amp",
+          "aider",
+          "pi",
+          "omp",
+          "antigravity",
+          "claude-desktop"
+        ]
       },
       "additionalProperties": {
         "type": "object",

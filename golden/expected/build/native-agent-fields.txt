@@ -1,0 +1,132 @@
+# build/native-agent-fields
+
+$ weft build p --target claude,codex,cursor,copilot --no-harness-check
+exit 0
+-- stdout
+| Built com.me/review -> .weft-out/
+|   claude: 3 files (catalog at .weft-out/claude)
+|   codex: 2 files (catalog at .weft-out/codex)
+|   cursor: 3 files (catalog at .weft-out/cursor)
+|   copilot: 3 files (catalog at .weft-out/copilot)
+-- stderr
+|   warn  components[0].agent: description is very short; harnesses route on it -- make it specific
+|   warn  codex: Codex plugins can't carry subagents; left out reviewer (use `weft apply` to add it to Codex's config)
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "review",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "review",
+|       "source": "./plugins/review",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/claude/plugins/review/.claude-plugin/plugin.json
+| {
+|   "name": "review",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.weft-out/claude/plugins/review/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff.
+| tools: Read, Grep
+| model: opus
+| ---
+| Review the diff.
++ work/.weft-out/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "review",
+|   "interface": {
+|     "displayName": "review"
+|   },
+|   "plugins": [
+|     {
+|       "name": "review",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/review"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/.weft-out/codex/plugins/review/.codex-plugin/plugin.json
+| {
+|   "name": "review",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "interface": {
+|     "displayName": "review"
+|   }
+| }
++ work/.weft-out/copilot/.github/plugin/marketplace.json
+| {
+|   "name": "review",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "review",
+|       "source": "./plugins/review",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/copilot/plugins/review/agents/reviewer.agent.md
+| ---
+| name: reviewer
+| description: Reviews a diff.
+| tools: Read, Grep
+| ---
+| Review the diff.
++ work/.weft-out/copilot/plugins/review/plugin.json
+| {
+|   "name": "review",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.weft-out/cursor/.cursor-plugin/marketplace.json
+| {
+|   "name": "review",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "review",
+|       "source": "plugins/review",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/cursor/plugins/review/.cursor-plugin/plugin.json
+| {
+|   "name": "review",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.weft-out/cursor/plugins/review/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff.
+| ---
+| Review the diff.

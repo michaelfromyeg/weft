@@ -227,7 +227,33 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
                         target: target.into(),
                         reason: Some(reason),
                     }),
-                    PlaceResult::Place(p) => placed.push(p),
+                    PlaceResult::Place(p) => placed.push(match rc.component.native_for(target) {
+                        Some(native) if rc.component.kind() == "agent" => {
+                            with_native_agent(p, native, &fb)?
+                        }
+                        // An MCP server's entry in the harness's config file.
+                        Some(native) if rc.component.kind() == "mcp" => match p.owned {
+                            Owned::Entry {
+                                format,
+                                key,
+                                value: serde_json::Value::Object(mut entry),
+                                shared,
+                            } => {
+                                crate::kit::native::merge(&mut entry, native);
+                                Placement {
+                                    owned: Owned::Entry {
+                                        format,
+                                        key,
+                                        value: serde_json::Value::Object(entry),
+                                        shared,
+                                    },
+                                    ..p
+                                }
+                            }
+                            owned => Placement { owned, ..p },
+                        },
+                        _ => p,
+                    }),
                 }
             }
             for placement in placed {
@@ -333,6 +359,32 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
         skipped,
         harnesses,
         version_skips,
+    })
+}
+
+/// An agent placement with the component's `native` keys for its harness merged in. A
+/// link to the source becomes a copy, since the placed file now differs from it.
+fn with_native_agent(
+    p: Placement,
+    native: &serde_json::Map<String, serde_json::Value>,
+    fb: &crate::core::loader::FetchedPlugin,
+) -> Result<Placement> {
+    let contents = match &p.owned {
+        Owned::File { contents, .. } => contents.clone(),
+        Owned::Link { source } => fb.read(source).map_err(|e| {
+            Error::msg(format!(
+                "{}: native needs an agent file, not a directory ({e})",
+                path::join2(&fb.root, source)
+            ))
+        })?,
+        _ => return Ok(p),
+    };
+    Ok(Placement {
+        owned: Owned::File {
+            contents: crate::kit::native::merge_into_file(&p.path, &contents, native)?,
+            executable: false,
+        },
+        ..p
     })
 }
 

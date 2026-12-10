@@ -357,3 +357,41 @@
   env: { WEFT_PLATFORM: win32 }
   steps:
     - weft: apply dots --target claude-desktop
+
+- name: native-agent-fields
+  files:
+    work/repo/weft.yaml: |
+      name: review
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - agent: agents/reviewer.md
+          native:
+            claude: { model: opus }
+            codex: { model: gpt-6, model_reasoning_effort: high }
+    work/repo/agents/reviewer.md: |
+      ---
+      name: reviewer
+      description: Reviews a diff.
+      ---
+      Review the diff.
+  steps:
+    - weft: apply repo --target claude,codex
+    - weft: apply --scope project --target claude,codex
+      cwd: work/repo
+
+- name: native-mcp-fields
+  files:
+    work/p/weft.yaml: |
+      name: gh
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - mcp: mcp/github
+          native:
+            claude: { env: { GITHUB_HOST: github.example.com } }
+            codex: { startup_timeout_sec: 30, args: null }
+    work/p/mcp/github/server.json: |
+      { "name": "io.github.acme/github", "description": "GitHub.", "packages": [{ "registryType": "npm", "identifier": "@acme/github-mcp", "version": "1.2.0", "transport": { "type": "stdio" } }] }
+  steps:
+    - weft: apply p --target claude,codex,cursor

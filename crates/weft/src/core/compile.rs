@@ -219,7 +219,16 @@ pub fn compile<'r>(
             {
                 continue;
             }
-            for artifact in adapter.transform(&rc.component, &ctx)? {
+            for mut artifact in adapter.transform(&rc.component, &ctx)? {
+                if artifact.kind == crate::kit::ArtifactKind::Agent
+                    && let Some(native) = rc.component.native_for(target)
+                {
+                    artifact.contents = crate::kit::native::merge_into_file(
+                        &artifact.rel_path,
+                        &artifact.contents,
+                        native,
+                    )?;
+                }
                 artifacts.push(TaggedArtifact {
                     component_id: rc.id.clone(),
                     artifact,

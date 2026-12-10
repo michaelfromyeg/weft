@@ -144,15 +144,14 @@ impl HarnessAdapter for Claude {
         if !servers.is_empty() {
             manifest.insert("mcpServers".into(), Value::Object(servers));
         }
-        for (key, value) in plugin.native_fields("claude") {
-            // userConfig arrived in Claude Code 2.1.83 (its CHANGELOG: "Plugin options").
-            if key == "userConfig"
-                && !ctx.harness_has("user configuration (userConfig)", "Claude Code", "2.1.83")
-            {
-                continue;
-            }
-            manifest.entry(key).or_insert(value);
+        let mut native = plugin.native_fields("claude");
+        // userConfig arrived in Claude Code 2.1.83 (its CHANGELOG: "Plugin options").
+        if native.contains_key("userConfig")
+            && !ctx.harness_has("user configuration (userConfig)", "Claude Code", "2.1.83")
+        {
+            native.remove("userConfig");
         }
+        crate::kit::native::merge(&mut manifest, &native);
         let mut artifacts = vec![Artifact::new(
             ".claude-plugin/plugin.json",
             json_file(&Value::Object(manifest)),

@@ -151,9 +151,25 @@ impl Schema {
                 )),
                 false,
             ),
-            Schema::Union(_) | Schema::Any => issue(None, false),
+            Schema::Union(options) => options[0].missing(),
+            Schema::Any => issue(None, false),
             _ => invalid_type(&self.expected(), None),
         }
+    }
+
+    /// Whether a value of `input`'s JSON type is the kind this schema checks.
+    fn takes_type_of(&self, input: &Value) -> bool {
+        matches!(
+            (self, input),
+            (Schema::Str(_) | Schema::Enum(_), Value::String(_))
+                | (Schema::Num(_), Value::Number(_))
+                | (Schema::Bool, Value::Bool(_))
+                | (Schema::Array(..), Value::Array(_))
+                | (
+                    Schema::Object(..) | Schema::Record(..) | Schema::Discriminated(..),
+                    Value::Object(_)
+                )
+        )
     }
 
     /// What `invalid_type` says this schema expected.
@@ -346,10 +362,16 @@ impl Schema {
                 let mut issues = Vec::new();
                 for (k, v) in map {
                     let (_, key_issues) = key.run(&Value::String(k.clone()));
-                    if !key_issues.is_empty() {
+                    if let Some(first) = key_issues.into_iter().next() {
+                        // An enum key (a harness name) says which keys it takes.
+                        let message = match &**key {
+                            Schema::Enum(_) => first.message,
+                            _ => "Invalid key in record".into(),
+                        };
                         issues.push(Issue {
                             path: vec![Seg::Key(k.clone())],
-                            ..issue(Some("Invalid key in record"), false)
+                            message,
+                            ..issue(None, false)
                         });
                         continue;
                     }
@@ -364,9 +386,17 @@ impl Schema {
                 if let Some((value, _)) = results.iter().find(|(_, issues)| issues.is_empty()) {
                     return (value.clone(), Vec::new());
                 }
-                let mut live = results.into_iter().filter(|(_, issues)| !aborted(issues));
-                match (live.next(), live.next()) {
-                    (Some(only), None) => only,
+                let live: Vec<usize> = (0..results.len())
+                    .filter(|i| !aborted(&results[*i].1))
+                    .collect();
+                // With no option left standing, the one built for the input's JSON type
+                // says what was wrong more precisely than "Invalid input": a misspelled
+                // `target: cladue` lists the harnesses whether or not a list is allowed.
+                let typed: Vec<usize> = (0..options.len())
+                    .filter(|i| options[*i].takes_type_of(input))
+                    .collect();
+                match (live.as_slice(), typed.as_slice()) {
+                    ([only], _) | ([], [only]) => results.into_iter().nth(*only).unwrap(),
                     _ => (input.clone(), vec![issue(None, false)]),
                 }
             }
