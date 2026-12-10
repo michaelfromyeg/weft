@@ -405,11 +405,29 @@ mod tests {
         let held = lock_dir(&parent, "codex").unwrap();
         let other = std::fs::File::open(path::join2(&parent, "codex.lock")).unwrap();
 
-        let while_held = other.try_lock().is_ok();
+        let outcome = |r: Result<(), std::fs::TryLockError>| match r {
+            Ok(()) => "locked".to_string(),
+            Err(std::fs::TryLockError::WouldBlock) => "would block".to_string(),
+            Err(std::fs::TryLockError::Error(e)) => format!("error: {e}"),
+        };
+
+        let while_held = outcome(other.try_lock());
         drop(held);
-        let after = other.try_lock().is_ok();
+        // A process another test forks can hold a copy of the lock's descriptor until
+        // it execs, and flock releases only when every copy is closed, so retry briefly.
+        let mut after = outcome(other.try_lock());
+        for _ in 0..50 {
+            if after == "locked" {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            after = outcome(other.try_lock());
+        }
         let _ = std::fs::remove_dir_all(&parent);
 
-        assert_eq!((while_held, after), (false, true));
+        assert_eq!(
+            (while_held.as_str(), after.as_str()),
+            ("would block", "locked")
+        );
     }
 }
