@@ -447,6 +447,44 @@ pub fn entries_for(
         .collect()
 }
 
+/// A settings component's `passthrough` for one harness, placed leaf by leaf: weft owns
+/// (and on removal removes) only the keys it declares, so a table the harness or the
+/// user also writes to, like Codex's `[tui]` or Claude's `modelSettings`, keeps its other
+/// keys. Arrays, scalars and empty objects are leaves, placed whole.
+pub fn passthrough_entries(
+    path: &str,
+    format: ConfigFormat,
+    values: Option<&Value>,
+) -> Vec<PlaceResult> {
+    fn leaves(
+        key: &mut Vec<String>,
+        value: &Value,
+        out: &mut Vec<PlaceResult>,
+        at: (&str, ConfigFormat),
+    ) {
+        match value {
+            Value::Object(map) if !map.is_empty() => {
+                for (k, v) in map {
+                    key.push(k.clone());
+                    leaves(key, v, out, at);
+                    key.pop();
+                }
+            }
+            leaf => out.push(PlaceResult::Place(Placement::entry(
+                at.0,
+                at.1,
+                key.clone(),
+                leaf.clone(),
+            ))),
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(values @ Value::Object(_)) = values {
+        leaves(&mut Vec::new(), values, &mut out, (path, format));
+    }
+    out
+}
+
 /// How to launch an MCP server, independent of any harness.
 #[derive(Debug, Clone, PartialEq)]
 pub enum McpLaunch {

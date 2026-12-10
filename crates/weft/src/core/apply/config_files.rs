@@ -128,17 +128,19 @@ pub(super) fn edit_config_files(
                 _ => {}
             }
         }
-        if format == ConfigFormat::Json {
-            for r in &drop {
-                if let RecordKind::Entry { key, .. } | RecordKind::Element { key, .. } = &r.owned {
-                    prune_empty_parents(&mut doc, key)?;
-                }
+        for r in &drop {
+            if let RecordKind::Entry { key, .. } | RecordKind::Element { key, .. } = &r.owned {
+                prune_empty_parents(&mut doc, key)?;
             }
-            if before.is_some() && !drop.is_empty() && is_empty_object(doc.get(&[]).as_ref()) {
-                // Everything left was emptied by weft's own removals: the file goes too.
-                io.remove(&p, &path::dirname(&p))?;
-                continue;
-            }
+        }
+        if format == ConfigFormat::Json
+            && before.is_some()
+            && !drop.is_empty()
+            && is_empty_object(doc.get(&[]).as_ref())
+        {
+            // Everything left was emptied by weft's own removals: the file goes too.
+            io.remove(&p, &path::dirname(&p))?;
+            continue;
         }
         let after = doc.serialize();
         if after != before.clone().unwrap_or_default() {

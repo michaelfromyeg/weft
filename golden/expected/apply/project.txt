@@ -1500,8 +1500,6 @@ exit 0
 - work/repo/.claude/skills/test-runner
 - work/repo/.codex/agents/planner.toml
 ~ work/repo/.codex/config.toml
-|
-| [shell_environment_policy.set]
 - work/repo/.codex/hooks.json
 - work/repo/.codex/rules/repo.rules
 - work/repo/.cursor/cli.json
@@ -1510,8 +1508,6 @@ exit 0
 - work/repo/.mcp.json
 - work/repo/.omp/agents/planner.md
 ~ work/repo/.omp/config.yml
-| tools: {}
-| bash: {}
 - work/repo/.omp/mcp.json
 - work/repo/.omp/skills/deploy
 - work/repo/.omp/skills/lint

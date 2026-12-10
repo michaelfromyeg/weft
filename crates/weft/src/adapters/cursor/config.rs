@@ -23,8 +23,9 @@ use serde_json::{Map, Value, json};
 use crate::core::diagnostics::Result;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, Owned, PlaceResult, Placement,
-    entries_for, key, place_agents_md, place_file, place_in_ignored_project_files, place_tree,
-    read_hook_groups, read_mcp_server, read_settings, skip,
+    entries_for, key, passthrough_entries, place_agents_md, place_file,
+    place_in_ignored_project_files, place_tree, read_hook_groups, read_mcp_server, read_settings,
+    skip,
 };
 use crate::schema::{Component, TARGETS};
 
@@ -440,7 +441,7 @@ fn cursor_settings(settings: &Value, user: bool) -> Vec<PlaceResult> {
             "passthrough: a project's .cursor/cli.json takes permissions only",
         ));
     } else {
-        out.extend(entries_for(cli_file, json, &[], passthrough));
+        out.extend(passthrough_entries(cli_file, json, passthrough));
     }
     out
 }

@@ -1,0 +1,132 @@
+# apply/settings-passthrough-leaves
+
+$ weft apply p --target claude,codex
+exit 0
+-- stdout
+|   set    ~/.claude/settings.json editorMode
+|   set    ~/.claude/settings.json modelSettings.claude-sonnet-5-5.effortLevel
+|   set    ~/.codex/config.toml tui.vim_mode_default
+|   set    ~/.codex/config.toml tui.keymap.composer.undo
+| com.me/pass: made 4 change(s)
+~ home/.claude/settings.json
+| {
+|   "modelSettings": {
+|     "claude-opus-5-5": {
+|       "effortLevel": "high"
+|     },
+|     "claude-sonnet-5-5": {
+|       "effortLevel": "low"
+|     }
+|   },
+|   "editorMode": "vim"
+| }
+~ home/.codex/config.toml
+| [tui]
+| screen_reader_detection_done = true
+| vim_mode_default = true
+|
+| [tui.model_availability_nux]
+| "gpt-6.1-sol" = 4
+|
+| [tui.keymap.composer]
+| undo = [ "ctrl-shift-z", "alt-z" ]
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/pass": {
+|       "placements": [
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "editorMode"
+|           ],
+|           "value": "vim",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".claude/settings.json",
+|           "format": "json",
+|           "key": [
+|             "modelSettings",
+|             "claude-sonnet-5-5",
+|             "effortLevel"
+|           ],
+|           "value": "low",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "tui",
+|             "vim_mode_default"
+|           ],
+|           "value": true,
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "tui",
+|             "keymap",
+|             "composer",
+|             "undo"
+|           ],
+|           "value": [
+|             "ctrl-shift-z",
+|             "alt-z"
+|           ],
+|           "targets": [
+|             "codex"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
+
+$ weft apply p --target claude,codex
+exit 0
+-- stdout
+| com.me/pass: made 0 change(s)
+
+$ weft unapply com.me/pass
+exit 0
+-- stdout
+|   unset  ~/.claude/settings.json editorMode
+|   unset  ~/.claude/settings.json modelSettings.claude-sonnet-5-5.effortLevel
+|   unset  ~/.codex/config.toml tui.vim_mode_default
+|   unset  ~/.codex/config.toml tui.keymap.composer.undo
+| com.me/pass: 4 change(s)
+~ home/.claude/settings.json
+| {
+|   "modelSettings": {
+|     "claude-opus-5-5": {
+|       "effortLevel": "high"
+|     }
+|   }
+| }
+~ home/.codex/config.toml
+| [tui]
+| screen_reader_detection_done = true
+|
+| [tui.model_availability_nux]
+| "gpt-6.1-sol" = 4
+~ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {}
+| }
