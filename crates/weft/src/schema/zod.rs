@@ -362,10 +362,16 @@ impl Schema {
                 let mut issues = Vec::new();
                 for (k, v) in map {
                     let (_, key_issues) = key.run(&Value::String(k.clone()));
-                    if !key_issues.is_empty() {
+                    if let Some(first) = key_issues.into_iter().next() {
+                        // An enum key (a harness name) says which keys it takes.
+                        let message = match &**key {
+                            Schema::Enum(_) => first.message,
+                            _ => "Invalid key in record".into(),
+                        };
                         issues.push(Issue {
                             path: vec![Seg::Key(k.clone())],
-                            ..issue(Some("Invalid key in record"), false)
+                            message,
+                            ..issue(None, false)
                         });
                         continue;
                     }

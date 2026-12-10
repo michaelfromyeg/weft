@@ -268,6 +268,7 @@ impl HarnessAdapter for Codex {
             None => json!({ "displayName": plugin.name }),
         };
         manifest.insert("interface".into(), interface);
+        ctx.merge_native_manifest(&mut manifest);
 
         // The manifest must live under `.codex-plugin/` (Codex plugin spec, v0.121).
         let mut artifacts = vec![Artifact::new(

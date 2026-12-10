@@ -357,3 +357,29 @@
       exit 0
   steps:
     - weft: build p --target claude,codex,cursor --no-harness-check
+
+- name: native-manifest-fields
+  files:
+    work/p/weft.yaml: |
+      name: tools
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      description: Some tools.
+      components:
+        - skill: skills/hello
+      native:
+        claude: { homepage: https://example.com, description: Claude's own description }
+        codex: { interface: { brandColor: "#123456" } }
+        cursor: { keywords: [tools] }
+        copilot: { license: MIT }
+        opencode: { $schema: https://opencode.ai/config.json }
+        antigravity: { author: null }
+    work/p/skills/hello/SKILL.md: |
+      ---
+      name: hello
+      description: Says hello.
+      ---
+      Say hello.
+  steps:
+    - weft: build p --target claude,codex,cursor,copilot,opencode,antigravity --no-harness-check
+    - weft: validate p

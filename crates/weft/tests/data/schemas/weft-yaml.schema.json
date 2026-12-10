@@ -518,7 +518,22 @@
     "native": {
       "type": "object",
       "propertyNames": {
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "claude",
+          "codex",
+          "cursor",
+          "copilot",
+          "opencode",
+          "zed",
+          "gemini",
+          "amp",
+          "aider",
+          "pi",
+          "omp",
+          "antigravity",
+          "claude-desktop"
+        ]
       },
       "additionalProperties": {
         "type": "object",

@@ -521,6 +521,7 @@ impl HarnessAdapter for Antigravity {
             "author".into(),
             author(&plugin.owner.name, plugin.owner.email.as_deref()),
         );
+        ctx.merge_native_manifest(&mut manifest);
         let mut artifacts = vec![Artifact::new(
             ".antigravity-plugin/plugin.json",
             json_file(&Value::Object(manifest)),

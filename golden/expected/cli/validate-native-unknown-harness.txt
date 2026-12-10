@@ -1,0 +1,8 @@
+# cli/validate-native-unknown-harness
+
+$ weft validate plugin
+exit 1
+-- stderr
+|
+| failed to load plugin in plugin:
+|   error native.cladue: Invalid option: expected one of "claude"|"codex"|"cursor"|"copilot"|"opencode"|"zed"|"gemini"|"amp"|"aider"|"pi"|"omp"|"antigravity"|"claude-desktop"

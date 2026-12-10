@@ -41,10 +41,12 @@ native:                         # optional -- a harness's own manifest fields
 ```
 
 `native` passes a harness's own plugin-manifest fields through, for that harness only,
-when weft has no portable equivalent. `weft import` uses it for Claude Code's
-`userConfig` (values asked for when the plugin is enabled, read as
-`${user_config.KEY}`). The Claude Code adapter writes them into `plugin.json`, leaving
-out a field the declared or detected Claude Code version predates; other targets warn
+when weft has no portable equivalent. They are merged over the manifest weft generates
+(`plugin.json`; for OpenCode, which has none, the plugin's `opencode.json`): objects
+merge key by key, `null` removes a key weft would write, and anything else replaces
+it. `weft import` uses it for Claude Code's `userConfig` (values asked for when the
+plugin is enabled, read as `${user_config.KEY}`), which the Claude Code adapter leaves
+out when the declared or detected Claude Code version predates it; other targets warn
 that they can't fill `${user_config.*}`.
 
 A component's fully-qualified id is `{owner.namespace}/{plugin.name}:{leaf}`, for example

@@ -138,7 +138,7 @@ pub static PLUGIN: LazyLock<Schema> = LazyLock::new(|| {
         opt("trust", trust()),
         // A harness's own plugin manifest fields, passed through for that harness only
         // (e.g. Claude Code's `userConfig`).
-        opt("native", record(string(), record(string(), Schema::Any))),
+        opt("native", record(target(), record(string(), Schema::Any))),
     ])
 });
 

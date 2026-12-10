@@ -201,6 +201,7 @@ impl HarnessAdapter for Cursor {
         if !servers.is_empty() {
             manifest.insert("mcpServers".into(), Value::Object(servers));
         }
+        ctx.merge_native_manifest(&mut manifest);
         let mut artifacts = vec![Artifact::new(
             ".cursor-plugin/plugin.json",
             json_file(&Value::Object(manifest)),
