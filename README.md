@@ -40,6 +40,7 @@ or build from source with `cargo install --path crates/weft`.
 weft init my-plugin              # scaffold weft.yaml + a sample skill
 weft validate my-plugin          # static validation (the "valid" badge)
 weft build my-plugin --out out   # compile to every harness's plugin format
+weft install my-plugin           # install it into each harness on this machine
 weft apply my-plugin             # or write it straight into each harness's config
 ```
 
@@ -49,6 +50,30 @@ To work on weft itself, see [AGENTS.md](AGENTS.md):
 cargo run -p weft -- validate fixtures/sample-plugin
 ```
 
+## Verified harnesses
+
+`weft eval fixtures/eval-probe` runs a probe plugin against each harness installed
+here. The probe has a skill, an MCP server, a hook, a subagent and a command, and each
+holds a value the model can only get by loading it. This is the result with the
+harnesses signed in (Dec 2026).
+
+| Harness | Version | Skill | MCP server | Hook | Subagent | Command |
+|---|---|---|---|---|---|---|
+| Claude Code | 2.1.332 | pass | pass | pass | pass | pass |
+| Codex | 0.175.0 | pass | pass | pass | pass | - (1) |
+| Cursor (cursor-agent) | 2026.12.04 | pass | pass | pass | pass | pass |
+| GitHub Copilot CLI | 1.0.124 | pass | pass | pass | pass | pass |
+| OpenCode | 1.19.6 | pass | pass | - (2) | pass | pass |
+| Antigravity (agy) | 1.5.27 | pass | pass | pass | pass | pass |
+
+1. Codex removed custom commands in 0.118.
+2. OpenCode has no command hooks; its plugins are JavaScript modules.
+
+Each run loads only the component under test, without touching the harness's config:
+`--plugin-dir` for Claude Code, Cursor and Copilot, `OPENCODE_CONFIG_DIR` for OpenCode,
+a project's `.agents/plugins/` for Antigravity, and `weft apply --scope project` for
+Codex, which has no per-run plugin flag. See [docs/authoring.md](docs/authoring.md#casesyaml-evals).
+
 ## Performance
 
 weft is one static binary: a command takes a few milliseconds. Measured with
@@ -56,18 +81,18 @@ weft is one static binary: a command takes a few milliseconds. Measured with
 
 | Command | Time | Peak memory |
 |---|---|---|
-| `weft --version` | 2 ms | 3 MiB |
+| `weft --version` | 1 ms | 3 MiB |
 | `weft validate` (the sample plugin) | 2 ms | 6 MiB |
-| `weft build` (the sample plugin, 9 targets) | 5 ms | 7 MiB |
-| `weft import` (EveryInc/every-marketplace) | 43 ms | 14 MiB |
+| `weft build` (the sample plugin, 10 targets) | 4 ms | 7 MiB |
+| `weft import` (EveryInc/every-marketplace) | 41 ms | 14 MiB |
 
-Building whole marketplaces for all 9 targets:
+Building whole marketplaces for all 10 targets:
 
 | Marketplace | Plugins | Files written | Time | Peak memory |
 |---|---|---|---|---|
-| anthropics/skills | 5 | 4,200 | 0.31 s | 130 MiB |
-| EveryInc/every-marketplace | 1 | 4,600 | 0.35 s | 73 MiB |
-| anthropics/claude-plugins-community | 2,280 | 493,000 | 70 s | 1.3 GiB |
+| anthropics/skills | 5 | 4,700 | 0.35 s | 144 MiB |
+| EveryInc/every-marketplace | 1 | 5,200 | 0.38 s | 81 MiB |
+| anthropics/claude-plugins-community (9 targets, before Antigravity) | 2,280 | 493,000 | 70 s | 1.3 GiB |
 
 Nearly all of the community catalog's plugins live in their own repositories. weft fetches
 and compiles them 8 at a time and writes each plugin's files as soon as it is compiled,
@@ -80,7 +105,11 @@ Each of these was imported with `weft import`, checked with `weft validate`, bui
 all 9 targets, and the result checked by the harnesses themselves: `claude plugin
 validate` (Claude Code 2.1.332) on the Claude output, `codex plugin marketplace add`
 (Codex 0.175) on the Codex output, and `copilot plugin marketplace add` (Copilot CLI
-1.0.124) on the Copilot output (Dec 2026).
+1.0.124) on the Copilot output (Dec 2026). The Antigravity target came later; its output
+for obra/superpowers, wshobson/agents and anthropics/claude-plugins-official was checked
+with `agy plugin validate --strict` (agy 1.5.27), and the plugins that fail do so on
+their own content (skills over Antigravity's 24,000-byte limit, MCP tool names over 64
+characters).
 
 | Repository | Format | Plugins | Result |
 |---|---|---|---|
