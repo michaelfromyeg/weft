@@ -36,7 +36,7 @@ try {
 
     # User-scope apply writes under the (temporary) profile, including Claude Desktop's
     # Windows config, and unapply removes it again.
-    Invoke-Weft apply fixtures\sample-plugin --target claude,codex,claude-desktop
+    Invoke-Weft apply fixtures\sample-plugin --target "claude,codex,claude-desktop"
     Assert-File (Join-Path $home_ ".agents\skills\code-review\SKILL.md")
     Assert-File (Join-Path $home_ "AppData\Roaming\Claude\claude_desktop_config.json")
     $applied = Get-Content (Join-Path $home_ ".weft\applied.json") -Raw
@@ -50,7 +50,7 @@ try {
     Copy-Item -Recurse fixtures\sample-plugin (Join-Path $project "plugin")
     Push-Location $project
     try {
-        Invoke-Weft apply plugin --scope project --target claude,codex
+        Invoke-Weft apply plugin --scope project --target "claude,codex"
         Assert-File (Join-Path $project ".mcp.json")
         Assert-File (Join-Path $project ".agents\skills\code-review\SKILL.md")
     } finally {
@@ -59,7 +59,7 @@ try {
 
     # Install places files for harnesses that load a plugin directory, and uninstall
     # removes them.
-    Invoke-Weft install fixtures\sample-plugin --scope user --all --target cursor,antigravity
+    Invoke-Weft install fixtures\sample-plugin --scope user --all --target "cursor,antigravity"
     Assert-File (Join-Path $home_ ".cursor\plugins\local\sample-plugin\.cursor-plugin\plugin.json")
     Assert-File (Join-Path $home_ ".gemini\config\plugins\sample-plugin\.antigravity-plugin\plugin.json")
     Invoke-Weft uninstall --scope user
