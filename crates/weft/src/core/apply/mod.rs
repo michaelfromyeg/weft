@@ -231,6 +231,27 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
                         Some(native) if rc.component.kind() == "agent" => {
                             with_native_agent(p, native, &fb)?
                         }
+                        // An MCP server's entry in the harness's config file.
+                        Some(native) if rc.component.kind() == "mcp" => match p.owned {
+                            Owned::Entry {
+                                format,
+                                key,
+                                value: serde_json::Value::Object(mut entry),
+                                shared,
+                            } => {
+                                crate::kit::native::merge(&mut entry, native);
+                                Placement {
+                                    owned: Owned::Entry {
+                                        format,
+                                        key,
+                                        value: serde_json::Value::Object(entry),
+                                        shared,
+                                    },
+                                    ..p
+                                }
+                            }
+                            owned => Placement { owned, ..p },
+                        },
                         _ => p,
                     }),
                 }

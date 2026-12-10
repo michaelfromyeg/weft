@@ -81,7 +81,10 @@ fn common(kind: &'static str, extra: Vec<Field>) -> Schema {
 /// The schema for one component kind, used to report a component's issues precisely.
 pub fn component_kind(kind: &str) -> Schema {
     match kind {
-        "mcp" => common("mcp", vec![opt("config", array(config_var()))]),
+        "mcp" => common(
+            "mcp",
+            vec![opt("config", array(config_var())), opt("native", native())],
+        ),
         "instructions" => common("instructions", vec![opt("nested", Schema::Bool)]),
         "agent" => common("agent", vec![opt("native", native())]),
         "passthrough" => strict(vec![

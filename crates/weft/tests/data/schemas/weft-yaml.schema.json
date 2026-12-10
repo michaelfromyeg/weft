@@ -161,6 +161,34 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "native": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "claude",
+                    "codex",
+                    "cursor",
+                    "copilot",
+                    "opencode",
+                    "zed",
+                    "gemini",
+                    "amp",
+                    "aider",
+                    "pi",
+                    "omp",
+                    "antigravity",
+                    "claude-desktop"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
               }
             },
             "required": [

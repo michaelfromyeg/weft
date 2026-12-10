@@ -79,11 +79,14 @@ Shared optional fields on every kind except `passthrough`:
   `weft apply` (user or project config).
 - `evals: path/to/cases.yaml`.
 
-An `agent` component also takes `native`: frontmatter keys by harness, merged into
-the agent file weft writes for that harness (Codex's subagent TOML included), for
-what has no portable form, like a model id. Objects merge key by key, `null` removes
-a key, anything else replaces it. With `weft apply --scope project` the agent is
-then a copy rather than a link to the source.
+`agent` and `mcp` components also take `native`: a harness's own keys, by harness,
+for what has no portable form. An agent's are merged into the agent file weft writes
+for that harness (frontmatter, or Codex's subagent TOML), so a model id can differ
+by harness; with `weft apply --scope project` such an agent is a copy rather than a
+link to the source. An MCP server's are merged into its entry in the harness's config
+or plugin manifest (Cursor's `envFile`, Copilot's `tools`, Codex's
+`startup_timeout_sec`). Objects merge key by key, `null` removes a key, anything else
+replaces it.
 
 ```yaml
 - agent: agents/reviewer.md
@@ -91,6 +94,9 @@ then a copy rather than a link to the source.
     claude: { model: opus }
     codex: { model: gpt-6, model_reasoning_effort: high }
     cursor: { tools: null }
+- mcp: mcp/github
+  native:
+    copilot: { tools: [get_issue] }
 ```
 
 A top-level `targets:` in `weft.yaml` is the default for every component that doesn't

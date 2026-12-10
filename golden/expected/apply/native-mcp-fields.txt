@@ -1,0 +1,109 @@
+# apply/native-mcp-fields
+
+$ weft apply p --target claude,codex,cursor
+exit 0
+-- stdout
+|   set    ~/.claude.json mcpServers.github
+|   set    ~/.codex/config.toml mcp_servers.github
+|   set    ~/.cursor/mcp.json mcpServers.github
+| com.me/gh: made 3 change(s)
++ home/.claude.json
+| {
+|   "mcpServers": {
+|     "github": {
+|       "type": "stdio",
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/github-mcp@1.2.0"
+|       ],
+|       "env": {
+|         "GITHUB_HOST": "github.example.com"
+|       }
+|     }
+|   }
+| }
++ home/.codex/config.toml
+| [mcp_servers.github]
+| command = "npx"
+| startup_timeout_sec = 30
++ home/.cursor/mcp.json
+| {
+|   "mcpServers": {
+|     "github": {
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/github-mcp@1.2.0"
+|       ]
+|     }
+|   }
+| }
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/gh": {
+|       "placements": [
+|         {
+|           "kind": "entry",
+|           "path": ".claude.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "github"
+|           ],
+|           "value": {
+|             "type": "stdio",
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/github-mcp@1.2.0"
+|             ],
+|             "env": {
+|               "GITHUB_HOST": "github.example.com"
+|             }
+|           },
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "github"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "startup_timeout_sec": 30
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".cursor/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "github"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/github-mcp@1.2.0"
+|             ]
+|           },
+|           "targets": [
+|             "cursor"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }

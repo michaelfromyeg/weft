@@ -405,3 +405,23 @@
       Review the diff.
   steps:
     - weft: build p --target claude,codex,cursor,copilot --no-harness-check
+
+- name: native-mcp-fields
+  files:
+    work/p/weft.yaml: |
+      name: gh
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - mcp: mcp/github
+          native:
+            claude: { env: { GITHUB_HOST: github.example.com } }
+            codex: { startup_timeout_sec: 30 }
+            cursor: { envFile: .env }
+            copilot: { tools: [get_issue] }
+            opencode: { enabled: false }
+            antigravity: { disabled: true }
+    work/p/mcp/github/server.json: |
+      { "name": "io.github.acme/github", "description": "GitHub.", "packages": [{ "registryType": "npm", "identifier": "@acme/github-mcp", "version": "1.2.0", "transport": { "type": "stdio" } }] }
+  steps:
+    - weft: build p --no-harness-check
