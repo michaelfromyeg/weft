@@ -93,11 +93,12 @@ matches nothing is an error. Quote patterns that start with `*`.
   nested: true
 ```
 
-`passthrough` is for an artifact you want copied verbatim to one harness:
+`passthrough` is for an artifact you want copied verbatim to one harness, or to
+several (`target: [claude, codex]`):
 
 ```yaml
 - passthrough: hooks/guard.sh
-  target: claude
+  target: claude        # or a list
   kind: hook            # hook | plugin | script
   default_enabled: false
 ```

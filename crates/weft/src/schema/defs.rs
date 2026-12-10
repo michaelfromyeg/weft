@@ -80,7 +80,10 @@ pub fn component_kind(kind: &str) -> Schema {
         "instructions" => common("instructions", vec![opt("nested", Schema::Bool)]),
         "passthrough" => strict(vec![
             req("passthrough", string()),
-            req("target", target()),
+            req(
+                "target",
+                Schema::Union(vec![target(), array_min(target(), 1)]),
+            ),
             req("kind", enumeration(&["hook", "plugin", "script"])),
             default("default_enabled", Schema::Bool, json!(false)),
             opt("evals", string()),

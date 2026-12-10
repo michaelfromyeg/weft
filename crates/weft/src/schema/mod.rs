@@ -142,13 +142,20 @@ impl Component {
         )
     }
 
-    /// Harnesses this component targets: a passthrough's one target, its own
-    /// non-empty `targets`, or `all`.
+    /// Harnesses this component targets: a passthrough's `target` (one or a list), its
+    /// own non-empty `targets`, or `all`.
     pub fn targets_of<'a>(&'a self, all: &'a [&'a str]) -> Vec<String> {
-        if self.kind() == "passthrough"
-            && let Some(t) = self.str("target")
-        {
-            return vec![t.to_string()];
+        if self.kind() == "passthrough" {
+            match self.0.get("target") {
+                Some(Value::String(t)) => return vec![t.clone()],
+                Some(Value::Array(list)) => {
+                    return list
+                        .iter()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect();
+                }
+                _ => {}
+            }
         }
         match self.own_targets() {
             Some(t) if !t.is_empty() => t,

@@ -341,3 +341,19 @@
       components: []
   steps:
     - weft: build mkt --target claude --no-harness-check
+
+- name: passthrough-several-targets
+  files:
+    work/p/weft.yaml: |
+      name: guard
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - passthrough: hooks/guard.sh
+          target: [claude, codex]
+          kind: script
+    work/p/hooks/guard.sh: |
+      #!/bin/sh
+      exit 0
+  steps:
+    - weft: build p --target claude,codex,cursor --no-harness-check

@@ -358,21 +358,47 @@
                 "type": "string"
               },
               "target": {
-                "type": "string",
-                "enum": [
-                  "claude",
-                  "codex",
-                  "cursor",
-                  "copilot",
-                  "opencode",
-                  "zed",
-                  "gemini",
-                  "amp",
-                  "aider",
-                  "pi",
-                  "omp",
-                  "antigravity",
-                  "claude-desktop"
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "claude",
+                      "codex",
+                      "cursor",
+                      "copilot",
+                      "opencode",
+                      "zed",
+                      "gemini",
+                      "amp",
+                      "aider",
+                      "pi",
+                      "omp",
+                      "antigravity",
+                      "claude-desktop"
+                    ]
+                  },
+                  {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "claude",
+                        "codex",
+                        "cursor",
+                        "copilot",
+                        "opencode",
+                        "zed",
+                        "gemini",
+                        "amp",
+                        "aider",
+                        "pi",
+                        "omp",
+                        "antigravity",
+                        "claude-desktop"
+                      ]
+                    }
+                  }
                 ]
               },
               "kind": {
