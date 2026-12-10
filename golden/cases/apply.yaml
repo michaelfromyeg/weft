@@ -357,3 +357,25 @@
   env: { WEFT_PLATFORM: win32 }
   steps:
     - weft: apply dots --target claude-desktop
+
+- name: native-agent-fields
+  files:
+    work/repo/weft.yaml: |
+      name: review
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - agent: agents/reviewer.md
+          native:
+            claude: { model: opus }
+            codex: { model: gpt-6, model_reasoning_effort: high }
+    work/repo/agents/reviewer.md: |
+      ---
+      name: reviewer
+      description: Reviews a diff.
+      ---
+      Review the diff.
+  steps:
+    - weft: apply repo --target claude,codex
+    - weft: apply --scope project --target claude,codex
+      cwd: work/repo

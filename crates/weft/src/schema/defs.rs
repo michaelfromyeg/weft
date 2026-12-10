@@ -63,6 +63,11 @@ fn config_var() -> Schema {
     ])
 }
 
+/// A harness's own keys, by harness, merged over what weft writes for it.
+fn native() -> Schema {
+    record(target(), record(string(), Schema::Any))
+}
+
 fn common(kind: &'static str, extra: Vec<Field>) -> Schema {
     let mut fields = vec![
         opt("targets", array(target())),
@@ -78,6 +83,7 @@ pub fn component_kind(kind: &str) -> Schema {
     match kind {
         "mcp" => common("mcp", vec![opt("config", array(config_var()))]),
         "instructions" => common("instructions", vec![opt("nested", Schema::Bool)]),
+        "agent" => common("agent", vec![opt("native", native())]),
         "passthrough" => strict(vec![
             req("passthrough", string()),
             req(
@@ -138,7 +144,7 @@ pub static PLUGIN: LazyLock<Schema> = LazyLock::new(|| {
         opt("trust", trust()),
         // A harness's own plugin manifest fields, passed through for that harness only
         // (e.g. Claude Code's `userConfig`).
-        opt("native", record(target(), record(string(), Schema::Any))),
+        opt("native", native()),
     ])
 });
 

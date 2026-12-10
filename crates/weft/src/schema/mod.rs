@@ -132,6 +132,15 @@ impl Component {
         self.0.get(key).and_then(Value::as_bool)
     }
 
+    /// The keys this component sets natively for `target` (`native.<target>`), if any.
+    pub fn native_for(&self, target: &str) -> Option<&Map<String, Value>> {
+        self.0
+            .get("native")?
+            .get(target)?
+            .as_object()
+            .filter(|m| !m.is_empty())
+    }
+
     /// The component's own `targets`, if it names any.
     pub fn own_targets(&self) -> Option<Vec<String>> {
         let list = self.0.get("targets")?.as_array()?;

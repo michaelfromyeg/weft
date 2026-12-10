@@ -79,6 +79,20 @@ Shared optional fields on every kind except `passthrough`:
   `weft apply` (user or project config).
 - `evals: path/to/cases.yaml`.
 
+An `agent` component also takes `native`: frontmatter keys by harness, merged into
+the agent file weft writes for that harness (Codex's subagent TOML included), for
+what has no portable form, like a model id. Objects merge key by key, `null` removes
+a key, anything else replaces it. With `weft apply --scope project` the agent is
+then a copy rather than a link to the source.
+
+```yaml
+- agent: agents/reviewer.md
+  native:
+    claude: { model: opus }
+    codex: { model: gpt-6, model_reasoning_effort: high }
+    cursor: { tools: null }
+```
+
 A top-level `targets:` in `weft.yaml` is the default for every component that doesn't
 name its own, so a project that uses three harnesses doesn't need `--target` on each
 `weft apply`.

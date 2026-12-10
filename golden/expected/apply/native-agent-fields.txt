@@ -1,0 +1,97 @@
+# apply/native-agent-fields
+
+$ weft apply repo --target claude,codex
+exit 0
+-- stdout
+|   write  ~/.claude/agents/reviewer.md
+|   write  ~/.codex/agents/reviewer.toml
+| com.me/review: made 2 change(s)
++ home/.claude/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff.
+| model: opus
+| ---
+| Review the diff.
++ home/.codex/agents/reviewer.toml
+| name = "reviewer"
+| description = "Reviews a diff."
+| developer_instructions = """
+| Review the diff.
+| """
+| model = "gpt-6"
+| model_reasoning_effort = "high"
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/review": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".claude/agents/reviewer.md",
+|           "hash": "938b3c84185b446d7c2273ec4b66850ee092844cf134ff525ab23513b09d860a",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/agents/reviewer.toml",
+|           "hash": "1318ce3c0ef0f35e22df82e5ca26c3871c1b01b45fd2e41dc90166e5afd3aef0",
+|           "targets": [
+|             "codex"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
+
+$ weft apply --scope project --target claude,codex
+exit 0
+-- stdout
+|   write  .claude/agents/reviewer.md
+|   write  .codex/agents/reviewer.toml
+| com.me/review: made 2 change(s)
++ work/repo/.claude/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff.
+| model: opus
+| ---
+| Review the diff.
++ work/repo/.codex/agents/reviewer.toml
+| name = "reviewer"
+| description = "Reviews a diff."
+| developer_instructions = """
+| Review the diff.
+| """
+| model = "gpt-6"
+| model_reasoning_effort = "high"
++ work/repo/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/review": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".claude/agents/reviewer.md",
+|           "hash": "938b3c84185b446d7c2273ec4b66850ee092844cf134ff525ab23513b09d860a",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/agents/reviewer.toml",
+|           "hash": "1318ce3c0ef0f35e22df82e5ca26c3871c1b01b45fd2e41dc90166e5afd3aef0",
+|           "targets": [
+|             "codex"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }

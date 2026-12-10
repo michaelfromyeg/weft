@@ -383,3 +383,25 @@
   steps:
     - weft: build p --target claude,codex,cursor,copilot,opencode,antigravity --no-harness-check
     - weft: validate p
+
+- name: native-agent-fields
+  files:
+    work/p/weft.yaml: |
+      name: review
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      components:
+        - agent: agents/reviewer.md
+          native:
+            claude: { model: opus }
+            codex: { model: gpt-6, model_reasoning_effort: high }
+            cursor: { tools: null }
+    work/p/agents/reviewer.md: |
+      ---
+      name: reviewer
+      description: Reviews a diff.
+      tools: Read, Grep
+      ---
+      Review the diff.
+  steps:
+    - weft: build p --target claude,codex,cursor,copilot --no-harness-check
