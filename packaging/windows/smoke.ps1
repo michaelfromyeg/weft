@@ -65,6 +65,27 @@ try {
     Invoke-Weft uninstall --scope user
     Assert-Missing (Join-Path $home_ ".cursor\plugins\local\sample-plugin")
 
+    # A harness CLI installed by npm is a .cmd shim. weft has to find `codex.cmd` by
+    # name to detect it (codex --version) and to run its plugin commands.
+    $bin = Join-Path $root "bin"
+    New-Item -ItemType Directory -Force -Path $bin | Out-Null
+    $log = Join-Path $root "codex.log"
+    Set-Content -Path (Join-Path $bin "codex.cmd") -Encoding ascii -Value @(
+        "@echo off",
+        "if ""%1""==""--version"" (echo codex-cli 0.175.0 & exit /b 0)",
+        "echo %* >> ""$log"""
+    )
+    $env:PATH = "$bin;$env:PATH"
+    Invoke-Weft install fixtures\sample-plugin --scope user --target codex
+    $calls = Get-Content $log -Raw
+    if ($calls -notmatch "plugin marketplace add" -or $calls -notmatch "plugin add sample-plugin@weft-sample-plugin") {
+        throw "weft didn't drive codex.cmd as expected: $calls"
+    }
+    Invoke-Weft uninstall --scope user
+    if ((Get-Content $log -Raw) -notmatch "plugin remove sample-plugin@weft-sample-plugin") {
+        throw "weft didn't uninstall through codex.cmd"
+    }
+
     Write-Output "windows smoke test passed"
 } finally {
     Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
