@@ -191,3 +191,38 @@ jobs:
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "weft ${GITHUB_REF_NAME#v}"
           git push origin HEAD
+
+  # Each release adds its version to weft's winget package (michaelfromyeg.weft) with
+  # komac, which opens the pull request on microsoft/winget-pkgs from the token owner's
+  # fork. komac is a pinned release, checked against its published SHA256SUMS. The
+  # package's first version was submitted by hand; komac only updates existing ones.
+  winget:
+    needs: binaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    env:
+      KOMAC_VERSION: 2.17.2
+    steps:
+      - name: Install komac
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="${RUNNER_TEMP}/komac"
+          asset="komac-${KOMAC_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          gh release download "v${KOMAC_VERSION}" -R russellbanks/Komac -p "${asset}" -p SHA256SUMS -D "${dir}"
+          cd "${dir}"
+          grep " ${asset}\$" SHA256SUMS | sha256sum -c -
+          tar -xzf "${asset}"
+          dirname "$(find "${dir}" -type f -name komac | head -n 1)" >> "${GITHUB_PATH}"
+      - name: Submit this version to winget
+        env:
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          base="https://github.com/${GITHUB_REPOSITORY}/releases"
+          komac update michaelfromyeg.weft \
+            --version "${version}" \
+            --urls "${base}/download/${GITHUB_REF_NAME}/weft-${version}-windows-x64.zip" \
+            --release-notes-url "${base}/tag/${GITHUB_REF_NAME}" \
+            --submit
