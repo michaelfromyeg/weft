@@ -160,7 +160,7 @@ exit 0
 |   tools: []
 + home/.weft/weft.lock
 | {
-|   "weftVersion": "2.2.0",
+|   "weftVersion": "2.3.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
