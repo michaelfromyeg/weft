@@ -89,7 +89,7 @@ exit 0
 | Prefer a few high-confidence findings over a long list of speculative nits.
 + work/weft.lock
 | {
-|   "weftVersion": "2.2.0",
+|   "weftVersion": "2.3.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
@@ -166,7 +166,7 @@ exit 0
 | Updated com.acme/sample-plugin: 0 artifact(s) changed
 ~ work/weft.lock
 | {
-|   "weftVersion": "2.2.0",
+|   "weftVersion": "2.3.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
@@ -283,7 +283,7 @@ exit 0
 | Also check error handling.
 ~ work/weft.lock
 | {
-|   "weftVersion": "2.2.0",
+|   "weftVersion": "2.3.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
@@ -360,7 +360,7 @@ exit 0
 | {"id":"com.acme/sample-plugin","changed":[],"removed":[]}
 ~ work/weft.lock
 | {
-|   "weftVersion": "2.2.0",
+|   "weftVersion": "2.3.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
