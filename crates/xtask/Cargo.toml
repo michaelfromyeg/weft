@@ -16,7 +16,7 @@ weft = { path = "../weft" }
 [target.'cfg(unix)'.dependencies]
 serde-saphyr = "3"
 similar = "3"
-walkdir = "2"
+walkdir = "3"
 
 [lints]
 workspace = true
