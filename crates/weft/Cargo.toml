@@ -1,6 +1,6 @@
 [package]
 name = "weft"
-version = "2.4.0"
+version = "2.4.1"
 description = "Author an agent plugin once, compile it to every coding-agent harness."
 edition.workspace = true
 license.workspace = true
