@@ -438,7 +438,8 @@ fn snapshot(sb: &Path) -> Result<BTreeMap<String, Entry>> {
             if kind.is_symlink() {
                 entries.insert(rel, Entry::Symlink(fs::read_link(entry.path())?));
             } else if kind.is_file() {
-                let executable = entry.metadata()?.permissions().mode() & 0o111 != 0;
+                let executable =
+                    fs::symlink_metadata(entry.path())?.permissions().mode() & 0o111 != 0;
                 let bytes = fs::read(entry.path())?;
                 entries.insert(rel, Entry::File { bytes, executable });
             }
