@@ -5,8 +5,8 @@ description: Author an agent capability once (a skill or an MCP server) and comp
 
 Weft is a compiler. You author a capability once in upstream-standard formats and Weft
 compiles it to each harness's native plugin layout (Claude Code, Codex, Cursor, Copilot,
-OpenCode). The author writes standards; the adapter for each harness is the only place that
-knows that harness's quirks.
+OpenCode, Antigravity), plus skills only for Zed, Gemini, Amp and Aider. The author writes
+standards; the adapter for each harness is the only place that knows that harness's quirks.
 
 ## The two things you author
 
@@ -55,7 +55,7 @@ in the marketplace across the targets in one command. The same primitive at a la
   reports per-harness PASS/FAIL, honestly marking a harness UNTESTED when it can't run.
 - `weft import --from claude ./existing-plugin` reverse-compiles an existing native plugin or
   marketplace into the Weft model so you can cross-compile assets you already maintain.
-  Import is any-to-any across all five harnesses.
+  It reads Claude Code, Codex, Cursor, Copilot and OpenCode formats.
 
 ## Output, machine-readable
 

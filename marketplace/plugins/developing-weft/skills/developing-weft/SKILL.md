@@ -4,8 +4,8 @@ description: Work on Weft itself, covering the Rust crate layout, the HarnessAda
 ---
 
 Weft is a Cargo workspace: `crates/weft` is the CLI and library, `crates/xtask` the
-golden-corpus runner and JSON Schema emitter. The dependency direction is strict: adapters
-depend only on the `kit` traits and `schema`, never on `core` internals, and core never
+golden-corpus runner and JSON Schema emitter. Adapters implement the `kit` traits and use
+`schema` plus a few shared `core` helpers (such as `diagnostics` and `fsx`). Core never
 names a concrete adapter.
 
 ## Modules
