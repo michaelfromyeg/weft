@@ -1,8 +1,13 @@
 //! Components limited to some projects (`projects:` on a skill, agent or command).
 //! A user-scope apply places them in each checkout of those projects, git worktrees
-//! included, where the harness reads a project's own skills, agents and commands, and
-//! keeps them out of git with a line in the repository's `info/exclude`, which every
-//! worktree shares. Nothing goes in the user's config, so they don't load anywhere else.
+//! included, where the harness reads a project's own skills, agents and commands.
+//! Nothing goes in the user's config, so they don't load anywhere else.
+//!
+//! What is placed is kept out of git by a `.gitignore` beside it: a skill's directory
+//! gets its own (`*`), an agent or command file gets a line in its directory's. Not
+//! `.git/info/exclude`: a repository that commits its skills un-ignores them in its
+//! `.gitignore` (`!.agents/skills/**`), which outranks the exclude file, while a
+//! deeper `.gitignore` outranks both.
 
 use std::process::{Command, Stdio};
 
@@ -13,12 +18,10 @@ use super::resolve_path;
 use crate::kit::config::{ConfigFormat, Owned, PlaceResult, Placement, skip};
 use crate::path;
 
-/// One working tree of a project: where to place, and the exclude file that keeps
-/// what is placed there out of git.
+/// One working tree of a project.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Checkout {
     pub(super) root: String,
-    exclude: String,
 }
 
 /// Every checkout of each project in `projects` (`~/` is the home directory), and a
@@ -41,16 +44,8 @@ pub(super) fn checkouts(projects: &[String], home: &str) -> (Vec<Checkout>, Vec<
             continue;
         };
         for root in worktrees(&listing) {
-            let root = real_location(&root);
-            let Some(common) = git(
-                &root,
-                &["rev-parse", "--path-format=absolute", "--git-common-dir"],
-            ) else {
-                continue;
-            };
             let checkout = Checkout {
-                exclude: path::join(&[&real_location(common.trim()), "info", "exclude"]),
-                root,
+                root: real_location(&root),
             };
             if !found.contains(&checkout) {
                 found.push(checkout);
@@ -90,8 +85,9 @@ fn is_tracked(root: &str, rel: &str) -> bool {
 
 /// One adapter's project-scope placements for a component in `checkout` (`results`,
 /// relative to it), made absolute at their real location (a `.claude/skills` that
-/// links to `.agents/skills` lands where the link points), with the exclude line that
-/// keeps them out of git. A file git tracks there is never overwritten.
+/// links to `.agents/skills` lands where the link points), with the `.gitignore` that
+/// keeps them out of git. A file git tracks there is never overwritten, and a component
+/// that can't be kept out of git isn't placed.
 pub(super) fn place_in_checkout(
     checkout: &Checkout,
     kind: &str,
@@ -131,19 +127,49 @@ pub(super) fn place_in_checkout(
         files.push(rel);
         out.push(PlaceResult::Place(Placement { path: real, ..p }));
     }
-    if let Some(ignored) = excluded_path(kind, &files) {
-        out.push(PlaceResult::Place(Placement::element(
-            checkout.exclude.clone(),
-            ConfigFormat::Lines,
-            Vec::new(),
-            Value::String(format!("/{ignored}")),
+    let Some(ignored) = excluded_path(kind, &files) else {
+        return out;
+    };
+    let in_root = |rel: &str| path::join2(&checkout.root, rel);
+    let (gitignore, keep_out) = if kind == "skill" {
+        let gitignore = format!("{ignored}/.gitignore");
+        let own = Placement::file(in_root(&gitignore), "*\n");
+        (gitignore, vec![own])
+    } else {
+        let dir = path::dirname(&ignored);
+        let gitignore = if dir.is_empty() || dir == "." {
+            ".gitignore".to_string()
+        } else {
+            format!("{dir}/.gitignore")
+        };
+        let line = |l: String| {
+            Placement::element(
+                in_root(&gitignore),
+                ConfigFormat::Lines,
+                Vec::new(),
+                Value::String(l),
+            )
+        };
+        let lines = vec![
+            line(format!("/{}", path::basename(&ignored))),
+            line("/.gitignore".to_string()),
+        ];
+        (gitignore, lines)
+    };
+    if is_tracked(&checkout.root, &gitignore) {
+        out.retain(|r| !matches!(r, PlaceResult::Place(_)));
+        out.push(skip(format!(
+            "{gitignore} is committed in {}, so weft can't keep {ignored} out of git",
+            checkout.root
         )));
+        return out;
     }
+    out.extend(keep_out.into_iter().map(PlaceResult::Place));
     out
 }
 
-/// What to exclude for a component's placed files (relative to the checkout): a
-/// skill's directory, or an agent's or command's file.
+/// What to keep out of git for a component's placed files (relative to the checkout):
+/// a skill's directory, or an agent's or command's file.
 fn excluded_path(kind: &str, files: &[String]) -> Option<String> {
     let first = files.first()?;
     if kind != "skill" && files.len() == 1 {

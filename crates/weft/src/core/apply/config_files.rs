@@ -133,11 +133,12 @@ pub(super) fn edit_config_files(
                 prune_empty_parents(&mut doc, key)?;
             }
         }
-        if format == ConfigFormat::Json
-            && before.is_some()
-            && !drop.is_empty()
-            && is_empty_object(doc.get(&[]).as_ref())
-        {
+        let emptied = match format {
+            ConfigFormat::Json => is_empty_object(doc.get(&[]).as_ref()),
+            ConfigFormat::Lines => doc.serialize().is_empty(),
+            _ => false,
+        };
+        if before.is_some() && !drop.is_empty() && emptied {
             // Everything left was emptied by weft's own removals: the file goes too.
             io.remove(&p, &path::dirname(&p))?;
             continue;

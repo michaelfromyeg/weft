@@ -122,9 +122,12 @@ project's own skills, agents and commands (the project column of each adapter, s
 projects and nowhere else, in every harness, including the ones with no setting to turn
 a user-level skill off per project.
 
-- What weft places is kept out of git with a line in the repository's
-  `.git/info/exclude`, which every worktree shares, so it never shows in `git status`.
-  weft removes the line with the component.
+- What weft places is kept out of git by a `.gitignore` beside it, so it never shows in
+  `git status`: a skill's directory gets its own (`*`), and an agent or command gets a
+  line in its directory's `.gitignore`. That outranks a repository `.gitignore` that
+  re-includes committed skills (`!.agents/skills/**`), which `.git/info/exclude`
+  doesn't. If that directory's `.gitignore` is committed, weft skips the component
+  rather than edit it.
 - A file git tracks there is never overwritten: weft skips it and says so.
 - A project not on this machine is skipped without a message, so one plugin serves
   machines with and without it. One that exists but isn't a git checkout is reported.

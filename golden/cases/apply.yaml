@@ -425,21 +425,37 @@
       Ship it.
     home/code/app/README.md: |
       app
+    home/code/app/.gitignore: |
+      .agents/*
+      !.agents/skills/
+      !.agents/skills/**
+      .claude/*
+      !.claude/agents/
+      !.claude/agents/*
+      !.claude/skills/
+      !.claude/skills/**
+      .codex/*
+      !.codex/agents/
+      !.codex/agents/*
     home/code/app/.claude/agents/reviewer.md: |
       the project's own reviewer, committed
+    home/code/app/.opencode/agents/.gitignore: |
+      # the project's own, committed
+      *.local.md
     home/code/plain/README.md: |
       not a git checkout
   git: [home/code/app]
   steps:
     - sh: git -C ../home/code/app worktree add -q ../app.feature -b feature
-    - weft: apply scoped --target claude,codex
-    - weft: apply scoped --target claude,codex --check
+    - weft: apply scoped --target claude,codex,opencode
+    - weft: apply scoped --target claude,codex,opencode --check
     - sh: |
-        git -C ../home/code/app status --porcelain
-        git -C ../home/code/app.feature status --porcelain
+        git -C ../home/code/app status --porcelain --untracked-files=all > ../tmp/status
+        git -C ../home/code/app.feature status --porcelain --untracked-files=all >> ../tmp/status
+        test ! -s ../tmp/status
     - sh: |
         sed -i.bak '/skill: skills\/review/,/projects:/d' scoped/weft.yaml && rm scoped/weft.yaml.bak
-    - weft: apply scoped --target claude,codex
+    - weft: apply scoped --target claude,codex,opencode
     - weft: unapply com.me/scoped
 
 - name: project-scoped-other-scopes
