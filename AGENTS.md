@@ -59,8 +59,10 @@ merge. Then tag the merge commit `vX.Y.Z` and push the tag;
 `.github/workflows/release.yml` creates the GitHub Release, attaches static binaries
 for macOS and Linux (arm64 and x64) and Windows (x64), pushes the updated formula to the
 `michaelfromyeg/homebrew-tap` repo (`brew install michaelfromyeg/tap/weft`), and
-publishes the JSON Schemas as `@michaelfromyeg/weft-schema`. The tap push needs the
-`HOMEBREW_TAP_TOKEN` secret and npm needs `NPM_TOKEN`.
+publishes the JSON Schemas as `@michaelfromyeg/weft-schema`, and opens the version's
+pull request on `microsoft/winget-pkgs` (`winget install michaelfromyeg.weft`). The tap
+push needs the `HOMEBREW_TAP_TOKEN` secret, npm needs `NPM_TOKEN`, and winget needs
+`WINGET_TOKEN` (a classic token with the `public_repo` scope).
 
 ## Agent config in this repo
 
