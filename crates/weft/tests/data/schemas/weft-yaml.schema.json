@@ -94,6 +94,14 @@
               },
               "skill": {
                 "type": "string"
+              },
+              "projects": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(~/|/)"
+                }
               }
             },
             "required": [
@@ -253,6 +261,14 @@
                   },
                   "additionalProperties": {}
                 }
+              },
+              "projects": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(~/|/)"
+                }
               }
             },
             "required": [
@@ -325,6 +341,14 @@
               },
               "command": {
                 "type": "string"
+              },
+              "projects": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(~/|/)"
+                }
               }
             },
             "required": [

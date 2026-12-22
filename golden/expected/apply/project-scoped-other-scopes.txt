@@ -1,0 +1,30 @@
+# apply/project-scoped-other-scopes
+
+$ weft validate scoped
+exit 1
+-- stderr
+|
+| failed to load plugin in scoped:
+|   error components[1].projects[0]: a project is an absolute path or starts with ~/
+
+$ sh: sed -i.bak -e '/skills\/relative/d' -e '/\[code\/app\]/d' scoped/weft.yaml && rm scoped/weft.yaml.bak
+~ work/scoped/weft.yaml
+| name: scoped
+| version: "1.0.0"
+| owner: { name: Me, namespace: com.me }
+| description: Components that load only in some projects.
+| components:
+|   - skill: skills/review
+|     projects: [~/code/app]
+
+$ weft apply scoped --scope project --target claude
+exit 0
+-- stdout
+| com.me/scoped: made 0 change(s)
+-- stderr
+|   skip   com.me/scoped:review for claude: projects: only a user-scope apply places a component in its projects
++ work/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {}
+| }

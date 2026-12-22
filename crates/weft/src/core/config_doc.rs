@@ -15,6 +15,7 @@ pub enum ConfigDoc {
     Json(JsonDoc),
     Toml(TomlDoc),
     Yaml(YamlDoc),
+    Lines(LinesDoc),
 }
 
 impl ConfigDoc {
@@ -23,6 +24,7 @@ impl ConfigDoc {
             ConfigFormat::Json => ConfigDoc::Json(JsonDoc::new(text, path)?),
             ConfigFormat::Toml => ConfigDoc::Toml(TomlDoc::new(text.unwrap_or(""), path)?),
             ConfigFormat::Yaml => ConfigDoc::Yaml(YamlDoc::new(text.unwrap_or(""), path)?),
+            ConfigFormat::Lines => ConfigDoc::Lines(LinesDoc::new(text.unwrap_or(""))),
         })
     }
 
@@ -31,6 +33,7 @@ impl ConfigDoc {
             ConfigDoc::Json(d) => get_root_or_in(&d.root, key),
             ConfigDoc::Toml(d) => d.get(key),
             ConfigDoc::Yaml(d) => d.get(key),
+            ConfigDoc::Lines(d) => d.get(key),
         }
     }
 
@@ -42,6 +45,7 @@ impl ConfigDoc {
             }
             ConfigDoc::Toml(d) => d.set(key, value),
             ConfigDoc::Yaml(d) => d.set(key, &value),
+            ConfigDoc::Lines(d) => d.set(key, &value),
         }
     }
 
@@ -53,6 +57,7 @@ impl ConfigDoc {
             }
             ConfigDoc::Toml(d) => d.unset(key),
             ConfigDoc::Yaml(d) => d.unset(key),
+            ConfigDoc::Lines(d) => d.set(key, &Value::Array(Vec::new())),
         }
     }
 
@@ -61,6 +66,7 @@ impl ConfigDoc {
             ConfigDoc::Json(d) => crate::json::to_pretty_file(&Value::Object(d.root.clone())),
             ConfigDoc::Toml(d) => d.serialize(),
             ConfigDoc::Yaml(d) => d.serialize(),
+            ConfigDoc::Lines(d) => d.serialize(),
         }
     }
 
@@ -610,6 +616,52 @@ impl YamlDoc {
     }
 }
 
+/// A plain text file of lines. The whole file is the array at the empty key, so a
+/// line is owned, added and removed like an array element; every other line stays as
+/// it was.
+pub struct LinesDoc {
+    lines: Vec<String>,
+}
+
+impl LinesDoc {
+    fn new(text: &str) -> Self {
+        let mut lines: Vec<String> = text.split('\n').map(String::from).collect();
+        if lines.last().is_some_and(String::is_empty) {
+            lines.pop();
+        }
+        LinesDoc { lines }
+    }
+
+    fn get(&self, key: &[String]) -> Option<Value> {
+        if !key.is_empty() {
+            return None;
+        }
+        Some(Value::Array(
+            self.lines.iter().cloned().map(Value::String).collect(),
+        ))
+    }
+
+    fn set(&mut self, key: &[String], value: &Value) -> Result<()> {
+        let (true, Value::Array(items)) = (key.is_empty(), value) else {
+            return Err(Error::msg(
+                "a lines file is edited only as its list of lines".to_string(),
+            ));
+        };
+        self.lines = items
+            .iter()
+            .map(|v| {
+                v.as_str()
+                    .map_or_else(|| crate::js::to_string(v), String::from)
+            })
+            .collect();
+        Ok(())
+    }
+
+    fn serialize(&self) -> String {
+        self.lines.iter().map(|l| format!("{l}\n")).collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -704,5 +756,42 @@ mod tests {
             doc.serialize(),
             "# mine\ntheme: dark\ntools:\n  approvalMode: write\n"
         );
+    }
+
+    #[test]
+    fn a_lines_file_keeps_lines_it_does_not_own() {
+        let mut doc = ConfigDoc::open(
+            ConfigFormat::Lines,
+            Some("# git's comment\n/mine\n"),
+            "exclude",
+        )
+        .unwrap();
+        doc.add_element(&[], Value::String("/.agents/skills/review".into()))
+            .unwrap();
+        assert_eq!(
+            doc.serialize(),
+            "# git's comment\n/mine\n/.agents/skills/review\n"
+        );
+    }
+
+    #[test]
+    fn a_lines_file_drops_only_the_removed_line() {
+        let mut doc = ConfigDoc::open(
+            ConfigFormat::Lines,
+            Some("# git's comment\n/.agents/skills/review\n/mine\n"),
+            "exclude",
+        )
+        .unwrap();
+        doc.remove_element(&[], &Value::String("/.agents/skills/review".into()))
+            .unwrap();
+        assert_eq!(doc.serialize(), "# git's comment\n/mine\n");
+    }
+
+    #[test]
+    fn a_lines_file_emptied_by_removal_is_empty() {
+        let mut doc = ConfigDoc::open(ConfigFormat::Lines, Some("/only\n"), "exclude").unwrap();
+        doc.remove_element(&[], &Value::String("/only".into()))
+            .unwrap();
+        assert_eq!(doc.serialize(), "");
     }
 }

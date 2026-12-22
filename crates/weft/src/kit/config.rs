@@ -36,6 +36,9 @@ pub enum ConfigFormat {
     Json,
     Toml,
     Yaml,
+    /// A plain text file of lines (`.git/info/exclude`), owned one line at a time as
+    /// elements of the array at the empty key.
+    Lines,
 }
 
 impl ConfigFormat {
@@ -44,6 +47,7 @@ impl ConfigFormat {
             ConfigFormat::Json => "json",
             ConfigFormat::Toml => "toml",
             ConfigFormat::Yaml => "yaml",
+            ConfigFormat::Lines => "lines",
         }
     }
 
@@ -52,6 +56,7 @@ impl ConfigFormat {
             "json" => Some(ConfigFormat::Json),
             "toml" => Some(ConfigFormat::Toml),
             "yaml" => Some(ConfigFormat::Yaml),
+            "lines" => Some(ConfigFormat::Lines),
             _ => None,
         }
     }

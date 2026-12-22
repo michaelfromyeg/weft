@@ -102,7 +102,39 @@ otherwise skips it with the reason, so a personal server never lands in a commit
 `AGENTS.override.md` replaces `AGENTS.md` rather than adding to it, so local instructions
 have no Codex place. Cursor runs Claude's `settings.local.json` hooks too.
 
-## Settings
+## Project-scoped components
+
+Some of your own skills, agents and commands only make sense in one codebase: a
+company's house style, a monorepo's test runner. `projects` limits a component to the
+projects it names (an absolute path, or one starting with `~/`):
+
+```yaml
+- skill: skills/house-style
+  projects: [~/code/acme]
+- agent: agents/migrations.md
+  projects: [~/code/acme, ~/code/acme-infra]
+```
+
+A user-scope apply doesn't place these in the user's config. It asks git for each
+project's worktrees and places the component in every one, where the harness reads a
+project's own skills, agents and commands (the project column of each adapter, such as
+`.claude/skills/<leaf>/` and `.agents/skills/<leaf>/`). So the component loads in those
+projects and nowhere else, in every harness, including the ones with no setting to turn
+a user-level skill off per project.
+
+- What weft places is kept out of git with a line in the repository's
+  `.git/info/exclude`, which every worktree shares, so it never shows in `git status`.
+  weft removes the line with the component.
+- A file git tracks there is never overwritten: weft skips it and says so.
+- A project not on this machine is skipped without a message, so one plugin serves
+  machines with and without it. One that exists but isn't a git checkout is reported.
+- The placements are recorded in the user ledger (`~/.weft/applied.json`) by absolute
+  path, so dropping a project or the component removes them on the next apply.
+- weft places files only when it runs: a worktree created later gets the component on
+  the next `weft apply`. Run it from your worktree tool's post-create hook to have new
+  worktrees covered right away.
+- Project and local applies skip these components, and plugin builds ignore the field.
+
 
 A `settings` component (see [authoring.md](authoring.md#settings-components)) writes
 the permission mode and rules, model, effort, env and attribution into each harness's

@@ -141,6 +141,16 @@ impl Component {
             .filter(|m| !m.is_empty())
     }
 
+    /// The projects this component is limited to (`projects`), as written.
+    pub fn projects(&self) -> Option<Vec<String>> {
+        let list = self.0.get("projects")?.as_array()?;
+        Some(
+            list.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect(),
+        )
+    }
+
     /// The component's own `targets`, if it names any.
     pub fn own_targets(&self) -> Option<Vec<String>> {
         let list = self.0.get("targets")?.as_array()?;

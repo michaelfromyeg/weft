@@ -68,6 +68,21 @@ fn native() -> Schema {
     record(target(), record(string(), Schema::Any))
 }
 
+/// The projects a skill, agent or command is limited to: placed into each checkout of
+/// them (git worktrees included) instead of the user's config.
+fn projects() -> Field {
+    opt(
+        "projects",
+        array_min(
+            regex(
+                r"^(~/|/)",
+                Some("a project is an absolute path or starts with ~/"),
+            ),
+            1,
+        ),
+    )
+}
+
 fn common(kind: &'static str, extra: Vec<Field>) -> Schema {
     let mut fields = vec![
         opt("targets", array(target())),
@@ -86,7 +101,9 @@ pub fn component_kind(kind: &str) -> Schema {
             vec![opt("config", array(config_var())), opt("native", native())],
         ),
         "instructions" => common("instructions", vec![opt("nested", Schema::Bool)]),
-        "agent" => common("agent", vec![opt("native", native())]),
+        "agent" => common("agent", vec![opt("native", native()), projects()]),
+        "skill" => common("skill", vec![projects()]),
+        "command" => common("command", vec![projects()]),
         "passthrough" => strict(vec![
             req("passthrough", string()),
             req(

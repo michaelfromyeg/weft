@@ -99,6 +99,16 @@ replaces it.
     copilot: { tools: [get_issue] }
 ```
 
+`skill`, `agent` and `command` components also take `projects`: the projects they load
+in, instead of everywhere. A user-scope `weft apply` places them in each checkout of
+those projects (git worktrees included) and not in the user's config. See
+[Project-scoped components](apply.md#project-scoped-components).
+
+```yaml
+- skill: skills/house-style
+  projects: [~/code/acme]
+```
+
 A top-level `targets:` in `weft.yaml` is the default for every component that doesn't
 name its own, so a project that uses three harnesses doesn't need `--target` on each
 `weft apply`.

@@ -7,6 +7,7 @@ mod config_files;
 mod files;
 mod ledger;
 mod plan;
+mod projects;
 mod reconcile;
 
 use std::collections::BTreeSet;
@@ -185,6 +186,17 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
     let selected = select_components(&pass.resolved, only.as_deref(), opts.only.is_some())?;
     let sources = source_files(&fb, &pass.resolved);
 
+    // Components limited to some projects: where they go, found once for every target.
+    let project_checkouts: Vec<Option<(Vec<projects::Checkout>, Vec<String>)>> = selected
+        .iter()
+        .map(|rc| {
+            rc.component
+                .projects()
+                .map(|p| projects::checkouts(&p, opts.home))
+        })
+        .collect();
+
+    let mut reported_projects = std::collections::HashSet::new();
     let mut placements: Vec<Placement> = Vec::new();
     let mut placed_for: Vec<(String, BTreeSet<String>)> = Vec::new();
     let mut skipped = Vec::new();
@@ -205,11 +217,40 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
         });
         let installed = check.as_ref().and_then(|c| c.version.clone());
         harnesses.extend(check);
-        for rc in &selected {
+        for (rc, in_projects) in selected.iter().zip(&project_checkouts) {
             if !rc.component.targets_of(TARGETS).iter().any(|t| t == target) {
                 continue;
             }
-            let results = adapter.place(&rc.component, &ctx)?;
+            let results = match in_projects {
+                None => adapter.place(&rc.component, &ctx)?,
+                Some(_) if scope != ApplyScope::User => vec![crate::kit::config::skip(
+                    "projects: only a user-scope apply places a component in its projects",
+                )],
+                Some((checkouts, problems)) => {
+                    // A project's problems are the component's, not a target's: once.
+                    let mut results: Vec<PlaceResult> = if reported_projects.insert(rc.id.clone()) {
+                        problems
+                            .iter()
+                            .map(|p| crate::kit::config::skip(p.clone()))
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
+                    for checkout in checkouts {
+                        let in_checkout = ConfigCtx {
+                            base: checkout.root.clone(),
+                            link: false,
+                            ..ctx.with_scope(ApplyScope::Project)
+                        };
+                        results.extend(projects::place_in_checkout(
+                            checkout,
+                            rc.kind,
+                            adapter.place(&rc.component, &in_checkout)?,
+                        ));
+                    }
+                    results
+                }
+            };
             if results.is_empty() {
                 skipped.push(ApplySkip {
                     component: rc.id.clone(),
