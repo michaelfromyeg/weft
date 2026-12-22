@@ -74,7 +74,7 @@ pub(super) fn edit_config_files(
                 RecordKind::Element { key, value, .. } => {
                     if doc.has_element(key, value) {
                         doc.remove_element(key, value)?;
-                        actions.push(ApplyAction::keyed("remove", &p, key));
+                        actions.push(ApplyAction::keyed("remove", &p, &element_label(key, value)));
                     }
                 }
                 RecordKind::Entry { key, value, .. } => {
@@ -97,7 +97,7 @@ pub(super) fn edit_config_files(
                 Owned::Element { key, value, .. } => {
                     if !doc.has_element(key, value) {
                         doc.add_element(key, value.clone())?;
-                        actions.push(ApplyAction::keyed("add", &p, key));
+                        actions.push(ApplyAction::keyed("add", &p, &element_label(key, value)));
                     }
                 }
                 Owned::Entry {
@@ -148,6 +148,15 @@ pub(super) fn edit_config_files(
         }
     }
     Ok(actions)
+}
+
+/// How an element's action names it: its array's key, or for a lines file (the array
+/// at the empty key) the line itself.
+fn element_label(key: &[String], value: &Value) -> Vec<String> {
+    match (key.is_empty(), value) {
+        (true, Value::String(line)) => vec![line.clone()],
+        _ => key.to_vec(),
+    }
 }
 
 fn is_empty_object(v: Option<&Value>) -> bool {

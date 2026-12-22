@@ -395,3 +395,78 @@
       { "name": "io.github.acme/github", "description": "GitHub.", "packages": [{ "registryType": "npm", "identifier": "@acme/github-mcp", "version": "1.2.0", "transport": { "type": "stdio" } }] }
   steps:
     - weft: apply p --target claude,codex,cursor
+
+- name: project-scoped
+  files:
+    work/scoped/weft.yaml: |
+      name: scoped
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      description: Components that load only in some projects.
+      components:
+        - skill: skills/review
+          projects: [~/code/app, ~/code/elsewhere, ~/code/plain]
+        - agent: agents/reviewer.md
+          projects: [~/code/app]
+        - command: commands/ship.md
+    work/scoped/skills/review/SKILL.md: |
+      ---
+      name: review
+      description: Reviews this project's changes against its own conventions. Use when asked to review a diff here.
+      ---
+      Review against the project's conventions.
+    work/scoped/agents/reviewer.md: |
+      ---
+      name: reviewer
+      description: Reviews a diff for correctness bugs and reports each one with its file and line.
+      ---
+      Review the diff.
+    work/scoped/commands/ship.md: |
+      Ship it.
+    home/code/app/README.md: |
+      app
+    home/code/app/.claude/agents/reviewer.md: |
+      the project's own reviewer, committed
+    home/code/plain/README.md: |
+      not a git checkout
+  git: [home/code/app]
+  steps:
+    - sh: git -C ../home/code/app worktree add -q ../app.feature -b feature
+    - weft: apply scoped --target claude,codex
+    - weft: apply scoped --target claude,codex --check
+    - sh: |
+        git -C ../home/code/app status --porcelain
+        git -C ../home/code/app.feature status --porcelain
+    - sh: |
+        sed -i.bak '/skill: skills\/review/,/projects:/d' scoped/weft.yaml && rm scoped/weft.yaml.bak
+    - weft: apply scoped --target claude,codex
+    - weft: unapply com.me/scoped
+
+- name: project-scoped-other-scopes
+  files:
+    work/scoped/weft.yaml: |
+      name: scoped
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      description: Components that load only in some projects.
+      components:
+        - skill: skills/review
+          projects: [~/code/app]
+        - skill: skills/relative
+          projects: [code/app]
+    work/scoped/skills/review/SKILL.md: |
+      ---
+      name: review
+      description: Reviews this project's changes against its own conventions. Use when asked to review a diff here.
+      ---
+      Review.
+    work/scoped/skills/relative/SKILL.md: |
+      ---
+      name: relative
+      description: A skill whose project path is relative, which the schema rejects.
+      ---
+      Relative.
+  steps:
+    - weft: validate scoped
+    - sh: sed -i.bak -e '/skills\/relative/d' -e '/\[code\/app\]/d' scoped/weft.yaml && rm scoped/weft.yaml.bak
+    - weft: apply scoped --scope project --target claude

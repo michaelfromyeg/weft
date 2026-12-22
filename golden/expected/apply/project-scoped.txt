@@ -1,0 +1,265 @@
+# apply/project-scoped
+
+$ sh: git -C ../home/code/app worktree add -q ../app.feature -b feature
++ home/code/app.feature/.claude/agents/reviewer.md
+| the project's own reviewer, committed
++ home/code/app.feature/README.md
+| app
+
+$ weft apply scoped --target claude,codex
+exit 0
+-- stdout
+|   write  ~/code/app/.claude/skills/review/SKILL.md
+|   write  ~/code/app.feature/.claude/skills/review/SKILL.md
+|   write  ~/.claude/commands/ship.md
+|   write  ~/code/app/.agents/skills/review/SKILL.md
+|   write  ~/code/app.feature/.agents/skills/review/SKILL.md
+|   write  ~/code/app/.codex/agents/reviewer.toml
+|   write  ~/code/app.feature/.codex/agents/reviewer.toml
+|   add    ~/code/app/.git/info/exclude /.claude/skills/review
+|   add    ~/code/app/.git/info/exclude /.agents/skills/review
+|   add    ~/code/app/.git/info/exclude /.codex/agents/reviewer.toml
+| com.me/scoped: made 10 change(s)
+-- stderr
+|   skip   com.me/scoped:review for claude: projects: ~/code/plain isn't a git checkout
+|   skip   com.me/scoped:reviewer for claude: .claude/agents/reviewer.md is committed in <SB>/home/code/app; weft won't overwrite it
+|   skip   com.me/scoped:reviewer for claude: .claude/agents/reviewer.md is committed in <SB>/home/code/app.feature; weft won't overwrite it
+|   skip   com.me/scoped:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
++ home/.claude/commands/ship.md
+| Ship it.
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/scoped": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": "code/app/.claude/skills/review/SKILL.md",
+|           "hash": "64ca36c917747dfd053628be5b0e8306d07bde368576aa2982e50a47a3cf8900",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": "code/app/.git/info/exclude",
+|           "format": "lines",
+|           "key": [],
+|           "value": "/.claude/skills/review",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "code/app.feature/.claude/skills/review/SKILL.md",
+|           "hash": "64ca36c917747dfd053628be5b0e8306d07bde368576aa2982e50a47a3cf8900",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".claude/commands/ship.md",
+|           "hash": "9d10156792b2a1a19ef59bc674200f7a4f2cc37af274f220c6e2df5d1cdaf8cd",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "code/app/.agents/skills/review/SKILL.md",
+|           "hash": "64ca36c917747dfd053628be5b0e8306d07bde368576aa2982e50a47a3cf8900",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": "code/app/.git/info/exclude",
+|           "format": "lines",
+|           "key": [],
+|           "value": "/.agents/skills/review",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "code/app.feature/.agents/skills/review/SKILL.md",
+|           "hash": "64ca36c917747dfd053628be5b0e8306d07bde368576aa2982e50a47a3cf8900",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "code/app/.codex/agents/reviewer.toml",
+|           "hash": "2de07b14c0e00d39c74ed67338153cd17be5a9d9382e522939c3fc1bd4e07256",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": "code/app/.git/info/exclude",
+|           "format": "lines",
+|           "key": [],
+|           "value": "/.codex/agents/reviewer.toml",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "code/app.feature/.codex/agents/reviewer.toml",
+|           "hash": "2de07b14c0e00d39c74ed67338153cd17be5a9d9382e522939c3fc1bd4e07256",
+|           "targets": [
+|             "codex"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
++ home/code/app.feature/.agents/skills/review/SKILL.md
+| ---
+| name: review
+| description: Reviews this project's changes against its own conventions. Use when asked to review a diff here.
+| ---
+| Review against the project's conventions.
++ home/code/app.feature/.claude/skills/review/SKILL.md
+| ---
+| name: review
+| description: Reviews this project's changes against its own conventions. Use when asked to review a diff here.
+| ---
+| Review against the project's conventions.
++ home/code/app.feature/.codex/agents/reviewer.toml
+| name = "reviewer"
+| description = "Reviews a diff for correctness bugs and reports each one with its file and line."
+| developer_instructions = """
+| Review the diff.
+| """
++ home/code/app/.agents/skills/review/SKILL.md
+| ---
+| name: review
+| description: Reviews this project's changes against its own conventions. Use when asked to review a diff here.
+| ---
+| Review against the project's conventions.
++ home/code/app/.claude/skills/review/SKILL.md
+| ---
+| name: review
+| description: Reviews this project's changes against its own conventions. Use when asked to review a diff here.
+| ---
+| Review against the project's conventions.
++ home/code/app/.codex/agents/reviewer.toml
+| name = "reviewer"
+| description = "Reviews a diff for correctness bugs and reports each one with its file and line."
+| developer_instructions = """
+| Review the diff.
+| """
+
+$ weft apply scoped --target claude,codex --check
+exit 0
+-- stdout
+| com.me/scoped: would make 0 change(s)
+-- stderr
+|   skip   com.me/scoped:review for claude: projects: ~/code/plain isn't a git checkout
+|   skip   com.me/scoped:reviewer for claude: .claude/agents/reviewer.md is committed in <SB>/home/code/app; weft won't overwrite it
+|   skip   com.me/scoped:reviewer for claude: .claude/agents/reviewer.md is committed in <SB>/home/code/app.feature; weft won't overwrite it
+|   skip   com.me/scoped:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
+
+$ sh: git -C ../home/code/app status --porcelain
+> git -C ../home/code/app.feature status --porcelain
+
+$ sh: sed -i.bak '/skill: skills\/review/,/projects:/d' scoped/weft.yaml && rm scoped/weft.yaml.bak
+~ work/scoped/weft.yaml
+| name: scoped
+| version: "1.0.0"
+| owner: { name: Me, namespace: com.me }
+| description: Components that load only in some projects.
+| components:
+|   - agent: agents/reviewer.md
+|     projects: [~/code/app]
+|   - command: commands/ship.md
+
+$ weft apply scoped --target claude,codex
+exit 0
+-- stdout
+|   delete ~/code/app/.claude/skills/review/SKILL.md
+|   delete ~/code/app.feature/.claude/skills/review/SKILL.md
+|   delete ~/code/app/.agents/skills/review/SKILL.md
+|   delete ~/code/app.feature/.agents/skills/review/SKILL.md
+|   remove ~/code/app/.git/info/exclude /.claude/skills/review
+|   remove ~/code/app/.git/info/exclude /.agents/skills/review
+| com.me/scoped: made 6 change(s)
+-- stderr
+|   skip   com.me/scoped:reviewer for claude: .claude/agents/reviewer.md is committed in <SB>/home/code/app; weft won't overwrite it
+|   skip   com.me/scoped:reviewer for claude: .claude/agents/reviewer.md is committed in <SB>/home/code/app.feature; weft won't overwrite it
+|   skip   com.me/scoped:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
+~ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/scoped": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".claude/commands/ship.md",
+|           "hash": "9d10156792b2a1a19ef59bc674200f7a4f2cc37af274f220c6e2df5d1cdaf8cd",
+|           "targets": [
+|             "claude"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "code/app/.codex/agents/reviewer.toml",
+|           "hash": "2de07b14c0e00d39c74ed67338153cd17be5a9d9382e522939c3fc1bd4e07256",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": "code/app/.git/info/exclude",
+|           "format": "lines",
+|           "key": [],
+|           "value": "/.codex/agents/reviewer.toml",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": "code/app.feature/.codex/agents/reviewer.toml",
+|           "hash": "2de07b14c0e00d39c74ed67338153cd17be5a9d9382e522939c3fc1bd4e07256",
+|           "targets": [
+|             "codex"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
+- home/code/app.feature/.agents/skills/review/SKILL.md
+- home/code/app.feature/.claude/skills/review/SKILL.md
+- home/code/app/.agents/skills/review/SKILL.md
+- home/code/app/.claude/skills/review/SKILL.md
+
+$ weft unapply com.me/scoped
+exit 0
+-- stdout
+|   delete ~/.claude/commands/ship.md
+|   delete ~/code/app/.codex/agents/reviewer.toml
+|   delete ~/code/app.feature/.codex/agents/reviewer.toml
+|   remove ~/code/app/.git/info/exclude /.codex/agents/reviewer.toml
+| com.me/scoped: 4 change(s)
+- home/.claude/commands/ship.md
+~ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {}
+| }
+- home/code/app.feature/.codex/agents/reviewer.toml
+- home/code/app/.codex/agents/reviewer.toml
