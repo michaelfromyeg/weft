@@ -91,7 +91,7 @@ exit 0
 | When asked, reply with the word DEMO.
 + work/weft.lock
 | {
-|   "weftVersion": "2.4.0",
+|   "weftVersion": "2.4.1",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {

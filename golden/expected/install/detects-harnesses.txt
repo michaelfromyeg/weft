@@ -97,7 +97,7 @@ exit 0
 | Prefer a few high-confidence findings over a long list of speculative nits.
 + work/weft.lock
 | {
-|   "weftVersion": "2.4.0",
+|   "weftVersion": "2.4.1",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
