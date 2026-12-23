@@ -1,0 +1,48 @@
+# apply/sse-server-without-a-place
+
+$ weft apply p --target codex,pi,omp --verbose
+exit 0
+-- stdout
+|   found  Codex CLI (not installed)
+|   found  pi (not installed)
+|   found  oh-my-pi (not installed)
+|   set    ~/.omp/agent/mcp.json mcpServers.events
+| com.me/p: made 1 change(s)
+-- stderr
+|   skip   com.me/p:events for codex: SSE MCP servers aren't supported
+|   skip   com.me/p:events for pi: SSE MCP servers aren't supported
++ home/.omp/agent/mcp.json
+| {
+|   "mcpServers": {
+|     "events": {
+|       "type": "sse",
+|       "url": "https://events.me.test/sse"
+|     }
+|   }
+| }
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/p": {
+|       "placements": [
+|         {
+|           "kind": "entry",
+|           "path": ".omp/agent/mcp.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "events"
+|           ],
+|           "value": {
+|             "type": "sse",
+|             "url": "https://events.me.test/sse"
+|           },
+|           "targets": [
+|             "omp"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
