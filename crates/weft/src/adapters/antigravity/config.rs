@@ -11,6 +11,7 @@
 
 use serde_json::{Map, Value};
 
+use super::COMPAT;
 use super::translate::{self, Translated};
 use crate::adapters::SHARED_SKILLS_TARGETS;
 use crate::core::diagnostics::Result;
@@ -20,7 +21,7 @@ use crate::kit::config::{
     place_in_ignored_project_files, place_mcp, place_tree, placed_by_another_target,
     read_hook_groups, read_settings, rules, skip, unsupported_env_and_attribution,
 };
-use crate::kit::strings;
+use crate::kit::{HarnessCompat, strings};
 use crate::schema::Component;
 
 /// Antigravity's mcp_config.json entry. A remote server's address is `serverUrl` (`url`
@@ -54,6 +55,10 @@ impl ConfigAdapter for AntigravityConfig {
 
     fn name(&self) -> &'static str {
         "Antigravity"
+    }
+
+    fn harness(&self) -> Option<&HarnessCompat> {
+        Some(&COMPAT)
     }
 
     fn place(&self, component: &Component, ctx: &ConfigCtx) -> Result<Vec<PlaceResult>> {

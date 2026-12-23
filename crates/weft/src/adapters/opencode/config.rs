@@ -1,5 +1,5 @@
 //! OpenCode's own config, for `weft apply` (opencode.ai/docs: config, skills, agents,
-//! commands, mcp-servers, rules; checked with OpenCode 1.19.6):
+//! commands, mcp-servers, rules; checked with OpenCode 1.19.6 and 2.6.7):
 //! - skills on the shared `.agents/skills` path, which OpenCode reads at user and
 //!   project scope alike;
 //! - agents and commands as Markdown in `agents/` and `commands/` under
@@ -66,9 +66,10 @@ pub(super) fn opencode_markdown(md: &str, subagent: bool) -> Vec<u8> {
     frontmatter::render(&Value::Object(data), &fm.body).into_bytes()
 }
 
-/// OpenCode 1.x ("V1") settings, in the `opencode.json` weft owns. OpenCode 1.19.6
-/// rejects the `permissions` rule list its current docs describe (that is opencode2);
-/// it reads `permission` (packages/core/src/v1/config/permission.ts at v1.19.6):
+/// OpenCode 1 ("V1") settings, in the `opencode.json` weft owns. OpenCode 2 converts
+/// them in memory as it loads them; OpenCode 1 rejects OpenCode 2's own `permissions`
+/// rule list, so V1's `permission` is what both read
+/// (packages/core/src/v1/config/permission.ts at v1.19.6):
 /// - `permission.<tool>`: an action (allow | ask | deny), or `{pattern: action}`.
 ///   Rules apply in key order and the last match wins; `*` and `?` are wildcards in
 ///   both the tool and the pattern, and `"git diff *"` also matches `git diff`.

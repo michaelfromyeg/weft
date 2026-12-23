@@ -11,6 +11,7 @@ if [ "$1" = "--version" ]; then
     case "$name" in
       claude) version="2.1.0 (Claude Code)" ;;
       codex) version="codex-cli 0.130.0" ;;
+      agy) version="1.6.3" ;;
       copilot) version="1.0.5" ;;
       cursor-agent) version="2026.12.04-3564be9" ;;
       opencode) version="0.15.2" ;;

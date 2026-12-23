@@ -163,7 +163,7 @@ exit 0
 |     "opencode": {
 |       "version": "0.1.0",
 |       "targetSchema": "opencode/1",
-|       "harnessRange": ">=0.1.0 <1.20.0"
+|       "harnessRange": ">=0.1.0 <3.0.0"
 |     }
 |   }
 | }

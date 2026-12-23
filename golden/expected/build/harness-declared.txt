@@ -7,7 +7,7 @@ exit 0
 |   claude: 4 files (catalog at .weft-out/claude)
 |   codex: 6 files (catalog at .weft-out/codex)
 -- stderr
-| ! codex: Codex CLI 0.200.0 is outside the verified range ">=0.121.0 <0.176.0" (declared). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
+| ! codex: Codex CLI 0.200.0 is outside the verified range ">=0.121.0 <0.181.0" (declared). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
 + work/.weft-out/claude/.claude-plugin/marketplace.json
 | {
 |   "name": "sample-plugin",

@@ -85,7 +85,7 @@ impl ConfigAdapter for CodexConfig {
                 let name = fm.get("name").and_then(Value::as_str).unwrap_or(&leaf);
                 let description = fm.get("description").and_then(Value::as_str).unwrap_or("");
                 // Codex skips an agent file missing either, with a startup warning
-                // (agent-roles/src/loader.rs, 0.139 through 0.175).
+                // (agent-roles/src/loader.rs, 0.139 through 0.180).
                 if description.trim().is_empty() || crate::js::trim(&fm.body).is_empty() {
                     return Ok(vec![skip(
                         "Codex requires a subagent to have a description and instructions",

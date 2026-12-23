@@ -1,0 +1,54 @@
+# apply/harness-versions-cursor-antigravity
+
+$ weft apply dots --target cursor,antigravity --only greet --strict
+exit 0
+-- stdout
+|   write  ~/.agents/skills/greet/SKILL.md
+|   write  ~/.agents/skills/greet/scripts/wave.sh
+| com.me/dots: made 2 change(s)
++ home/.agents/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ home/.agents/skills/greet/scripts/wave.sh (executable)
+| #!/bin/sh
+| echo wave
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/dots": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/greet/SKILL.md",
+|           "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
+|           "targets": [
+|             "cursor"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/greet/scripts/wave.sh",
+|           "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+|           "targets": [
+|             "cursor"
+|           ]
+|         }
+|       ],
+|       "only": [
+|         "greet"
+|       ]
+|     }
+|   }
+| }
+
+$ weft apply dots --target cursor,antigravity --only greet
+exit 0
+-- stdout
+| com.me/dots: made 0 change(s)
+-- stderr
+| ! cursor: Cursor 2027.5.1 is outside the verified range ">=2026.12.4 <2027.4.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
+| ! antigravity: Antigravity CLI 1.9.0 is outside the verified range ">=1.5.27 <1.7.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.

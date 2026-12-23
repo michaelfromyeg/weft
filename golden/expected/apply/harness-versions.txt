@@ -23,7 +23,7 @@ exit 0
 |   set    ~/.pi/agent/settings.json defaultThinkingLevel
 | com.me/dots: made 18 change(s)
 -- stderr
-| ! codex: Codex CLI 0.200.1 is outside the verified range ">=0.121.0 <0.176.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
+| ! codex: Codex CLI 0.200.1 is outside the verified range ">=0.121.0 <0.181.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
 | ! pi: pi 0.90.0 is outside the verified range ">=1.0.0 <2.0.0" (detected). The emitted format may be stale -- check for a weft update, or re-verify the adapter.
 |   skip   com.me/dots:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
 |   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
@@ -368,7 +368,7 @@ exit 1
 -- stderr
 |
 | harness versions (--strict):
-|   error codex: Codex CLI 0.200.1 is outside the range weft has verified (>=0.121.0 <0.176.0)
+|   error codex: Codex CLI 0.200.1 is outside the range weft has verified (>=0.121.0 <0.181.0)
 |   error pi: pi 0.90.0 is outside the range weft has verified (>=1.0.0 <2.0.0)
 |   error <SB>/home/.pi/agent/mcp.json: com.me/dots:tldraw needs pi 0.99.0 or newer; 0.90.0 is installed
 |   error <SB>/home/.pi/agent/mcp.json: com.me/dots:weather needs pi 0.99.0 or newer; 0.90.0 is installed

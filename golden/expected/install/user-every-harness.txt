@@ -492,8 +492,8 @@ exit 0
 |     },
 |     "codex": {
 |       "version": "0.1.0",
-|       "targetSchema": "codex-plugin/0.175",
-|       "harnessRange": ">=0.121.0 <0.176.0"
+|       "targetSchema": "codex-plugin/0.180",
+|       "harnessRange": ">=0.121.0 <0.181.0"
 |     },
 |     "copilot": {
 |       "version": "0.1.0",
@@ -503,12 +503,12 @@ exit 0
 |     "cursor": {
 |       "version": "0.1.0",
 |       "targetSchema": "cursor-plugin/2",
-|       "harnessRange": ">=2026.12.4 <2026.13.0"
+|       "harnessRange": ">=2026.12.4 <2027.4.0"
 |     },
 |     "opencode": {
 |       "version": "0.1.0",
 |       "targetSchema": "opencode/1",
-|       "harnessRange": ">=0.1.0 <1.20.0"
+|       "harnessRange": ">=0.1.0 <3.0.0"
 |     }
 |   }
 | }

@@ -20,16 +20,16 @@ use crate::kit::{
 use crate::schema::{Component, Plugin};
 
 /// Bump on any change to Codex's plugin, marketplace or sidecar shape (spec §5).
-const TARGET_SCHEMA: &str = "codex-plugin/0.175";
+const TARGET_SCHEMA: &str = "codex-plugin/0.180";
 
 /// Codex CLI and the version line weft's Codex formats were verified against: from
-/// v0.121 (the marketplace release) through v0.175 (Codex's source and release notes
-/// from 0.121 to 0.175; manual install test on 0.174: marketplace add, plugin add, and
-/// `codex plugin list`). Bump the ceiling when re-verified.
+/// v0.121 (the marketplace release) through v0.180 (Codex's source and release notes
+/// from 0.121 to 0.180; install test on 0.180: marketplace add, plugin add, list and
+/// remove). Bump the ceiling when re-verified.
 pub static COMPAT: HarnessCompat = HarnessCompat {
     name: "Codex CLI",
     version_command: Some("codex --version"),
-    range: ">=0.121.0 <0.176.0",
+    range: ">=0.121.0 <0.181.0",
     marketplace: Some(MarketplaceSupport::Cli(CLI)),
 };
 
@@ -87,7 +87,7 @@ static HTTP_URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^https?://").un
 /// Map a resolved entry source to Codex's discriminated source object: a GitHub
 /// subdirectory becomes `{source: "git-subdir"}` (`path` from the repo root, which Codex
 /// requires there), a repository root or git URL `{source: "url"}`, anything else a
-/// `./`-relative `{source: "local"}` (Codex 0.175 core-plugins/src/marketplace.rs).
+/// `./`-relative `{source: "local"}` (Codex 0.180 core-plugins/src/marketplace.rs).
 fn codex_source(source: &str) -> Value {
     if let Some(caps) = GITHUB_SOURCE.captures(source) {
         let owner = &caps[1];
@@ -163,7 +163,7 @@ impl HarnessAdapter for Codex {
 
     /// Codex installs from a local marketplace through its CLI, for the user only, and
     /// keeps its own copy of the plugin, so an update reinstalls it (verified with
-    /// Codex 0.174).
+    /// Codex 0.180).
     fn install_method(&self, scope: Scope, _cwd: &str) -> InstallMethod {
         if scope == Scope::Project {
             return InstallMethod::Unsupported(
@@ -199,7 +199,7 @@ impl HarnessAdapter for Codex {
                 }
                 Ok(files)
             }
-            // Codex's plugin loader reads no subagents (through 0.175); `weft apply`
+            // Codex's plugin loader reads no subagents (through 0.180); `weft apply`
             // places them in `.codex/agents` instead.
             "agent" => {
                 ctx.warn(format!(

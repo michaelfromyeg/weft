@@ -22,11 +22,11 @@ const TARGET_SCHEMA: &str = "opencode/1";
 
 /// OpenCode's CLI and the version range weft's OpenCode formats were verified against:
 /// skills, MCP servers (config dir and applied), agents and commands with OpenCode
-/// 1.19.6 (2026-12-09). Bump the ceiling when re-verified.
+/// 1.19.6 and 2.6.7 (2026-12-23). Bump the ceiling when re-verified.
 pub static COMPAT: HarnessCompat = HarnessCompat {
     name: "OpenCode",
     version_command: Some("opencode --version"),
-    range: ">=0.1.0 <1.20.0",
+    range: ">=0.1.0 <3.0.0",
     marketplace: None,
 };
 
@@ -113,7 +113,7 @@ impl HarnessAdapter for Opencode {
     }
 
     /// The plugin's `mcp` block. The build output is a config directory, which OpenCode
-    /// loads from `OPENCODE_CONFIG_DIR` (OpenCode 1.19.6); a server in the plugin is
+    /// loads from `OPENCODE_CONFIG_DIR` (OpenCode 2: with `--standalone`); a server in the plugin is
     /// reached through that variable, since OpenCode doesn't set ${CLAUDE_PLUGIN_ROOT}
     /// and substitutes `{env:...}` anywhere in its config.
     fn emit_manifest(&self, _plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
