@@ -10,13 +10,13 @@ use crate::core::compile::{
 };
 use crate::core::deps::{DependencyRecord, resolve_dependencies};
 use crate::core::diagnostics::{Diagnostic, Error, Result};
-use crate::core::harness::{HarnessCheck, check_harness};
+use crate::core::harness::{HarnessCheck, check_harnesses};
 use crate::core::loader::{FetchedPlugin, load_marketplace_dir};
 use crate::core::place::{
     DriftReport, PlannedWrite, find_conflicts, plan_build, plan_catalog, plan_plugin_artifacts,
 };
 use crate::core::resolve::{ResolvedPlugin, Source, parse_source, resolve_entry};
-use crate::kit::{CatalogEntry, HarnessAdapter, ResolvedMarketplace};
+use crate::kit::{CatalogEntry, HarnessAdapter, HarnessCompat, ResolvedMarketplace};
 use crate::path;
 use crate::schema::Owner;
 
@@ -51,26 +51,12 @@ fn check_targets(
         || registry.targets().iter().map(|t| t.to_string()).collect(),
         |t| t.to_vec(),
     );
-    let adapters: Vec<&dyn HarnessAdapter> = names.iter().filter_map(|t| registry.get(t)).collect();
-    check_harnesses(&adapters, opts)
-}
-
-pub fn check_harnesses(
-    adapters: &[&dyn HarnessAdapter],
-    opts: &HarnessOptions,
-) -> Vec<HarnessCheck> {
-    adapters
+    let harnesses: Vec<(&str, &HarnessCompat)> = names
         .iter()
-        .filter_map(|a| {
-            let compat = a.harness()?;
-            Some(check_harness(
-                a.target(),
-                compat,
-                opts.declared.get(a.target()).map(String::as_str),
-                opts.detect,
-            ))
-        })
-        .collect()
+        .filter_map(|t| registry.get(t))
+        .filter_map(|a| Some((a.target(), a.harness()?)))
+        .collect();
+    check_harnesses(&harnesses, &opts.declared, opts.detect)
 }
 
 pub struct BuildOptions<'a> {

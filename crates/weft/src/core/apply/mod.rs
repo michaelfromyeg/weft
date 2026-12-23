@@ -17,9 +17,10 @@ use serde_json::{Map, Value, json};
 
 use crate::core::compile::{load_or_fail, static_pass};
 use crate::core::diagnostics::{Diagnostic, Error, Result};
-use crate::core::harness::{HarnessCheck, check_harness};
+use crate::core::harness::{HarnessCheck, check_harnesses};
 use crate::core::loader::FetchedPlugin;
 use crate::core::version::coerce;
+use crate::kit::HarnessCompat;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, Owned, PlaceResult, Placement, Platform,
 };
@@ -181,23 +182,27 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
     let mut placements: Vec<Placement> = Vec::new();
     let mut placed_for: Vec<(String, BTreeSet<String>)> = Vec::new();
     let mut skipped = Vec::new();
-    let mut harnesses = Vec::new();
     let mut version_skips = Vec::new();
+    let wanted_harnesses: Vec<(&str, &HarnessCompat)> = opts
+        .adapters
+        .iter()
+        .filter(|a| is_wanted(a.target()))
+        .filter_map(|a| Some((a.target(), a.harness()?)))
+        .collect();
+    let harnesses = check_harnesses(
+        &wanted_harnesses,
+        &opts.harness_versions,
+        opts.detect_versions,
+    );
     for adapter in opts.adapters {
         let target = adapter.target();
         if !is_wanted(target) {
             continue;
         }
-        let check = adapter.harness().map(|h| {
-            check_harness(
-                target,
-                h,
-                opts.harness_versions.get(target).map(String::as_str),
-                opts.detect_versions,
-            )
-        });
-        let installed = check.as_ref().and_then(|c| c.version.clone());
-        harnesses.extend(check);
+        let installed = harnesses
+            .iter()
+            .find(|c| c.target == target)
+            .and_then(|c| c.version.clone());
         for (rc, in_projects) in selected.iter().zip(&project_checkouts) {
             if !rc.component.is_for(target) {
                 continue;

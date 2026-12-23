@@ -7,6 +7,7 @@ use super::{exit, log, parse_list};
 use crate::adapters;
 use crate::core::compile::CompileResult;
 use crate::core::diagnostics::Result;
+use crate::core::harness::{Probe, at_once, probe};
 use crate::core::install::{self as api, HarnessReport};
 use crate::core::loader::has_marketplace_manifest;
 use crate::core::lockfile::{lock_dir_for_scope, read_lock};
@@ -25,13 +26,13 @@ fn install_scope(scope: &str) -> Scope {
 }
 
 /// Whether the target's harness is on this machine: its version command answers with a
-/// version.
+/// version, or is still running when weft stops waiting for it.
 fn harness_available(registry: &adapters::Registry, target: &str) -> bool {
     registry
         .get(target)
         .and_then(|a| a.harness())
         .and_then(|h| h.version_command)
-        .is_some_and(|cmd| crate::core::harness::detect_version(cmd).is_some())
+        .is_some_and(|cmd| probe(cmd) != Probe::NotFound)
 }
 
 /// What runs and on whose authority, shown before a first install (spec §11).
@@ -129,11 +130,14 @@ pub(super) fn install(
     let mut targets = requested.clone();
     if !all {
         // Skip harnesses that aren't on this machine, and say so (spec §9.2).
-        let (present, missing): (Vec<String>, Vec<String>) = requested
-            .into_iter()
-            .partition(|t| harness_available(&registry, t));
-        for t in &missing {
-            log::info(&format!("  skipped {t}: harness not detected"));
+        let available = at_once(&requested, |t| harness_available(&registry, t));
+        let mut present = Vec::new();
+        for (target, available) in requested.into_iter().zip(available) {
+            if available {
+                present.push(target);
+            } else {
+                log::info(&format!("  skipped {target}: harness not detected"));
+            }
         }
         if present.is_empty() {
             log::error("No requested harness is installed. Use --all to place anyway.");

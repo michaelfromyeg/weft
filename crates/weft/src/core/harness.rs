@@ -1,6 +1,7 @@
 //! Comparing an installed (or declared) harness version with the range an adapter's
 //! format was verified against (versioning axis 4).
 
+use std::collections::HashMap;
 use std::io::Read;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
@@ -37,42 +38,82 @@ pub struct HarnessCheck {
     pub satisfied: Option<bool>,
 }
 
-/// Run a shell command and return its stdout, or none if it fails, exits non-zero or
-/// runs longer than `timeout`.
-pub fn run_shell(command: &str, timeout: Duration) -> Option<String> {
-    let mut child = crate::core::program::shell(command)
+/// What a harness's version command said about it.
+#[derive(Debug, PartialEq)]
+pub enum Probe {
+    Version(String),
+    /// The command is missing, failed, or printed no version.
+    NotFound,
+    /// The command was still running at the timeout: the harness is there, but slow (a
+    /// first run, a busy machine), so its version isn't known.
+    TimedOut,
+}
+
+/// Run a harness's version command, giving up after `timeout`.
+fn probe_within(version_command: &str, timeout: Duration) -> Probe {
+    let Ok(mut child) = crate::core::program::shell(version_command)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .ok()?;
+    else {
+        return Probe::NotFound;
+    };
     let start = Instant::now();
-    loop {
+    let status = loop {
         match child.try_wait() {
-            Ok(Some(status)) => {
-                let mut out = String::new();
-                child.stdout.take()?.read_to_string(&mut out).ok()?;
-                return status.success().then_some(out);
-            }
+            Ok(Some(status)) => break status,
             Ok(None) if start.elapsed() < timeout => std::thread::sleep(Duration::from_millis(5)),
-            _ => {
+            Ok(None) => {
                 let _ = child.kill();
-                return None;
+                let _ = child.wait();
+                return Probe::TimedOut;
             }
+            Err(_) => return Probe::NotFound,
         }
+    };
+    let mut out = String::new();
+    let read = child
+        .stdout
+        .take()
+        .is_some_and(|mut stdout| stdout.read_to_string(&mut out).is_ok());
+    match coerce(&out).filter(|_| read && status.success()) {
+        Some(version) => Probe::Version(format(version)),
+        None => Probe::NotFound,
     }
 }
 
-/// Best-effort: the version the harness's version command prints, or none.
-pub fn detect_version(version_command: &str) -> Option<String> {
-    let out = run_shell(version_command, Duration::from_secs(5))?;
-    coerce(&out).map(format)
+pub fn probe(version_command: &str) -> Probe {
+    probe_within(version_command, Duration::from_secs(5))
 }
 
-/// Compare a harness's version with its verified range. A declared version (from
-/// `--harness codex@0.130`) wins over detection; `detect: false` keeps builds
-/// hermetic.
-pub fn check_harness(
+/// Compare each harness's version with its verified range, in the order given. A version
+/// in `declared` (from `--harness codex@0.130`) wins over detection; `detect: false`
+/// keeps builds hermetic. The version commands run at the same time: each takes up to a
+/// second, which is most of what a run would otherwise wait for.
+pub fn check_harnesses(
+    harnesses: &[(&str, &HarnessCompat)],
+    declared: &HashMap<String, String>,
+    detect: bool,
+) -> Vec<HarnessCheck> {
+    at_once(harnesses, |(target, compat)| {
+        let declared = declared.get(*target).map(String::as_str);
+        check_harness(target, compat, declared, detect)
+    })
+}
+
+/// `f` of every item, each on its own thread, in the items' order.
+pub fn at_once<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    std::thread::scope(|scope| {
+        let threads: Vec<_> = items.iter().map(|item| scope.spawn(|| f(item))).collect();
+        threads
+            .into_iter()
+            .map(|t| t.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    })
+}
+
+fn check_harness(
     target: &str,
     compat: &HarnessCompat,
     declared: Option<&str>,
@@ -83,13 +124,9 @@ pub fn check_harness(
             Some(v) => (Some(format(v)), VersionSource::Declared),
             None => (None, VersionSource::Unknown),
         },
-        None => match compat
-            .version_command
-            .filter(|_| detect)
-            .and_then(detect_version)
-        {
-            Some(v) => (Some(v), VersionSource::Detected),
-            None => (None, VersionSource::Unknown),
+        None => match compat.version_command.filter(|_| detect).map(probe) {
+            Some(Probe::Version(v)) => (Some(v), VersionSource::Detected),
+            _ => (None, VersionSource::Unknown),
         },
     };
     let satisfied = version.as_deref().map(|v| satisfies(v, compat.range));
@@ -160,6 +197,33 @@ mod tests {
         assert_eq!(
             (check.version.as_deref(), check.source, check.satisfied),
             (Some("0.130.0"), VersionSource::Declared, Some(true))
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_command_that_prints_a_version_is_probed() {
+        assert_eq!(
+            probe_within("echo 'codex-cli 0.180.0'", Duration::from_secs(60)),
+            Probe::Version("0.180.0".into())
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_missing_command_is_not_found() {
+        assert_eq!(
+            probe_within("weft-no-such-harness --version", Duration::from_secs(60)),
+            Probe::NotFound
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_command_still_running_at_the_timeout_is_not_missing() {
+        assert_eq!(
+            probe_within("exec sleep 60", Duration::from_millis(50)),
+            Probe::TimedOut
         );
     }
 }
