@@ -1,20 +1,30 @@
-//! Google Antigravity's user config, for `weft apply`, under `~/.gemini`: GEMINI.md,
-//! skills in `skills/`, and MCP servers in `config/mcp_config.json` (shared by the IDE
-//! and the agy CLI). Antigravity has no file-based sub-agents, commands or hooks.
+//! Google Antigravity's own config (the app, the IDE and the agy CLI), for `weft apply`.
+//! The user's lives in `~/.gemini/config` and a project's in `.agents`, with the same
+//! layout in both: skills in `skills/`, sub-agents in `agents/`, hooks in `hooks.json`
+//! and MCP servers in `mcp_config.json`. Instructions are `~/.gemini/GEMINI.md` and the
+//! project's AGENTS.md files. Settings are the CLI's, for the user only.
+//!
+//! Antigravity also reads `~/.agents/skills`, so when this apply writes a skill there for
+//! another target, Antigravity gets no second copy.
+//! Source: antigravity.google/docs (skills, subagents, hooks, mcp, rules; Dec 2026) and the
+//! docs bundled with agy 1.6.3, see harness-research.md.
 
 use serde_json::{Map, Value};
 
+use super::translate::{self, Translated};
+use crate::adapters::SHARED_SKILLS_TARGETS;
 use crate::core::diagnostics::Result;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, passthrough_entries, permission_mode, place_mcp, place_tree, read_settings, rules,
-    skip, unsupported_env_and_attribution,
+    entries_for, passthrough_entries, permission_mode, place_agents_md,
+    place_in_ignored_project_files, place_mcp, place_tree, placed_by_another_target,
+    read_hook_groups, read_settings, rules, skip, unsupported_env_and_attribution,
 };
 use crate::kit::strings;
 use crate::schema::Component;
 
-/// Antigravity's mcp_config.json entry. A remote server's address is `serverUrl` (it
-/// rejects `url`/`httpUrl`), with no transport `type`.
+/// Antigravity's mcp_config.json entry. A remote server's address is `serverUrl` (`url`
+/// works too, `httpUrl` doesn't), with no transport `type`.
 pub fn antigravity_mcp_entry(launch: &McpLaunch) -> Value {
     let mut entry = Map::new();
     match launch {
@@ -47,34 +57,130 @@ impl ConfigAdapter for AntigravityConfig {
     }
 
     fn place(&self, component: &Component, ctx: &ConfigCtx) -> Result<Vec<PlaceResult>> {
-        // Antigravity's workspace-level locations aren't documented well enough to
-        // write to yet; only the user's ~/.gemini config is managed.
-        if ctx.scope != ApplyScope::User {
-            return Ok(Vec::new());
+        // Antigravity has no per-developer variant of a project's files.
+        if ctx.scope == ApplyScope::Local {
+            return place_in_ignored_project_files(self, component, ctx, &["mcp", "hook"]);
         }
+        let user = ctx.scope == ApplyScope::User;
+        let dir = if user { ".gemini/config" } else { ".agents" };
         let reference = component.reference();
+        let leaf = component.leaf_name();
         match component.kind() {
-            "skill" => place_tree(
-                ctx,
-                reference,
-                &format!(".gemini/skills/{}", component.leaf_name()),
-            ),
-            "instructions" => Ok(vec![PlaceResult::Place(Placement::file(
-                ".gemini/GEMINI.md",
-                ctx.read(reference)?,
-            ))]),
+            "skill" => {
+                if user && in_shared_skills(component, ctx) {
+                    return Ok(Vec::new());
+                }
+                place_tree(ctx, reference, &format!("{dir}/skills/{leaf}"))
+            }
+            "agent" => {
+                let files = ctx.files(reference)?;
+                let [file] = files.as_slice() else {
+                    return Ok(Vec::new());
+                };
+                let md = String::from_utf8_lossy(&file.contents);
+                Ok(place_translated(
+                    format!("{dir}/agents/{leaf}.md"),
+                    translate::agent(&md, reference, &leaf)?,
+                ))
+            }
+            "command" => {
+                let others = shared_skills_readers(ctx);
+                if !user && !others.is_empty() {
+                    return Ok(vec![skip(format!(
+                        "Antigravity runs a project's command as a skill in .agents/skills, where {} would load it too; ship it as a skill instead",
+                        others.join(", ")
+                    ))]);
+                }
+                Ok(place_translated(
+                    format!("{dir}/skills/{leaf}/SKILL.md"),
+                    translate::command_skill(
+                        &ctx.read_string(reference)?,
+                        reference,
+                        &leaf,
+                        &skill_names(ctx)?,
+                    )?,
+                ))
+            }
+            "instructions" => place_agents_md(component, ctx, ".gemini/GEMINI.md"),
             "mcp" => place_mcp(
                 ctx,
                 reference,
-                ".gemini/config/mcp_config.json",
+                &format!("{dir}/mcp_config.json"),
                 ConfigFormat::Json,
                 &["mcpServers"],
-                |launch| Some(antigravity_mcp_entry(launch)),
+                |launch| match launch {
+                    McpLaunch::Remote {
+                        transport: "sse", ..
+                    } => None,
+                    launch => Some(antigravity_mcp_entry(launch)),
+                },
             ),
-            "settings" => Ok(antigravity_settings(&read_settings(ctx, reference)?)),
+            "hook" if reference.ends_with(".json") => place_hooks(ctx, reference, dir),
+            "settings" if user => Ok(antigravity_settings(&read_settings(ctx, reference)?)),
             _ => Ok(Vec::new()),
         }
     }
+}
+
+/// True when another target in this apply writes the skill to `~/.agents/skills`. Cursor
+/// does only when it can't read Claude's copy.
+fn in_shared_skills(component: &Component, ctx: &ConfigCtx) -> bool {
+    placed_by_another_target(component, ctx, SHARED_SKILLS_TARGETS)
+        || (placed_by_another_target(component, ctx, &["cursor"])
+            && !placed_by_another_target(component, ctx, &["claude"]))
+}
+
+/// The other targets of this apply that load every skill in a project's `.agents/skills`.
+fn shared_skills_readers<'a>(ctx: &'a ConfigCtx) -> Vec<&'a str> {
+    ctx.targets
+        .iter()
+        .map(String::as_str)
+        .filter(|t| SHARED_SKILLS_TARGETS.contains(t) || ["cursor", "omp"].contains(t))
+        .collect()
+}
+
+/// The names Antigravity's skills from this plugin take: each one's folder and its
+/// SKILL.md `name`.
+fn skill_names(ctx: &ConfigCtx) -> Result<Vec<String>> {
+    let mut names = Vec::new();
+    for c in &ctx.plugin.components {
+        if c.kind() == "skill" && c.is_for("antigravity") {
+            let skill_md = ctx.read_string(&format!("{}/SKILL.md", c.reference()))?;
+            names.push(translate::skill_name(&skill_md, &c.leaf_name()));
+            names.push(c.leaf_name());
+        }
+    }
+    Ok(names)
+}
+
+fn place_translated(path: String, translated: Translated) -> Vec<PlaceResult> {
+    let placed = translated
+        .contents
+        .map(|contents| PlaceResult::Place(Placement::file(path, contents)));
+    placed
+        .into_iter()
+        .chain(translated.notes.into_iter().map(skip))
+        .collect()
+}
+
+/// A hooks file's handlers in `<dir>/hooks.json`, in a group named after the plugin.
+/// Antigravity runs them in `dir`.
+fn place_hooks(ctx: &ConfigCtx, reference: &str, dir: &str) -> Result<Vec<PlaceResult>> {
+    let mut out = Vec::new();
+    for (event, group) in read_hook_groups(ctx, reference, dir)? {
+        match translate::hook_entries(&event, &group) {
+            Ok(entries) => out.extend(entries.into_iter().map(|entry| {
+                PlaceResult::Place(Placement::element(
+                    format!("{dir}/hooks.json"),
+                    ConfigFormat::Json,
+                    strings(&[&ctx.plugin.name, &event]),
+                    entry,
+                ))
+            })),
+            Err(reason) => out.push(skip(reason)),
+        }
+    }
+    Ok(out)
 }
 
 /// The keys that set a weft permission mode: agentMode and toolPermission together.

@@ -533,3 +533,36 @@ subagents), `agy plugin validate`, and `agy changelog`. weft's output is checked
   then a `result` event with `response`. The validator doesn't check that a command
   exists.
 
+## Antigravity config for `weft apply` (agy 1.6.3, Dec 2026)
+
+From antigravity.google/docs (skills, subagents, hooks, mcp, rules, workspace-trust) and
+the `agy-customizations` skill bundled with agy 1.6.3. The app, the IDE and the CLI share
+these, except where noted.
+
+| kind         | user                                         | project                                  |
+|--------------|----------------------------------------------|------------------------------------------|
+| skills       | `~/.gemini/config/skills/<name>/SKILL.md`    | `.agents/skills/<name>/SKILL.md`         |
+| sub-agents   | `~/.gemini/config/agents/<name>.md`          | `.agents/agents/<name>.md`               |
+| hooks        | `~/.gemini/config/hooks.json`                | `.agents/hooks.json`                     |
+| MCP servers  | `~/.gemini/config/mcp_config.json`           | `.agents/mcp_config.json`                |
+| instructions | `~/.gemini/GEMINI.md` (or `AGENTS.md`)       | `AGENTS.md`, `GEMINI.md`, up to the repo root |
+
+- `~/.gemini/skills` is read by the CLI only. The app and the CLI also read
+  `~/.agents/skills`, where a skill of the same name in `~/.gemini/config/skills` wins; the
+  IDE's page doesn't list it.
+- A skill's `name` defaults to its folder's. Workflows (`.agents/workflows/*.md`), the
+  nearest thing to commands, are deprecated in favor of skills.
+- Hooks run in the directory that holds `hooks.json`, with the project only as `cwd` in the
+  JSON on stdin. A user or project `PreToolUse` hook that exits non-zero, times out or
+  prints invalid JSON lets the call through; blocking takes exit 0 and
+  `{"decision": "deny"}`.
+- A remote MCP server takes `serverUrl` or `url`, not `httpUrl`; there is no SSE.
+- A project's sub-agents, hooks and MCP servers load only once its folder is trusted
+  (`trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json` for the CLI); its
+  skills and rules always load.
+- Checked signed out with agy 1.6.3 on weft's output: `agy agents` lists the applied user
+  sub-agent, and the project one once the folder is trusted; `cli.log` reports the trusted
+  project's `hooks.json` as loaded; `agy mcp list` lists the user's servers; and
+  `agy plugin validate` accepts the same files as a plugin. Not checked, since it needs a
+  signed-in run: a hook firing, an applied skill being used, and the directory a project's
+  stdio MCP server starts in.

@@ -1,0 +1,52 @@
+# apply/antigravity-local
+
+$ weft apply ../dots --scope local --only tldraw,agent-env,greet --target antigravity
+exit 0
+-- stdout
+|   set    .agents/mcp_config.json mcpServers.tldraw
+| com.me/dots: made 1 change(s)
+-- stderr
+|   skip   com.me/dots:agent-env for antigravity: .agents/hooks.json isn't git-ignored, so a per-developer change would be committed
+|   skip   com.me/dots:agent-env for antigravity: .agents/hooks.json isn't git-ignored, so a per-developer change would be committed
+|   skip   com.me/dots:agent-env for antigravity: .agents/hooks.json isn't git-ignored, so a per-developer change would be committed
++ work/proj/.agents/mcp_config.json
+| {
+|   "mcpServers": {
+|     "tldraw": {
+|       "serverUrl": "https://tldraw.example/mcp"
+|     }
+|   }
+| }
++ work/proj/.weft/.gitignore
+| backup/
+| applied.local.json
++ work/proj/.weft/applied.local.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/dots": {
+|       "placements": [
+|         {
+|           "kind": "entry",
+|           "path": ".agents/mcp_config.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "serverUrl": "https://tldraw.example/mcp"
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         }
+|       ],
+|       "only": [
+|         "tldraw",
+|         "agent-env",
+|         "greet"
+|       ]
+|     }
+|   }
+| }
