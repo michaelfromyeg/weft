@@ -91,6 +91,15 @@ pub fn run(args: &[String]) -> Result<bool> {
         bail!("no golden cases match {filters:?}");
     }
 
+    // Every checkout's cases run at the same paths, so runs take turns.
+    fs::create_dir_all(SANDBOX_ROOT)
+        .with_context(|| format!("creating {SANDBOX_ROOT} (see golden.rs for Linux setup)"))?;
+    let lock = fs::File::create(Path::new(SANDBOX_ROOT).join(".lock"))?;
+    if lock.try_lock().is_err() {
+        eprintln!("waiting for another golden run to finish");
+        lock.lock()?;
+    }
+
     let tools = Tools::find()?;
     let results: Mutex<Vec<(String, Result<String>)>> = Mutex::new(Vec::new());
     let next = Mutex::new(selected.iter());
