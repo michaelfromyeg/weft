@@ -12,9 +12,8 @@ use crate::core::diagnostics::Result;
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, PluginCtx,
     ResolvedMarketplace, Scope, catalog_plugin, copy_dir, copy_file_or_dir, dot_relative,
-    insert_opt, json_file,
+    insert_opt, json_file, place_passthrough,
 };
-use crate::path;
 use crate::schema::{Component, Plugin};
 
 /// Bump on any change to OpenCode's directory convention or `opencode.json` shape
@@ -87,16 +86,8 @@ impl HarnessAdapter for Opencode {
                 Ok(Vec::new())
             }
             "hook" => Ok(Vec::new()),
-            // A passthrough is an executable plugin in plugins/, placed disabled (spec §11).
-            "passthrough" => Ok(vec![Artifact {
-                passthrough: true,
-                executable: ctx.is_executable(reference),
-                ..Artifact::new(
-                    format!("plugins/{}", path::basename(reference)),
-                    ctx.read(reference)?,
-                    ArtifactKind::Hook,
-                )
-            }]),
+            // A passthrough is an executable plugin.
+            "passthrough" => place_passthrough(ctx, reference, "plugins"),
             // A verbatim provenance copy; the runnable config goes into opencode.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
             _ => Ok(Vec::new()),

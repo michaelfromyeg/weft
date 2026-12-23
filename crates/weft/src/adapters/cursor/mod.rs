@@ -10,7 +10,7 @@ use crate::core::diagnostics::Result;
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, MarketplaceSupport,
     PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir, copy_file_or_dir,
-    hooks_file, json_file, place_hook, strings,
+    hooks_file, json_file, manifest_header, place_hook, place_passthrough, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -149,30 +149,13 @@ impl HarnessAdapter for Cursor {
             "file" => crate::kit::place_file(ctx, reference, ArtifactKind::Hook),
             // A verbatim provenance copy; the runnable config goes inline in plugin.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
-            "passthrough" => Ok(vec![Artifact {
-                passthrough: true,
-                executable: ctx.is_executable(reference),
-                ..Artifact::new(
-                    format!("hooks/{}", path::basename(reference)),
-                    ctx.read(reference)?,
-                    ArtifactKind::Hook,
-                )
-            }]),
+            "passthrough" => place_passthrough(ctx, reference, "hooks"),
             _ => Ok(Vec::new()),
         }
     }
 
     fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
-        let mut manifest = Map::new();
-        manifest.insert("name".into(), plugin.name.clone().into());
-        manifest.insert("version".into(), plugin.version.clone().into());
-        manifest.insert(
-            "author".into(),
-            author(&plugin.owner.name, plugin.owner.email.as_deref()),
-        );
-        if let Some(d) = plugin.description.as_ref().filter(|d| !d.is_empty()) {
-            manifest.insert("description".into(), d.clone().into());
-        }
+        let mut manifest = manifest_header(plugin);
         let servers = crate::kit::mcp::servers(ctx, |s| Some(mcp::run_config(s)));
         crate::kit::mcp::warn_user_config(ctx, &servers, "Cursor");
         if !servers.is_empty() {

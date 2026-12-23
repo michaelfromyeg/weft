@@ -52,8 +52,8 @@ and `weft apply` warn outside it; only widen it after verifying.
 
 `rel_path` is relative to the native plugin or output root (`skills/code-review/SKILL.md`,
 `.claude-plugin/plugin.json`). Core decides the absolute base per build mode and scope, so
-an adapter never hard-codes absolute paths. Set `executable` for passthrough artifacts;
-core records them disabled. Write JSON with `kit::json_file`, which matches what weft has
+an adapter never hard-codes absolute paths. `kit::place_passthrough` places a passthrough
+component, which core records disabled. Write JSON with `kit::json_file`, which matches what weft has
 always written byte for byte.
 
 ### `PluginCtx`

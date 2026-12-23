@@ -14,10 +14,9 @@ use crate::core::diagnostics::Result;
 use crate::kit::frontmatter::{self, Frontmatter};
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, MarketplaceSupport,
-    PluginCli, PluginCtx, ResolvedMarketplace, Scope, author, canonical_events, copy_dir,
-    copy_file_or_dir, hooks_file, json_file, place_hook, strings,
+    PluginCli, PluginCtx, ResolvedMarketplace, Scope, canonical_events, copy_dir, copy_file_or_dir,
+    hooks_file, json_file, manifest_header, place_hook, place_passthrough, strings,
 };
-use crate::path;
 use crate::schema::{Component, Plugin};
 
 /// Bump on any change to Codex's plugin, marketplace or sidecar shape (spec §5).
@@ -204,15 +203,7 @@ impl HarnessAdapter for Codex {
             "file" => crate::kit::place_file(ctx, reference, ArtifactKind::Hook),
             // A verbatim provenance copy; the runnable config goes into .mcp.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
-            "passthrough" => Ok(vec![Artifact {
-                passthrough: true,
-                executable: ctx.is_executable(reference),
-                ..Artifact::new(
-                    format!("hooks/{}", path::basename(reference)),
-                    ctx.read(reference)?,
-                    ArtifactKind::Hook,
-                )
-            }]),
+            "passthrough" => place_passthrough(ctx, reference, "hooks"),
             _ => Ok(Vec::new()),
         }
     }
@@ -223,16 +214,7 @@ impl HarnessAdapter for Codex {
         let has_skills = plugin.components.iter().any(|c| c.kind() == "skill");
         let description = plugin.description.as_deref().filter(|d| !d.is_empty());
 
-        let mut manifest = Map::new();
-        manifest.insert("name".into(), plugin.name.clone().into());
-        manifest.insert("version".into(), plugin.version.clone().into());
-        manifest.insert(
-            "author".into(),
-            author(&plugin.owner.name, plugin.owner.email.as_deref()),
-        );
-        if let Some(d) = description {
-            manifest.insert("description".into(), d.into());
-        }
+        let mut manifest = manifest_header(plugin);
         // Auto-discovery covers the default layout; the explicit paths let Codex find
         // skills and MCP servers without scanning and make the bundle self-describing.
         if has_skills {
