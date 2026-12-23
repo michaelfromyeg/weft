@@ -357,9 +357,9 @@ emptied before each run. It runs with `--trust` (which Codex saves to
 since Codex leaves an untrusted project's MCP servers and hooks off. OpenCode has no
 command hooks; hook evals are UNTESTED there.
 
-A harness that fails by itself (not signed in, model unavailable, stopped after 120 s) fails
-the case, and the report gives its exit code and error message. `--json` has it as the
-case's `harnessFailure`.
+A harness that fails by itself (not signed in, model unavailable, stopped after 120 s) in
+every sample fails the case. The report gives its exit code and error message, which
+`--json` has as the case's `harnessFailure`.
 
 `fixtures/eval-probe` is a plugin whose skill, MCP server, hook, subagent and command
 each hold a value the model can only get by loading them; `weft eval fixtures/eval-probe` shows what each
