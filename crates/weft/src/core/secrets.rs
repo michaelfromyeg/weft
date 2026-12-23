@@ -31,7 +31,9 @@ pub struct SecretsResult {
 }
 
 /// Add `patterns` to `<base>/.weft/.gitignore`, keeping what it already lists: the
-/// directory also holds files a project commits (the `weft apply` ledger).
+/// directory also holds files a project commits (the `weft apply` ledger). A `*` that an
+/// older weft wrote stays too: it may be all that keeps a signing key or a secrets file
+/// out of git.
 pub fn ignore_in_weft_dir(base: &str, patterns: &[&str]) -> std::io::Result<()> {
     let ignore = path::join(&[base, ".weft", ".gitignore"]);
     let current = std::fs::read_to_string(&ignore).unwrap_or_default();
@@ -93,4 +95,22 @@ pub fn resolve_config(plugin: &Plugin, cwd: &str) -> std::io::Result<SecretsResu
         resolved,
         path: Some(file),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_older_wefts_ignore_everything_line_stays() {
+        let base = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-ignore-test-")).unwrap();
+        let ignore = path::join(&[&base, ".weft", ".gitignore"]);
+        fsx::write(&ignore, b"*\n").unwrap();
+
+        ignore_in_weft_dir(&base, &["signing.key"]).unwrap();
+
+        let text = std::fs::read_to_string(&ignore).unwrap();
+        std::fs::remove_dir_all(&base).unwrap();
+        assert_eq!(text, "*\nsigning.key\n");
+    }
 }
