@@ -2,7 +2,7 @@
 //! `remotes[]`, or a bare `command`) into the pieces every harness's run config is built
 //! from. Each adapter shapes those pieces into its own format.
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::PluginCtx;
 
@@ -53,6 +53,16 @@ pub fn remote(server: &Value) -> Option<(&Value, &str)> {
     Some((remote, url))
 }
 
+/// A remote's transport as harnesses name it: "sse", or "http" for the standard's
+/// "streamable-http".
+pub fn transport(remote: &Value) -> &'static str {
+    if remote.get("type").and_then(Value::as_str) == Some("sse") {
+        "sse"
+    } else {
+        "http"
+    }
+}
+
 /// A remote's `headers` array as a name -> value map, or `None` when it has none.
 /// A header without a value is dropped, as `JSON.stringify` drops `undefined`.
 pub fn remote_headers(remote: &Value) -> Option<Map<String, Value>> {
@@ -82,9 +92,29 @@ pub fn truthy_field<'a>(server: &'a Value, key: &str) -> Option<&'a Value> {
 /// runnable.
 pub const NO_TRANSPORT: &str = "server.json declares no runnable transport";
 
-/// Every MCP component's run config, keyed by server name. A `server.json` that doesn't
-/// read or parse is skipped (validation already reported it), as is one `run_config`
-/// returns `None` for (where the TypeScript threw inside the same `try`).
+/// How a server runs, as the `{command, args, env}` entry Claude Code, Codex and Cursor
+/// share: its first package, else its first remote (as `remote_entry` shapes it and its
+/// URL), else its bare `command`, else a command that says it has none.
+pub fn run_config(server: &Value, remote_entry: impl Fn(&Value, &str) -> Value) -> Value {
+    if let Some((command, args)) = package_command(server) {
+        return json!({ "command": command, "args": args });
+    }
+    if let Some((remote, url)) = remote(server) {
+        return remote_entry(remote, url);
+    }
+    if let Some(command) = truthy_field(server, "command") {
+        let mut config = Map::new();
+        config.insert("command".into(), command.clone());
+        for key in ["args", "env"] {
+            if let Some(value) = truthy_field(server, key) {
+                config.insert(key.into(), value.clone());
+            }
+        }
+        return Value::Object(config);
+    }
+    json!({ "command": "echo", "args": [NO_TRANSPORT] })
+}
+
 /// Warn when a server reads a Claude Code `${user_config.*}` value, which only Claude
 /// Code fills in.
 pub fn warn_user_config(ctx: &PluginCtx, servers: &Map<String, Value>, harness: &str) {
@@ -97,6 +127,9 @@ pub fn warn_user_config(ctx: &PluginCtx, servers: &Map<String, Value>, harness: 
     }
 }
 
+/// Every MCP component's run config, keyed by server name. A `server.json` that doesn't
+/// read or parse is skipped (validation already reported it), as is one `run_config`
+/// returns `None` for.
 pub fn servers(
     ctx: &PluginCtx,
     run_config: impl Fn(&Value) -> Option<Value>,
@@ -122,7 +155,6 @@ pub fn servers(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn the_server_name_drops_the_namespace() {

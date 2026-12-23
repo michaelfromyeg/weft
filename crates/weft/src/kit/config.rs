@@ -643,14 +643,8 @@ pub fn mcp_launch(server: &Value) -> Option<McpLaunch> {
                     .collect()
             })
             .unwrap_or_default();
-        // The standard's "streamable-http" is what every harness calls "http".
-        let transport = if remote.get("type").and_then(Value::as_str) == Some("sse") {
-            "sse"
-        } else {
-            "http"
-        };
         return Some(McpLaunch::Remote {
-            transport,
+            transport: super::mcp::transport(remote),
             url: crate::js::to_string(&remote["url"]),
             headers,
         });
