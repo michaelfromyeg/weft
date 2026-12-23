@@ -672,26 +672,10 @@ pub fn mcp_launch(server: &Value) -> Option<McpLaunch> {
         ),
         _ => ("npx", vec!["-y".into(), ident]),
     };
-    let mut env = Map::new();
-    for v in pkg
-        .get("environmentVariables")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
-        let value = v.get("value").or_else(|| v.get("default"));
-        if let Some(value) = value {
-            env.insert(
-                v.get("name")
-                    .map_or("undefined".into(), crate::js::to_string),
-                value.clone(),
-            );
-        }
-    }
     Some(McpLaunch::Stdio {
         command: command.into(),
         args: args.into_iter().map(Value::String).collect(),
-        env,
+        env: super::mcp::package_env(server),
     })
 }
 

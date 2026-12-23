@@ -7,7 +7,9 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::kit::mcp::{NO_TRANSPORT, package_command, remote, remote_headers, truthy_field};
+use crate::kit::mcp::{
+    NO_TRANSPORT, package_command, package_env, remote, remote_headers, truthy_field,
+};
 
 /// Always a config; the `Option` is the shape `kit::mcp::servers` takes.
 pub fn run_config(server: &Value) -> Option<Value> {
@@ -16,7 +18,12 @@ pub fn run_config(server: &Value) -> Option<Value> {
     if let Some((command, args)) = package_command(server) {
         let mut argv = vec![command];
         argv.extend(args);
-        return Some(json!({ "type": "local", "command": argv, "enabled": true }));
+        let mut config = json!({ "type": "local", "command": argv, "enabled": true });
+        let env = package_env(server);
+        if !env.is_empty() {
+            config["environment"] = Value::Object(env);
+        }
+        return Some(config);
     }
 
     if let Some((remote, url)) = remote(server) {
@@ -73,6 +80,22 @@ mod tests {
         assert_eq!(
             run_config(&json!({ "packages": [{ "registryType": "pypi", "identifier": "tool" }] })),
             Some(json!({ "type": "local", "command": ["uvx", "tool"], "enabled": true }))
+        );
+    }
+
+    #[test]
+    fn a_packages_environment_variables_are_its_environment() {
+        assert_eq!(
+            run_config(&json!({ "packages": [{
+                "identifier": "@a/b",
+                "environmentVariables": [{ "name": "PORT", "default": "80" }]
+            }] })),
+            Some(json!({
+                "type": "local",
+                "command": ["npx", "-y", "@a/b"],
+                "enabled": true,
+                "environment": { "PORT": "80" }
+            }))
         );
     }
 

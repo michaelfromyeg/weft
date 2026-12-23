@@ -43,6 +43,24 @@ pub fn package_command(server: &Value) -> Option<(String, Vec<String>)> {
     })
 }
 
+/// The environment the first package's `environmentVariables` give it: each one's
+/// `value`, else its `default`. One with neither (a secret the user sets) is left out.
+pub fn package_env(server: &Value) -> Map<String, Value> {
+    server
+        .get("packages")
+        .and_then(|packages| packages.get(0)?.get("environmentVariables")?.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|v| {
+            let name = v
+                .get("name")
+                .map_or("undefined".into(), crate::js::to_string);
+            let value = v.get("value").or_else(|| v.get("default"))?;
+            Some((name, value.clone()))
+        })
+        .collect()
+}
+
 /// The first remote and its URL, when it has one.
 pub fn remote(server: &Value) -> Option<(&Value, &str)> {
     let remote = server.get("remotes")?.get(0)?;
@@ -97,7 +115,12 @@ pub const NO_TRANSPORT: &str = "server.json declares no runnable transport";
 /// URL), else its bare `command`, else a command that says it has none.
 pub fn run_config(server: &Value, remote_entry: impl Fn(&Value, &str) -> Value) -> Value {
     if let Some((command, args)) = package_command(server) {
-        return json!({ "command": command, "args": args });
+        let mut config = json!({ "command": command, "args": args });
+        let env = package_env(server);
+        if !env.is_empty() {
+            config["env"] = Value::Object(env);
+        }
+        return config;
     }
     if let Some((remote, url)) = remote(server) {
         return remote_entry(remote, url);
@@ -195,6 +218,35 @@ mod tests {
                 "npx".to_string(),
                 vec!["-y".to_string(), "@a/b".to_string()]
             ))
+        );
+    }
+
+    #[test]
+    fn a_package_env_var_has_its_value_else_its_default() {
+        assert_eq!(
+            package_env(&json!({ "packages": [{ "environmentVariables": [
+                { "name": "MODE", "value": "ro", "default": "rw" },
+                { "name": "PORT", "default": "80" },
+                { "name": "TOKEN", "isSecret": true }
+            ] }] })),
+            json!({ "MODE": "ro", "PORT": "80" })
+                .as_object()
+                .unwrap()
+                .clone()
+        );
+    }
+
+    #[test]
+    fn a_package_runs_with_its_env_after_its_args() {
+        assert_eq!(
+            crate::json::to_js_string(&run_config(
+                &json!({ "packages": [{
+                    "identifier": "@a/b",
+                    "environmentVariables": [{ "name": "PORT", "default": "80" }]
+                }] }),
+                |_, _| Value::Null
+            )),
+            r#"{"command":"npx","args":["-y","@a/b"],"env":{"PORT":"80"}}"#
         );
     }
 
