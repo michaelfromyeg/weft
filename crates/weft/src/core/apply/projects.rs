@@ -9,7 +9,9 @@
 //! `.gitignore` (`!.agents/skills/**`), which outranks the exclude file, while a
 //! deeper `.gitignore` outranks both.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::process::{Command, Stdio};
+use std::rc::Rc;
 
 use serde_json::Value;
 
@@ -19,40 +21,87 @@ use crate::kit::config::{ConfigFormat, Owned, PlaceResult, Placement, skip};
 use crate::path;
 
 /// One working tree of a project.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug)]
 pub(super) struct Checkout {
     pub(super) root: String,
+    /// Every path git tracks here, relative to `root`.
+    tracked: BTreeSet<String>,
 }
 
-/// Every checkout of each project in `projects` (`~/` is the home directory), and a
-/// problem for each project that is on this machine but isn't a git checkout. A project
-/// that isn't here is skipped quietly: one plugin is applied on machines that have it and
-/// machines that don't.
-pub(super) fn checkouts(projects: &[String], home: &str) -> (Vec<Checkout>, Vec<String>) {
-    let mut found: Vec<Checkout> = Vec::new();
-    let mut problems = Vec::new();
-    for project in projects {
-        let dir = match project.strip_prefix("~/") {
-            Some(rest) => path::join2(home, rest),
-            None => project.clone(),
-        };
-        if !std::path::Path::new(&dir).is_dir() {
-            continue;
-        }
-        let Some(listing) = git(&dir, &["worktree", "list", "--porcelain"]) else {
-            problems.push(format!("projects: {project} isn't a git checkout"));
-            continue;
-        };
-        for root in worktrees(&listing) {
-            let checkout = Checkout {
-                root: real_location(&root),
+impl Checkout {
+    fn open(root: String) -> Self {
+        let listing = git(&root, &["ls-files", "-z"]).unwrap_or_default();
+        let tracked = listing.split_terminator('\0').map(String::from).collect();
+        Checkout { root, tracked }
+    }
+
+    /// Whether git tracks `rel`, or anything in it when it is a directory.
+    fn tracks(&self, rel: &str) -> bool {
+        let inside = format!("{rel}/");
+        self.tracked.contains(rel)
+            || self
+                .tracked
+                .range(inside.clone()..)
+                .next()
+                .is_some_and(|p| p.starts_with(&inside))
+    }
+}
+
+/// The checkouts of every project looked up in one apply. Components often share
+/// projects, so each project's git questions are asked once.
+#[derive(Default)]
+pub(super) struct ProjectCheckouts {
+    /// By project directory; none when it isn't a git checkout.
+    found: BTreeMap<String, Option<Vec<Rc<Checkout>>>>,
+}
+
+impl ProjectCheckouts {
+    /// Every checkout of each project in `projects` (`~/` is the home directory), and a
+    /// problem for each project that is on this machine but isn't a git checkout. A
+    /// project that isn't here is skipped quietly: one plugin is applied on machines that
+    /// have it and machines that don't.
+    pub(super) fn of(
+        &mut self,
+        projects: &[String],
+        home: &str,
+    ) -> (Vec<Rc<Checkout>>, Vec<String>) {
+        let mut checkouts: Vec<Rc<Checkout>> = Vec::new();
+        let mut problems = Vec::new();
+        for project in projects {
+            let dir = match project.strip_prefix("~/") {
+                Some(rest) => path::join2(home, rest),
+                None => project.clone(),
             };
-            if !found.contains(&checkout) {
-                found.push(checkout);
+            if !std::path::Path::new(&dir).is_dir() {
+                continue;
+            }
+            let found = self
+                .found
+                .entry(dir)
+                .or_insert_with_key(|dir| open_checkouts(dir));
+            let Some(found) = found else {
+                problems.push(format!("projects: {project} isn't a git checkout"));
+                continue;
+            };
+            for checkout in found {
+                if !checkouts.iter().any(|c| c.root == checkout.root) {
+                    checkouts.push(Rc::clone(checkout));
+                }
             }
         }
+        (checkouts, problems)
     }
-    (found, problems)
+}
+
+/// Every checkout of the project at `dir`, or none when it isn't a git checkout.
+fn open_checkouts(dir: &str) -> Option<Vec<Rc<Checkout>>> {
+    let listing = git(dir, &["worktree", "list", "--porcelain"])?;
+    Some(
+        worktrees(&listing)
+            .iter()
+            .map(|root| Rc::new(Checkout::open(real_location(root))))
+            .collect(),
+    )
 }
 
 /// The working trees `git worktree list --porcelain` lists that are on disk.
@@ -76,11 +125,6 @@ fn git(dir: &str, args: &[&str]) -> Option<String> {
         .ok()
         .filter(|o| o.status.success())?;
     Some(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-/// Whether git tracks `rel` in the checkout at `root`.
-fn is_tracked(root: &str, rel: &str) -> bool {
-    git(root, &["ls-files", "--error-unmatch", "--", rel]).is_some()
 }
 
 /// One adapter's project-scope placements for a component in `checkout` (`results`,
@@ -117,7 +161,7 @@ pub(super) fn place_in_checkout(
             out.push(skip(format!("{}: lands outside {}", p.path, checkout.root)));
             continue;
         }
-        if is_tracked(&checkout.root, &rel) {
+        if checkout.tracks(&rel) {
             out.push(skip(format!(
                 "{rel} is committed in {}; weft won't overwrite it",
                 checkout.root
@@ -156,7 +200,7 @@ pub(super) fn place_in_checkout(
         ];
         (gitignore, lines)
     };
-    if is_tracked(&checkout.root, &gitignore) {
+    if checkout.tracks(&gitignore) {
         out.retain(|r| !matches!(r, PlaceResult::Place(_)));
         out.push(skip(format!(
             "{gitignore} is committed in {}, so weft can't keep {ignored} out of git",
@@ -194,6 +238,7 @@ fn excluded_path(kind: &str, files: &[String]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::fsx;
 
     fn strings(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
@@ -226,6 +271,45 @@ mod tests {
         assert_eq!(
             excluded_path("agent", &files),
             Some(".claude/agents/reviewer.md".to_string())
+        );
+    }
+
+    fn checkout_tracking(paths: &[&str]) -> Checkout {
+        Checkout {
+            root: "/repo".to_string(),
+            tracked: strings(paths).into_iter().collect(),
+        }
+    }
+
+    #[test]
+    fn a_directory_with_a_committed_file_is_tracked() {
+        let checkout = checkout_tracking(&[".agents/skills/review/SKILL.md"]);
+        assert!(checkout.tracks(".agents/skills/review"));
+    }
+
+    #[test]
+    fn a_directory_beside_one_with_the_same_prefix_is_not_tracked() {
+        let checkout = checkout_tracking(&[
+            ".agents/skills/review-2/SKILL.md",
+            ".agents/skills/reviewer/SKILL.md",
+        ]);
+        assert!(!checkout.tracks(".agents/skills/review"));
+    }
+
+    #[test]
+    fn opening_a_checkout_reads_what_git_tracks() {
+        let root = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-checkout-test-")).unwrap();
+        fsx::write(&path::join2(&root, "docs/caf\u{e9} notes.md"), b"x").unwrap();
+        fsx::write(&path::join2(&root, "loose.md"), b"x").unwrap();
+        git(&root, &["init", "-q"]).unwrap();
+        git(&root, &["add", "docs"]).unwrap();
+
+        let checkout = Checkout::open(root.clone());
+
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            checkout.tracked,
+            BTreeSet::from(["docs/caf\u{e9} notes.md".to_string()])
         );
     }
 

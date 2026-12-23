@@ -171,13 +171,10 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
     let sources = source_files(&fb, &pass.resolved);
 
     // Components limited to some projects: where they go, found once for every target.
-    let project_checkouts: Vec<Option<(Vec<projects::Checkout>, Vec<String>)>> = selected
+    let mut checkouts = projects::ProjectCheckouts::default();
+    let project_checkouts: Vec<_> = selected
         .iter()
-        .map(|rc| {
-            rc.component
-                .projects()
-                .map(|p| projects::checkouts(&p, opts.home))
-        })
+        .map(|rc| rc.component.projects().map(|p| checkouts.of(&p, opts.home)))
         .collect();
 
     let mut reported_projects = std::collections::HashSet::new();
