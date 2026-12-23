@@ -10,12 +10,12 @@ use regex::Regex;
 use serde_json::{Map, Value, json};
 
 use crate::core::diagnostics::Result;
-use crate::kit::HarnessCompat;
 use crate::kit::config::{
-    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement, key,
-    passthrough_entries, place_file, place_tree, read_hook_groups, read_mcp_server, read_settings,
-    skip,
+    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
+    passthrough_entries, permission_mode, place_file, place_hook_groups, place_mcp, place_tree,
+    read_mcp_server, read_settings, rules, skip,
 };
+use crate::kit::{HarnessCompat, strings};
 use crate::schema::Component;
 
 use super::COMPAT;
@@ -59,41 +59,21 @@ fn place_markdown(ctx: &ConfigCtx, component: &Component, dir: &str) -> Result<V
     place_tree(ctx, reference, &format!("{dir}/{leaf}"))
 }
 
-fn hook_placements(ctx: &ConfigCtx, reference: &str, path: &str) -> Result<Vec<PlaceResult>> {
-    if !reference.ends_with(".json") {
-        return Ok(Vec::new());
-    }
-    Ok(read_hook_groups(ctx, reference)?
-        .into_iter()
-        .map(|(event, group)| {
-            PlaceResult::Place(Placement::element(
-                path,
-                ConfigFormat::Json,
-                key(&["hooks", &event]),
-                group,
-            ))
-        })
-        .collect())
-}
-
 /// One developer's Claude config for a project: MCP servers in Claude's own local
 /// scope (`~/.claude.json` under the project's path), hooks in
 /// `.claude/settings.local.json`, instructions in `CLAUDE.local.md`.
 fn place_local(component: &Component, ctx: &ConfigCtx) -> Result<Vec<PlaceResult>> {
     let reference = component.reference();
     match component.kind() {
-        "mcp" => {
-            let Some(server) = read_mcp_server(ctx, reference)? else {
-                return Ok(Vec::new());
-            };
-            Ok(vec![PlaceResult::Place(Placement::entry(
-                format!("{}/.claude.json", ctx.home),
-                ConfigFormat::Json,
-                key(&["projects", &ctx.base, "mcpServers", &server.name]),
-                mcp_entry(&server.launch),
-            ))])
-        }
-        "hook" => hook_placements(ctx, reference, ".claude/settings.local.json"),
+        "mcp" => place_mcp(
+            ctx,
+            reference,
+            &format!("{}/.claude.json", ctx.home),
+            ConfigFormat::Json,
+            &["projects", &ctx.base, "mcpServers"],
+            |launch| Some(mcp_entry(launch)),
+        ),
+        "hook" => place_hook_groups(ctx, reference, ".claude/settings.local.json"),
         "instructions" if component.instructions_dir().is_empty() => Ok(vec![PlaceResult::Place(
             Placement::file("CLAUDE.local.md", ctx.read(reference)?),
         )]),
@@ -156,22 +136,21 @@ impl ConfigAdapter for ClaudeConfig {
                 ])
             }
             "mcp" => {
-                let Some(server) = read_mcp_server(ctx, reference)? else {
-                    return Ok(Vec::new());
-                };
                 let file = if ctx.scope == ApplyScope::User {
                     ".claude.json"
                 } else {
                     ".mcp.json"
                 };
-                Ok(vec![PlaceResult::Place(Placement::entry(
+                place_mcp(
+                    ctx,
+                    reference,
                     file,
                     ConfigFormat::Json,
-                    key(&["mcpServers", &server.name]),
-                    mcp_entry(&server.launch),
-                ))])
+                    &["mcpServers"],
+                    |launch| Some(mcp_entry(launch)),
+                )
             }
-            "hook" => hook_placements(ctx, reference, ".claude/settings.json"),
+            "hook" => place_hook_groups(ctx, reference, ".claude/settings.json"),
             "settings" => settings(ctx, reference),
             _ => Ok(Vec::new()),
         }
@@ -230,12 +209,8 @@ fn settings(ctx: &ConfigCtx, reference: &str) -> Result<Vec<PlaceResult>> {
         PlaceResult::Place(Placement::entry(path, ConfigFormat::Json, k, value))
     };
     let mut out = Vec::new();
-    let permissions = settings.get("permissions");
-    let mode = permissions
-        .and_then(|p| p.get("mode"))
-        .and_then(Value::as_str);
     let user = ctx.scope == ApplyScope::User;
-    if let Some(mode) = mode {
+    if let Some(mode) = permission_mode(&settings) {
         if matches!(mode, "auto" | "bypass") && !user {
             out.push(skip(format!(
                 "permissions.mode {mode}: Claude Code reads {} only from user settings",
@@ -243,23 +218,18 @@ fn settings(ctx: &ConfigCtx, reference: &str) -> Result<Vec<PlaceResult>> {
             )));
         } else {
             out.push(entry(
-                key(&["permissions", "defaultMode"]),
+                strings(&["permissions", "defaultMode"]),
                 mode_name(mode).into(),
             ));
         }
     }
     for list in ["allow", "ask", "deny"] {
-        for rule in permissions
-            .and_then(|p| p.get(list))
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-        {
+        for rule in rules(&settings, list) {
             for value in claude_rules(rule) {
                 out.push(PlaceResult::Place(Placement::element(
                     path,
                     ConfigFormat::Json,
-                    key(&["permissions", list]),
+                    strings(&["permissions", list]),
                     value.into(),
                 )));
             }
@@ -270,13 +240,13 @@ fn settings(ctx: &ConfigCtx, reference: &str) -> Result<Vec<PlaceResult>> {
         .and_then(|m| m.get("claude"))
         .and_then(Value::as_str);
     if let Some(model) = model {
-        out.push(entry(key(&["model"]), model.into()));
+        out.push(entry(strings(&["model"]), model.into()));
     }
     match settings.get("effort").and_then(Value::as_str) {
         Some("max") => out.push(skip("effort max: Claude Code's highest effort level is xhigh")),
-        Some(effort) if !user => out.push(entry(key(&["effortLevel"]), effort.into())),
+        Some(effort) if !user => out.push(entry(strings(&["effortLevel"]), effort.into())),
         Some(effort) => match model {
-            Some(model) => out.push(entry(key(&["modelSettings", model, "effortLevel"]), effort.into())),
+            Some(model) => out.push(entry(strings(&["modelSettings", model, "effortLevel"]), effort.into())),
             None => out.push(skip(
                 "effort: Claude Code ignores a user-scope effortLevel for current models; set model.claude so it can go under modelSettings",
             )),
@@ -294,11 +264,11 @@ fn settings(ctx: &ConfigCtx, reference: &str) -> Result<Vec<PlaceResult>> {
                 "env {name}: Claude Code ignores it in project and local settings"
             )));
         } else {
-            out.push(entry(key(&["env", name]), value.clone()));
+            out.push(entry(strings(&["env", name]), value.clone()));
         }
     }
     if settings.get("attribution") == Some(&Value::Bool(false)) {
-        out.push(entry(key(&["attribution"]), false.into()));
+        out.push(entry(strings(&["attribution"]), false.into()));
     }
     out.extend(passthrough_entries(
         path,
@@ -355,7 +325,7 @@ impl ConfigAdapter for ClaudeDesktopConfig {
         Ok(vec![PlaceResult::Place(Placement::entry(
             path,
             ConfigFormat::Json,
-            key(&["mcpServers", &server.name]),
+            strings(&["mcpServers", &server.name]),
             Value::Object(value),
         ))])
     }

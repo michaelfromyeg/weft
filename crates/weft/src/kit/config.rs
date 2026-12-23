@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use crate::core::diagnostics::{Error, Result};
 use crate::core::loader::FetchedPlugin;
-use crate::kit::HarnessCompat;
+use crate::kit::{HarnessCompat, strings};
 use crate::path;
 use crate::schema::{Component, Plugin, defs};
 
@@ -153,11 +153,6 @@ pub enum PlaceResult {
 
 pub fn skip(reason: impl Into<String>) -> PlaceResult {
     PlaceResult::Skip(reason.into())
-}
-
-/// Key paths are written as string lists everywhere; this builds one.
-pub fn key(parts: &[&str]) -> Vec<String> {
-    parts.iter().map(|s| s.to_string()).collect()
 }
 
 /// A plugin file, as `ConfigCtx::files` lists it.
@@ -362,6 +357,69 @@ pub fn place_file(ctx: &ConfigCtx, reference: &str, dest: &str) -> Result<PlaceR
             executable,
         },
     )))
+}
+
+/// A single Markdown file placed as `<dir>/<leaf>.md`; anything else has no place.
+pub fn place_markdown_file(
+    ctx: &ConfigCtx,
+    component: &Component,
+    dir: &str,
+) -> Result<Vec<PlaceResult>> {
+    let reference = component.reference();
+    let files = ctx.files(reference)?;
+    if !(files.len() == 1 && files[0].rel.ends_with(".md")) {
+        return Ok(Vec::new());
+    }
+    Ok(vec![place_file(
+        ctx,
+        reference,
+        &format!("{dir}/{}.md", component.leaf_name()),
+    )?])
+}
+
+/// An MCP server as one entry of the config file at `path`, under `prefix` and the
+/// server's name. No place when its server.json declares no way to launch it, or
+/// `render` has no form for that way.
+pub fn place_mcp(
+    ctx: &ConfigCtx,
+    reference: &str,
+    path: &str,
+    format: ConfigFormat,
+    prefix: &[&str],
+    render: impl Fn(&McpLaunch) -> Option<Value>,
+) -> Result<Vec<PlaceResult>> {
+    let Some(server) = read_mcp_server(ctx, reference)? else {
+        return Ok(Vec::new());
+    };
+    let Some(value) = render(&server.launch) else {
+        return Ok(Vec::new());
+    };
+    let key = [prefix, &[&server.name]].concat();
+    Ok(vec![PlaceResult::Place(Placement::entry(
+        path,
+        format,
+        strings(&key),
+        value,
+    ))])
+}
+
+/// A canonical hooks file's groups, each appended as it is to its event's list under
+/// `hooks` in the JSON config file at `path`. A hook script has no place of its own.
+pub fn place_hook_groups(ctx: &ConfigCtx, reference: &str, path: &str) -> Result<Vec<PlaceResult>> {
+    if !reference.ends_with(".json") {
+        return Ok(Vec::new());
+    }
+    Ok(read_hook_groups(ctx, reference)?
+        .into_iter()
+        .map(|(event, group)| {
+            PlaceResult::Place(Placement::element(
+                path,
+                ConfigFormat::Json,
+                strings(&["hooks", &event]),
+                group,
+            ))
+        })
+        .collect())
 }
 
 /// Instructions for a harness that reads AGENTS.md: `user_path` at the user scope,

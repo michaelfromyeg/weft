@@ -86,7 +86,8 @@ pub trait ConfigAdapter: Sync {
 
 `place` returns placements (a whole file, a link to a plugin file, one owned key in a
 shared config file, or one owned element of an array there) and skips with a reason for
-what the harness can't express faithfully. Core owns everything else: the ledger,
+what the harness can't express faithfully. `kit/config.rs` has the placements most
+harnesses share: `place_tree`, `place_agents_md`, `place_mcp`, `place_hook_groups`. Core owns everything else: the ledger,
 removal of what a plugin no longer declares, edits the user made since, backups, and
 editing JSON, TOML and YAML in place without touching the rest of the file. Return
 nothing for a kind the harness has no place for. `adapters/claude/config.rs` is the

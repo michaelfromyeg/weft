@@ -4,13 +4,13 @@
 use serde_json::{Map, Value, json};
 
 use crate::core::diagnostics::Result;
-use crate::kit::HarnessCompat;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, key, passthrough_entries, permission_mode, place_agents_md, place_file,
-    place_in_ignored_project_files, place_tree, read_mcp_server, read_settings, rules, skip,
-    unsupported_env_and_attribution,
+    entries_for, passthrough_entries, permission_mode, place_agents_md,
+    place_in_ignored_project_files, place_markdown_file, place_mcp, place_tree, read_settings,
+    rules, skip, unsupported_env_and_attribution,
 };
+use crate::kit::{HarnessCompat, strings};
 use crate::schema::Component;
 
 /// Formats checked against pi 1.8.0's docs.
@@ -28,43 +28,6 @@ pub static OMP_COMPAT: HarnessCompat = HarnessCompat {
     range: ">=19.0.0 <20.0.0",
     marketplace: None,
 };
-
-/// A single Markdown file placed as `<dir>/<leaf>.md`; anything else has no place.
-fn place_markdown_file(
-    ctx: &ConfigCtx,
-    component: &Component,
-    dir: &str,
-) -> Result<Vec<PlaceResult>> {
-    let reference = component.reference();
-    let files = ctx.files(reference)?;
-    if !(files.len() == 1 && files[0].rel.ends_with(".md")) {
-        return Ok(Vec::new());
-    }
-    Ok(vec![place_file(
-        ctx,
-        reference,
-        &format!("{dir}/{}.md", component.leaf_name()),
-    )?])
-}
-
-fn mcp_entry(
-    ctx: &ConfigCtx,
-    reference: &str,
-    file: &str,
-    render: fn(&McpLaunch) -> Option<Value>,
-) -> Result<Option<Placement>> {
-    let Some(server) = read_mcp_server(ctx, reference)? else {
-        return Ok(None);
-    };
-    Ok(render(&server.launch).map(|value| {
-        Placement::entry(
-            file,
-            ConfigFormat::Json,
-            key(&["mcpServers", &server.name]),
-            value,
-        )
-    }))
-}
 
 /// A stdio server's `command`, `args` and (non-empty) `env`, as both pi and omp take it.
 fn stdio_entry(command: &str, args: &[Value], env: &Map<String, Value>) -> Map<String, Value> {
@@ -155,17 +118,21 @@ impl ConfigAdapter for PiConfig {
             "command" => place_markdown_file(ctx, component, &format!("{root}/prompts")),
             "instructions" => place_agents_md(component, ctx, &format!("{root}/AGENTS.md")),
             "mcp" => {
-                let entry = mcp_entry(ctx, reference, &format!("{root}/mcp.json"), pi_mcp_entry)?;
-                // Built-in MCP support (and mcp.json) arrived in pi 0.99.0.
-                Ok(entry
-                    .map(|p| {
-                        PlaceResult::Place(Placement {
-                            min_version: Some("0.99.0".into()),
-                            ..p
-                        })
-                    })
-                    .into_iter()
-                    .collect())
+                let mut placed = place_mcp(
+                    ctx,
+                    reference,
+                    &format!("{root}/mcp.json"),
+                    ConfigFormat::Json,
+                    &["mcpServers"],
+                    pi_mcp_entry,
+                )?;
+                for result in &mut placed {
+                    if let PlaceResult::Place(p) = result {
+                        // Built-in MCP support (and mcp.json) arrived in pi 0.99.0.
+                        p.min_version = Some("0.99.0".into());
+                    }
+                }
+                Ok(placed)
             }
             "settings" => Ok(pi_settings(&read_settings(ctx, reference)?, root)),
             _ => Ok(Vec::new()),
@@ -212,11 +179,13 @@ impl ConfigAdapter for OmpConfig {
             "agent" => place_markdown_file(ctx, component, &format!("{root}/agents")),
             "command" => place_markdown_file(ctx, component, &format!("{root}/commands")),
             "instructions" => place_agents_md(component, ctx, &format!("{root}/AGENTS.md")),
-            "mcp" => Ok(
-                mcp_entry(ctx, reference, &format!("{root}/mcp.json"), omp_mcp_entry)?
-                    .map(PlaceResult::Place)
-                    .into_iter()
-                    .collect(),
+            "mcp" => place_mcp(
+                ctx,
+                reference,
+                &format!("{root}/mcp.json"),
+                ConfigFormat::Json,
+                &["mcpServers"],
+                omp_mcp_entry,
             ),
             "settings" => Ok(omp_settings(&read_settings(ctx, reference)?, root)),
             _ => Ok(Vec::new()),
@@ -310,7 +279,7 @@ fn omp_settings(settings: &Value, root: &str) -> Vec<PlaceResult> {
             Some(value) => out.push(PlaceResult::Place(Placement::entry(
                 &path,
                 yaml,
-                key(&["tools", "approvalMode"]),
+                strings(&["tools", "approvalMode"]),
                 value.into(),
             ))),
             None => out.push(skip(format!(
@@ -329,7 +298,7 @@ fn omp_settings(settings: &Value, root: &str) -> Vec<PlaceResult> {
         out.push(PlaceResult::Place(Placement::entry(
             &path,
             yaml,
-            key(&["modelRoles", "default"]),
+            strings(&["modelRoles", "default"]),
             model.clone(),
         )));
     }
@@ -369,7 +338,7 @@ fn omp_rule(path: &str, list: &str, rule: &Value) -> Vec<PlaceResult> {
                 PlaceResult::Place(Placement::element(
                     path,
                     ConfigFormat::Yaml,
-                    key(&["bash", "patterns"]),
+                    strings(&["bash", "patterns"]),
                     json!({ "match": m, "approval": approval }),
                 ))
             })
@@ -384,7 +353,7 @@ fn omp_rule(path: &str, list: &str, rule: &Value) -> Vec<PlaceResult> {
         return vec![PlaceResult::Place(Placement::entry(
             path,
             ConfigFormat::Yaml,
-            key(&["tools", "approval", &format!("mcp__{server}_{tool}")]),
+            strings(&["tools", "approval", &format!("mcp__{server}_{tool}")]),
             approval.into(),
         ))];
     }
@@ -433,13 +402,13 @@ mod tests {
                 PlaceResult::Place(Placement::entry(
                     ".pi/settings.json",
                     ConfigFormat::Json,
-                    key(&["defaultProvider"]),
+                    strings(&["defaultProvider"]),
                     json!("openrouter"),
                 )),
                 PlaceResult::Place(Placement::entry(
                     ".pi/settings.json",
                     ConfigFormat::Json,
-                    key(&["defaultModel"]),
+                    strings(&["defaultModel"]),
                     json!("anthropic/claude"),
                 )),
             ]
@@ -473,13 +442,13 @@ mod tests {
                 PlaceResult::Place(Placement::element(
                     ".omp/config.yml",
                     ConfigFormat::Yaml,
-                    key(&["bash", "patterns"]),
+                    strings(&["bash", "patterns"]),
                     json!({ "match": "git push", "approval": "prompt" }),
                 )),
                 PlaceResult::Place(Placement::element(
                     ".omp/config.yml",
                     ConfigFormat::Yaml,
-                    key(&["bash", "patterns"]),
+                    strings(&["bash", "patterns"]),
                     json!({ "match": "git push *", "approval": "prompt" }),
                 )),
             ]
@@ -499,7 +468,7 @@ mod tests {
             vec![PlaceResult::Place(Placement::entry(
                 ".omp/config.yml",
                 ConfigFormat::Yaml,
-                key(&["tools", "approval", "mcp__github_delete_repo"]),
+                strings(&["tools", "approval", "mcp__github_delete_repo"]),
                 json!("deny"),
             ))]
         );

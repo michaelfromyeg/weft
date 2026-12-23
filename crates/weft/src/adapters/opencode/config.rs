@@ -14,13 +14,13 @@ use serde_json::{Map, Value};
 
 use super::COMPAT;
 use crate::core::diagnostics::{Error, Result};
-use crate::kit::HarnessCompat;
 use crate::kit::config::{
-    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement, key,
+    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
     passthrough_entries, permission_mode, place_agents_md, place_in_ignored_project_files,
-    place_tree, read_mcp_server, read_settings, rules, skip, unsupported_env_and_attribution,
+    place_mcp, place_tree, read_settings, rules, skip, unsupported_env_and_attribution,
 };
 use crate::kit::frontmatter;
+use crate::kit::{HarnessCompat, strings};
 use crate::schema::Component;
 
 /// OpenCode's `mcp` entry for a server: the whole argv as `command`, env as
@@ -144,7 +144,7 @@ fn opencode_settings(settings: &Value, file: &str) -> Vec<PlaceResult> {
         out.push(PlaceResult::Place(Placement::entry(
             file,
             ConfigFormat::Json,
-            key(&["permission"]),
+            strings(&["permission"]),
             Value::Object(permission),
         )));
     }
@@ -156,7 +156,7 @@ fn opencode_settings(settings: &Value, file: &str) -> Vec<PlaceResult> {
         Some(model) if model.contains('/') => out.push(PlaceResult::Place(Placement::entry(
             file,
             ConfigFormat::Json,
-            key(&["model"]),
+            strings(&["model"]),
             model.into(),
         ))),
         Some(model) if !model.is_empty() => out.push(skip(format!(
@@ -250,19 +250,18 @@ impl ConfigAdapter for OpencodeConfig {
             }
             "instructions" => place_agents_md(component, ctx, ".config/opencode/AGENTS.md"),
             "mcp" => {
-                let Some(server) = read_mcp_server(ctx, reference)? else {
-                    return Ok(Vec::new());
-                };
                 let file = match ctx.scope {
                     ApplyScope::User => ".config/opencode/opencode.json",
                     _ => "opencode.json",
                 };
-                Ok(vec![PlaceResult::Place(Placement::entry(
+                place_mcp(
+                    ctx,
+                    reference,
                     file,
                     ConfigFormat::Json,
-                    key(&["mcp", &server.name]),
-                    opencode_mcp_entry(&server.launch),
-                ))])
+                    &["mcp"],
+                    |launch| Some(opencode_mcp_entry(launch)),
+                )
             }
             "hook" => Ok(vec![skip(
                 "OpenCode has no command hooks (its plugins are JavaScript modules)",

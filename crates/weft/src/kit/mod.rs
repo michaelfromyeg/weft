@@ -74,7 +74,7 @@ pub fn insert_opt(map: &mut Map<String, Value>, key: &str, value: Option<&str>) 
     }
 }
 
-/// Owned strings, for marketplace CLI argument lists.
+/// Owned strings, for CLI argument lists and config key paths.
 pub fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| s.to_string()).collect()
 }
