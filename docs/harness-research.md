@@ -194,7 +194,9 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   Agent events: sessionStart/End, preToolUse, postToolUse, postToolUseFailure,
   subagentStart/Stop, before/afterShellExecution, before/afterMCPExecution,
   beforeReadFile, afterFileEdit, beforeSubmitPrompt, preCompact, stop,
-  afterAgentResponse/Thought. No Notification or PermissionRequest.
+  afterAgentResponse/Thought. No Notification or PermissionRequest. A matcher filters by
+  tool on preToolUse, postToolUse and postToolUseFailure, and by subagent type
+  (`generalPurpose`, `explore`, `shell`) on subagentStart and subagentStop.
 
 ## GitHub Copilot CLI (`@github/copilot`) — confidence: high
 
