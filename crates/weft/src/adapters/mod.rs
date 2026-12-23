@@ -69,3 +69,19 @@ pub fn config_adapters() -> Vec<Box<dyn crate::kit::config::ConfigAdapter>> {
         Box::new(antigravity::config::AntigravityConfig),
     ]
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+    use crate::schema::TARGETS;
+
+    #[test]
+    fn the_adapters_cover_exactly_the_schemas_targets() {
+        let mut adapted = BTreeSet::from_iter(registry().targets());
+        adapted.extend(config_adapters().iter().map(|a| a.target()));
+
+        assert_eq!(adapted, BTreeSet::from_iter(TARGETS.iter().copied()));
+    }
+}

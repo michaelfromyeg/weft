@@ -106,7 +106,8 @@ honestly rather than faking a pass.
 
 Add the adapter to `adapters::registry()` (build) or `adapters::config_adapters()`
 (apply) in `crates/weft/src/adapters/mod.rs`. The order there is the order targets are
-compiled and reported.
+compiled and reported. Add a new target to `TARGETS` in `crates/weft/src/schema/defs.rs`
+too; a test checks that the two agree.
 
 ## Testing it
 
