@@ -137,7 +137,6 @@ pub fn resolve_dependencies(fb: FetchedPlugin) -> Result<(FetchedPlugin, Vec<Dep
     Ok((
         FetchedPlugin {
             plugin,
-            manifest_path: path::join2(&merged, "weft.yaml"),
             root: merged,
         },
         nodes.into_iter().map(|n| n.record).collect(),

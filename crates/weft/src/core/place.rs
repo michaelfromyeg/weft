@@ -3,7 +3,7 @@
 
 use crate::core::compile::{CompileResult, TargetOutput, synth_marketplace};
 use crate::core::fsx;
-use crate::kit::{ArtifactKind, HarnessAdapter, ResolvedMarketplace};
+use crate::kit::{HarnessAdapter, ResolvedMarketplace};
 use crate::path;
 
 /// sha256 of compiled output, hex.
@@ -23,7 +23,6 @@ pub struct PlannedWrite {
     pub rel_path: String,
     pub abs: String,
     pub hash: String,
-    pub kind: ArtifactKind,
     pub contents: Vec<u8>,
     pub executable: bool,
 }
@@ -51,7 +50,6 @@ pub fn plan_plugin_artifacts(
                 abs: path::join2(base, &rel),
                 rel_path: rel,
                 hash: sha256(&t.artifact.contents),
-                kind: t.artifact.kind,
                 contents: std::mem::take(&mut t.artifact.contents),
                 executable: t.artifact.executable,
             }
@@ -73,7 +71,6 @@ pub fn plan_catalog(
             abs: path::join2(base, &a.rel_path),
             hash: sha256(&a.contents),
             rel_path: a.rel_path,
-            kind: a.kind,
             contents: a.contents,
             executable: a.executable,
         })

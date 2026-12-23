@@ -57,7 +57,6 @@ pub struct PublishResult {
     /// Static validation passed and no tested harness failed its evals.
     pub ok: bool,
     pub valid: bool,
-    pub eval_failed: bool,
     pub badges: Vec<&'static str>,
     pub harness_coverage: Vec<String>,
     pub diagnostics: Vec<Diagnostic>,
@@ -101,7 +100,6 @@ pub fn publish_check(
         version: fb.plugin.version,
         ok: valid && !eval_failed,
         valid,
-        eval_failed,
         badges,
         harness_coverage,
         diagnostics: pass.diagnostics.items,
