@@ -6,12 +6,11 @@ use serde_json::{Map, Value, json};
 use crate::core::diagnostics::Result;
 use crate::core::fsx;
 use crate::js;
+use crate::kit::ArtifactKind;
 use crate::kit::import::{
     Components, ImportOptions, ImportResult, description, dir_name, header_list, marketplace,
-    npx_package, owner, plugin_source, read_file, read_json, scalar_string, server_base,
-    subdirs_with,
+    npx_package, owner, plugin_source, read_json, scalar_string, server_base, subdirs_with,
 };
-use crate::kit::{Artifact, ArtifactKind};
 use crate::path;
 
 /// Split a command line on whitespace, keeping a '...' or "..." run together.
@@ -104,18 +103,8 @@ fn import_plugin(dir: &str, namespace: &str) -> Result<ImportResult> {
     // Prefer the verbatim mcp/<leaf>/server.json copies the adapter wrote; only without
     // them is server.json reconstructed from opencode.json's mcp block.
     let config = read_json(&path::join2(dir, "opencode.json"));
-    let mcp_dir = path::join2(dir, "mcp");
-    let verbatim = subdirs_with(&mcp_dir, "server.json")?;
-    if !verbatim.is_empty() {
-        for leaf in verbatim {
-            let contents = read_file(&path::join(&[&mcp_dir, &leaf, "server.json"]))?;
-            let file = Artifact::new(
-                format!("mcp/{leaf}/server.json"),
-                contents,
-                ArtifactKind::Mcp,
-            );
-            parts.add_mcp(&leaf, vec![file]);
-        }
+    if !subdirs_with(&path::join2(dir, "mcp"), "server.json")?.is_empty() {
+        parts.add_verbatim_mcp(dir)?;
     } else {
         let servers = match js::prop(config.as_ref(), "mcp") {
             Some(Value::Object(servers)) => servers.clone(),
