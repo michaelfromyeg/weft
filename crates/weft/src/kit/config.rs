@@ -407,7 +407,7 @@ pub fn place_hook_groups(ctx: &ConfigCtx, reference: &str, path: &str) -> Result
     if !reference.ends_with(".json") {
         return Ok(Vec::new());
     }
-    Ok(read_hook_groups(ctx, reference)?
+    Ok(read_hook_groups(ctx, reference, "")?
         .into_iter()
         .map(|(event, group)| place_hook_group(path, &event, group))
         .collect())
@@ -550,6 +550,13 @@ pub fn passthrough_entries(
     out
 }
 
+/// True when another target in this apply also places `component`, among `others`.
+pub fn placed_by_another_target(component: &Component, ctx: &ConfigCtx, others: &[&str]) -> bool {
+    others
+        .iter()
+        .any(|t| ctx.targets.iter().any(|c| c == t) && component.is_for(t))
+}
+
 /// How to launch an MCP server, independent of any harness.
 #[derive(Debug, Clone, PartialEq)]
 pub enum McpLaunch {
@@ -587,7 +594,7 @@ pub fn read_mcp_server(ctx: &ConfigCtx, reference: &str) -> Result<Option<McpSer
         Some(i) => raw[i + 1..].to_string(),
         None => raw,
     };
-    let root = applied_plugin_root(ctx);
+    let root = applied_plugin_root(ctx, "");
     let launch = mcp_launch(&server).map(|launch| match launch {
         // A server in the plugin is reached the way applied hooks reach their files.
         McpLaunch::Stdio {
@@ -683,14 +690,19 @@ pub fn mcp_launch(server: &Value) -> Option<McpLaunch> {
     })
 }
 
-/// A canonical hooks.json component as `(event, group)` pairs, in file order.
-pub fn read_hook_groups(ctx: &ConfigCtx, reference: &str) -> Result<Vec<(String, Value)>> {
+/// A canonical hooks.json component as `(event, group)` pairs, in file order. `run_from`
+/// is the directory of the project the harness runs hooks in ("" for the project itself).
+pub fn read_hook_groups(
+    ctx: &ConfigCtx,
+    reference: &str,
+    run_from: &str,
+) -> Result<Vec<(String, Value)>> {
     let text = ctx.read_string(reference)?;
     let raw: Value = crate::json::parse(&text).map_err(|e| Error::msg(e.to_string()))?;
     let file = defs::HOOKS_FILE
         .parse(&raw)
         .map_err(|_| Error::msg(format!("{reference}: not a valid hooks file")))?;
-    let root = applied_plugin_root(ctx);
+    let root = applied_plugin_root(ctx, run_from);
     let mut out = Vec::new();
     if let Some(hooks) = file.get("hooks").and_then(Value::as_object) {
         for (event, groups) in hooks {
@@ -704,16 +716,20 @@ pub fn read_hook_groups(ctx: &ConfigCtx, reference: &str) -> Result<Vec<(String,
 
 /// Where applied hooks and MCP servers reach the plugin's files. A harness sets
 /// ${CLAUDE_PLUGIN_ROOT} only for a plugin it installed; applied config runs the files
-/// where the plugin lives: relative to the project in a project's committed config (which can't hold a
-/// machine's paths), by absolute path otherwise.
-fn applied_plugin_root(ctx: &ConfigCtx) -> String {
+/// where the plugin lives: relative to `run_from` in the project in a project's committed
+/// config (which can't hold a machine's paths), by absolute path otherwise.
+fn applied_plugin_root(ctx: &ConfigCtx, run_from: &str) -> String {
     let root = path::resolve(&[&crate::path::cwd(), &ctx.fb.root]);
     if ctx.scope != ApplyScope::Project {
         return root;
     }
-    match path::relative(&ctx.base, &root) {
+    let in_project = path::relative(&ctx.base, &root);
+    if in_project == ".." || in_project.starts_with("../") || path::is_absolute(&in_project) {
+        return root;
+    }
+    match path::relative(&path::join2(&ctx.base, run_from), &root) {
         rel if rel.is_empty() => ".".into(),
-        rel if rel == ".." || rel.starts_with("../") || path::is_absolute(&rel) => root,
+        rel if rel == ".." || rel.starts_with("../") => rel,
         rel => format!("./{rel}"),
     }
 }

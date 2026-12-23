@@ -20,12 +20,13 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
+use crate::adapters::SHARED_SKILLS_TARGETS;
 use crate::core::diagnostics::Result;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, Owned, PlaceResult, Placement,
     entries_for, passthrough_entries, permission_mode, place_agents_md,
-    place_in_ignored_project_files, place_markdown_file, place_mcp, place_tree, read_hook_groups,
-    read_settings, rules, skip,
+    place_in_ignored_project_files, place_markdown_file, place_mcp, place_tree,
+    placed_by_another_target, read_hook_groups, read_settings, rules, skip,
 };
 use crate::kit::strings;
 use crate::schema::Component;
@@ -177,14 +178,6 @@ pub fn cursor_mcp_entry(launch: &McpLaunch) -> Value {
     Value::Object(entry)
 }
 
-/// True when another target in this apply places `component` somewhere Cursor also
-/// reads.
-fn placed_by_another_target(component: &Component, ctx: &ConfigCtx, others: &[&str]) -> bool {
-    others
-        .iter()
-        .any(|t| ctx.targets.iter().any(|c| c == t) && component.is_for(t))
-}
-
 pub struct CursorConfig;
 
 impl ConfigAdapter for CursorConfig {
@@ -211,7 +204,9 @@ impl ConfigAdapter for CursorConfig {
         let leaf = component.leaf_name();
         match component.kind() {
             "skill" => {
-                if placed_by_another_target(component, ctx, &["claude", "codex", "pi"]) {
+                if placed_by_another_target(component, ctx, &["claude"])
+                    || placed_by_another_target(component, ctx, SHARED_SKILLS_TARGETS)
+                {
                     return Ok(Vec::new());
                 }
                 place_tree(ctx, reference, &format!(".agents/skills/{leaf}"))
@@ -261,7 +256,7 @@ impl ConfigAdapter for CursorConfig {
                         shared: true,
                     },
                 ))];
-                for (event, group) in read_hook_groups(ctx, reference)? {
+                for (event, group) in read_hook_groups(ctx, reference, "")? {
                     let Some(cursor_event) = cursor_event(&event) else {
                         continue;
                     };
