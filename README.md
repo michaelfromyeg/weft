@@ -70,7 +70,8 @@ harnesses signed in (Dec 2026).
 
 1. Codex removed custom commands in 0.118.
 2. OpenCode has no command hooks; its plugins are JavaScript modules.
-3. With OpenCode 1. `weft eval` now needs OpenCode 2, which can't run a command headlessly.
+3. OpenCode 1 passed. `weft eval` now needs OpenCode 2, which can't run a command
+   headlessly, so this case reports UNTESTED there.
 
 Each run loads only the component under test, without touching the harness's config:
 `--plugin-dir` for Claude Code, Cursor and Copilot, `OPENCODE_CONFIG_DIR` for OpenCode,
