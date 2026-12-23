@@ -8,9 +8,9 @@ use serde_json::{Map, Value, json};
 
 use crate::core::diagnostics::Result;
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths,
-    MarketplaceSupport, PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir,
-    copy_file_or_dir, hooks_file, json_file, place_hook,
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, MarketplaceSupport,
+    PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir, copy_file_or_dir,
+    hooks_file, json_file, place_hook,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -118,17 +118,6 @@ impl HarnessAdapter for Cursor {
 
     fn harness(&self) -> Option<&HarnessCompat> {
         Some(&self.compat)
-    }
-
-    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths {
-        let root = match scope {
-            Scope::User => path::join2(&crate::core::home(), ".cursor"),
-            Scope::Project => path::join2(cwd, ".cursor"),
-        };
-        InstallPaths {
-            plugins: path::join2(&root, "plugins"),
-            root,
-        }
     }
 
     /// Cursor loads a user's local plugins from ~/.cursor/plugins/local/<plugin>

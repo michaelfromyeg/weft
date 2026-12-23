@@ -103,13 +103,6 @@ pub fn dot_relative(source: &str) -> String {
     }
 }
 
-/// Install directories for one harness at one scope.
-#[derive(Debug, Clone, PartialEq)]
-pub struct InstallPaths {
-    pub root: String,
-    pub plugins: String,
-}
-
 /// How `weft install` puts a plugin where a harness loads it.
 pub enum InstallMethod {
     /// Copy its files under `plugins` (one directory per plugin, unless the adapter is
@@ -356,14 +349,8 @@ pub trait HarnessAdapter: Sync {
     fn flat(&self) -> bool {
         false
     }
-    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths;
-    /// How `weft install` installs a plugin for this harness at `scope`: by default,
-    /// its files placed where `detect` says the harness reads plugins.
-    fn install_method(&self, scope: Scope, cwd: &str) -> InstallMethod {
-        InstallMethod::Place {
-            plugins: self.detect(scope, cwd).plugins,
-        }
-    }
+    /// How `weft install` installs a plugin for this harness at `scope`.
+    fn install_method(&self, scope: Scope, cwd: &str) -> InstallMethod;
     /// One component's native artifacts.
     fn transform(&self, component: &Component, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
     /// The plugin-level manifest(s), e.g. Claude's `plugin.json`.

@@ -63,11 +63,14 @@ pub trait HarnessAdapter: Sync {
     fn version(&self) -> &'static str;         // adapter version (versioning axis 3)
     fn target_schema(&self) -> &'static str;   // the harness manifest schema it emits
     fn harness(&self) -> Option<&HarnessCompat>; // harness CLI + supported range (axis 4)
-    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths;
+    fn flat(&self) -> bool;                    // no plugins/<name>/ directory
     fn install_method(&self, scope: Scope, cwd: &str) -> InstallMethod; // CLI, place, or unsupported
     fn transform(&self, component: &Component, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
     fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
     fn emit_catalog(&self, marketplace: &ResolvedMarketplace) -> Vec<Artifact>;
+    fn native_entry(&self, entry: &Value, version: Option<&str>, warn: &mut dyn FnMut(String))
+        -> Option<Value>;                      // a `native` marketplace entry, as listed
+    fn importer(&self) -> Option<Importer>;    // `weft import` from this harness
 }
 ```
 
@@ -98,4 +101,4 @@ update` re-resolves, recompiles, diffs hashes, and re-places only what changed.
 - Standards as inputs. `SKILL.md` and `server.json` are stored verbatim in the plugin;
   the adapter is the only place that knows a harness's shape.
 - Deep modules. `compile` does a lot behind a small interface; adapters hide a harness's
-  full manifest complexity behind four methods.
+  full manifest complexity behind one trait.

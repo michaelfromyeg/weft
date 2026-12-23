@@ -8,9 +8,9 @@ use serde_json::{Map, Value, json};
 
 use crate::core::diagnostics::Result;
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths,
-    MarketplaceSupport, PluginCli, PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin,
-    copy_dir, dot_relative, hooks_file, json_file, place_hook, strings,
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, MarketplaceSupport,
+    PluginCli, PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir,
+    dot_relative, hooks_file, json_file, place_hook, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -158,20 +158,6 @@ impl HarnessAdapter for Copilot {
 
     fn harness(&self) -> Option<&HarnessCompat> {
         Some(&self.compat)
-    }
-
-    /// Copilot keys its config dir off `COPILOT_HOME` (default `~/.copilot`) and has no
-    /// documented project scope; `<cwd>/.copilot` is a best-effort guess.
-    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths {
-        let root = match scope {
-            Scope::User => std::env::var("COPILOT_HOME")
-                .unwrap_or_else(|_| path::join2(&crate::core::home(), ".copilot")),
-            Scope::Project => path::join2(cwd, ".copilot"),
-        };
-        InstallPaths {
-            plugins: path::join2(&root, "installed-plugins"),
-            root,
-        }
     }
 
     /// Copilot installs from a local marketplace through its CLI, for the user only,

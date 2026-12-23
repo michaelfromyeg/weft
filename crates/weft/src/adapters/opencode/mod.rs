@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::core::diagnostics::Result;
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths, PluginCtx,
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, PluginCtx,
     ResolvedMarketplace, Scope, catalog_plugin, copy_dir, copy_file_or_dir, dot_relative,
     insert_opt, json_file,
 };
@@ -59,19 +59,6 @@ impl HarnessAdapter for Opencode {
 
     fn harness(&self) -> Option<&HarnessCompat> {
         Some(&self.compat)
-    }
-
-    /// User config lives under XDG `~/.config/opencode`, project config under
-    /// `<cwd>/.opencode`.
-    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths {
-        let root = match scope {
-            Scope::User => path::join2(&crate::core::home(), ".config/opencode"),
-            Scope::Project => path::join2(cwd, ".opencode"),
-        };
-        InstallPaths {
-            plugins: path::join2(&root, "plugins"),
-            root,
-        }
     }
 
     /// OpenCode has no plugins to install into: `weft apply` writes a plugin into its
