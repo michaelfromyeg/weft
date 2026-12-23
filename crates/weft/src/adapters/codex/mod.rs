@@ -13,9 +13,9 @@ use serde_json::{Map, Value, json};
 use crate::core::diagnostics::Result;
 use crate::kit::frontmatter::{self, Frontmatter};
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths,
-    MarketplaceSupport, PluginCli, PluginCtx, ResolvedMarketplace, Scope, author, canonical_events,
-    copy_dir, copy_file_or_dir, hooks_file, json_file, place_hook, strings,
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, MarketplaceSupport,
+    PluginCli, PluginCtx, ResolvedMarketplace, Scope, author, canonical_events, copy_dir,
+    copy_file_or_dir, hooks_file, json_file, place_hook, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -138,17 +138,6 @@ impl HarnessAdapter for Codex {
 
     fn harness(&self) -> Option<&HarnessCompat> {
         Some(&self.compat)
-    }
-
-    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths {
-        let root = match scope {
-            Scope::User => path::join2(&crate::core::home(), ".codex"),
-            Scope::Project => path::join2(cwd, ".codex"),
-        };
-        InstallPaths {
-            plugins: path::join2(&root, "plugins"),
-            root,
-        }
     }
 
     /// Codex installs from a local marketplace through its CLI, for the user only, and

@@ -8,10 +8,10 @@ use serde_json::{Map, Value};
 
 use crate::core::diagnostics::Result;
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths,
-    MarketplaceSupport, PluginCli, PluginCtx, ResolvedMarketplace, Scope, author, canonical_events,
-    catalog_plugin, copy_dir, copy_file_or_dir, dot_relative, hooks_file, insert_opt, json_file,
-    place_hook, strings,
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, MarketplaceSupport,
+    PluginCli, PluginCtx, ResolvedMarketplace, Scope, author, canonical_events, catalog_plugin,
+    copy_dir, copy_file_or_dir, dot_relative, hooks_file, insert_opt, json_file, place_hook,
+    strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -70,17 +70,6 @@ impl HarnessAdapter for Claude {
 
     fn harness(&self) -> Option<&HarnessCompat> {
         Some(&self.compat)
-    }
-
-    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths {
-        let root = match scope {
-            Scope::User => path::join2(&crate::core::home(), ".claude"),
-            Scope::Project => path::join2(cwd, ".claude"),
-        };
-        InstallPaths {
-            plugins: path::join2(&root, "plugins"),
-            root,
-        }
     }
 
     /// Claude Code installs from a local marketplace through its CLI, at the user or

@@ -4,7 +4,7 @@
 
 use crate::core::diagnostics::Result;
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, InstallPaths, PluginCtx, ResolvedMarketplace, Scope,
+    Artifact, ArtifactKind, HarnessAdapter, InstallMethod, PluginCtx, ResolvedMarketplace, Scope,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -34,14 +34,12 @@ impl HarnessAdapter for GenericSkills {
         true
     }
 
-    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths {
-        let root = match scope {
-            Scope::User => crate::core::expand_tilde(self.global_root),
-            Scope::Project => path::join2(cwd, self.project_root),
-        };
-        InstallPaths {
-            plugins: root.clone(),
-            root,
+    fn install_method(&self, scope: Scope, cwd: &str) -> InstallMethod {
+        InstallMethod::Place {
+            plugins: match scope {
+                Scope::User => crate::core::expand_tilde(self.global_root),
+                Scope::Project => path::join2(cwd, self.project_root),
+            },
         }
     }
 

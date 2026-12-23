@@ -17,7 +17,7 @@ use crate::core::diagnostics::{Error, Result};
 use crate::kit::config::{McpLaunch, mcp_launch, replace_plugin_root};
 use crate::kit::frontmatter;
 use crate::kit::{
-    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, InstallPaths, PluginCtx,
+    Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, PluginCtx,
     ResolvedMarketplace, Scope, author, copy_dir, json_file,
 };
 use crate::path;
@@ -473,23 +473,12 @@ impl HarnessAdapter for Antigravity {
         Some(&self.compat)
     }
 
-    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths {
-        let root = match scope {
-            Scope::User => path::join2(&crate::core::home(), ".gemini/config"),
-            Scope::Project => path::join2(cwd, ".agents"),
-        };
-        InstallPaths {
-            plugins: path::join2(&root, "plugins"),
-            root,
-        }
-    }
-
     /// `agy plugin install` copies a plugin to ~/.gemini/config/plugins/<name>, and agy
     /// lists a plugin placed there the same way (agy 1.5.27).
-    fn install_method(&self, scope: Scope, cwd: &str) -> InstallMethod {
+    fn install_method(&self, scope: Scope, _cwd: &str) -> InstallMethod {
         match scope {
             Scope::User => InstallMethod::Place {
-                plugins: self.detect(scope, cwd).plugins,
+                plugins: path::join2(&crate::core::home(), ".gemini/config/plugins"),
             },
             Scope::Project => InstallMethod::Unsupported(
                 "Antigravity installs plugins for the user only; use --scope user",

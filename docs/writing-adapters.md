@@ -23,13 +23,17 @@ pub trait HarnessAdapter: Sync {
     fn target_schema(&self) -> &'static str;   // the harness manifest schema you emit
     fn harness(&self) -> Option<&HarnessCompat>; // CLI, verified version range, marketplace CLI
     fn flat(&self) -> bool;                    // skills straight under the scope, no plugins/<name>/
-    fn detect(&self, scope: Scope, cwd: &str) -> InstallPaths;
+    fn install_method(&self, scope: Scope, cwd: &str) -> InstallMethod; // CLI, place, or unsupported
     fn transform(&self, component: &Component, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
     fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>>;
     fn emit_catalog(&self, marketplace: &ResolvedMarketplace) -> Vec<Artifact>;
-    fn importer(&self) -> Option<Importer>;    // optional: `weft import` from this harness
+    fn native_entry(&self, entry: &Value, version: Option<&str>, warn: &mut dyn FnMut(String))
+        -> Option<Value>;                      // a `native` marketplace entry, as listed
+    fn importer(&self) -> Option<Importer>;    // `weft import` from this harness
 }
 ```
+
+`harness`, `flat`, `native_entry` and `importer` have defaults for a harness without them.
 
 `adapters/claude/mod.rs` is the reference implementation.
 
