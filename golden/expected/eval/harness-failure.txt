@@ -6,17 +6,21 @@ exit 1
 |
 | Eval: com.acme/sample-plugin:code-review
 |   claude: FAIL
-|     - reads-before-reviewing: fail
+|     - checks-the-output: fail
 |         claude exited with code 1: Not logged in
-|         trace: fail (0/1 samples passed (minPassRate 1); a failing sample called no tools)
 |         output: fail (0/1 samples matched (minPassRate 1))
+|     - verify-passes-anyway: fail
+|         claude exited with code 1: Not logged in
 + home/.fake-harness.log
-| claude -p Review the change described in CHANGES.md and list any correctness bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Review CHANGES.md. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Review CHANGES.md. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
 
 $ weft eval p --json
 exit 1
 -- stdout
-| {"component":"com.acme/sample-plugin:code-review","harnesses":[{"harness":"claude","status":"tested","cases":[{"name":"reads-before-reviewing","assertions":[{"kind":"trace","status":"fail","detail":"0/1 samples passed (minPassRate 1); a failing sample called no tools"},{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"}],"harnessFailure":"exited with code 1: Not logged in","score":0,"pass":false}],"score":0,"pass":false}]}
+| {"component":"com.acme/sample-plugin:code-review","harnesses":[{"harness":"claude","status":"tested","cases":[{"name":"checks-the-output","assertions":[{"kind":"output","status":"fail","detail":"0/1 samples matched (minPassRate 1)"}],"harnessFailure":"exited with code 1: Not logged in","score":0,"pass":false},{"name":"verify-passes-anyway","assertions":[],"verifyPassed":true,"harnessFailure":"exited with code 1: Not logged in","score":1,"pass":false}],"score":0.5,"pass":false}]}
 ~ home/.fake-harness.log
-| claude -p Review the change described in CHANGES.md and list any correctness bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
-| claude -p Review the change described in CHANGES.md and list any correctness bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Review CHANGES.md. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Review CHANGES.md. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Review CHANGES.md. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
+| claude -p Review CHANGES.md. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin

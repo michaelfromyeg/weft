@@ -183,9 +183,13 @@ fn run_case(
     if let Some(cleanup) = non_empty(&c.cleanup) {
         sh(cleanup, cwd, SCRIPT_TIMEOUT);
     }
-    // degraded/skipped assertions don't fail a case; a failed one or a failed verify does.
-    let pass =
-        !assertions.iter().any(|a| a.status == AssertStatus::Fail) && verify_passed.unwrap_or(true);
+    // degraded/skipped assertions don't fail a case; a failed one or a failed verify does,
+    // and so does a harness that failed every time, which tested nothing.
+    let harness_never_worked =
+        !transcripts.is_empty() && transcripts.iter().all(|t| t.failure.is_some());
+    let pass = !harness_never_worked
+        && !assertions.iter().any(|a| a.status == AssertStatus::Fail)
+        && verify_passed.unwrap_or(true);
     Ok(CaseResult {
         name: c.name.clone(),
         assertions,

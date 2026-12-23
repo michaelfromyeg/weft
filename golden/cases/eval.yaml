@@ -62,11 +62,24 @@
     - weft: eval p --json
 
 # A harness that ran but failed (here, no credentials) fails its cases and says why, so it
-# doesn't read as the plugin not loading.
+# doesn't read as the plugin not loading. That includes a case none of whose own checks fail.
 - name: harness-failure
   fixtures: { work/p: fixtures/sample-plugin }
   harnesses: [claude]
   files:
+    work/p/evals/code-review.cases.yaml: |
+      component: com.acme/sample-plugin:code-review
+      harnesses: [claude]
+      cases:
+        - name: checks-the-output
+          prompt: "Review CHANGES.md."
+          assert:
+            - kind: output
+              matches: "(?i)bug"
+        - name: verify-passes-anyway
+          prompt: "Review CHANGES.md."
+          verify: "true"
+          assert: []
     t/claude.jsonl: |
       {"type":"system","subtype":"init","session_id":"s1"}
       {"type":"result","subtype":"success","is_error":true,"result":"Not logged in","session_id":"s1"}
