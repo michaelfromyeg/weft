@@ -71,6 +71,11 @@ fn step(program: &str, args: &[&str]) -> anyhow::Result<bool> {
 
 const CLI: &str = "target/debug/weft";
 
+/// Builds `CLI` with the features `cargo test --workspace` resolves, so it reuses that
+/// build (`-p weft` would resolve fewer and rebuild serde and weft). Only the one binary,
+/// since Windows can't replace the running xtask.
+const BUILD_CLI: &[&str] = &["build", "-q", "--workspace", "--bin", "weft", "--locked"];
+
 fn check() -> anyhow::Result<bool> {
     let steps: [(&str, &[&str]); 5] = [
         ("cargo", &["fmt", "--all", "--check"]),
@@ -87,7 +92,7 @@ fn check() -> anyhow::Result<bool> {
             ],
         ),
         ("cargo", &["test", "--workspace", "--locked"]),
-        ("cargo", &["build", "-q", "-p", "weft", "--locked"]),
+        ("cargo", BUILD_CLI),
         (CLI, &["apply", "--scope", "project", "--check"]),
     ];
     for (program, args) in steps {
@@ -153,7 +158,7 @@ fn fix() -> anyhow::Result<bool> {
                 "--locked",
             ],
         ),
-        ("cargo", &["build", "-q", "-p", "weft", "--locked"]),
+        ("cargo", BUILD_CLI),
         (CLI, &["docs", "--out", "docs/cli.md"]),
     ];
     for (program, args) in steps {
