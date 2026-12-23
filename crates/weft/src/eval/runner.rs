@@ -28,6 +28,8 @@ pub struct CaseResult {
     pub name: String,
     pub assertions: Vec<AssertResult>,
     pub verify_passed: Option<bool>,
+    /// How the harness itself failed, from the first sample where it did.
+    pub harness_failure: Option<String>,
     /// Deterministic score: the fraction of trace/output assertions that passed.
     pub score: f64,
     pub pass: bool,
@@ -89,6 +91,9 @@ impl CaseResult {
         o.insert("assertions".into(), assertions.into());
         if let Some(v) = self.verify_passed {
             o.insert("verifyPassed".into(), v.into());
+        }
+        if let Some(failure) = &self.harness_failure {
+            o.insert("harnessFailure".into(), failure.clone().into());
         }
         o.insert("score".into(), crate::json::number(self.score));
         o.insert("pass".into(), self.pass.into());
@@ -185,6 +190,7 @@ fn run_case(
         name: c.name.clone(),
         assertions,
         verify_passed,
+        harness_failure: transcripts.into_iter().find_map(|t| t.failure),
         score,
         pass,
     })

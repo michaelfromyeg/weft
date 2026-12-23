@@ -10,23 +10,18 @@ pub struct Finished {
     /// None when the process was killed (timeout or signal).
     pub code: Option<i32>,
     pub stdout: String,
+    pub stderr: String,
 }
 
-/// Run `cmd` to completion, killing it after `timeout`, and capture its stdout.
+/// Run `cmd` to completion, killing it after `timeout`, and capture its output.
 pub fn run(cmd: &mut Command, timeout: Duration) -> std::io::Result<Finished> {
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .stderr(Stdio::piped());
     let mut child = cmd.spawn()?;
     // Read concurrently, so a chatty process can't block on a full pipe.
-    let pipe = child.stdout.take();
-    let stdout = thread::spawn(move || {
-        let mut bytes = Vec::new();
-        if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_end(&mut bytes);
-        }
-        String::from_utf8_lossy(&bytes).into_owned()
-    });
+    let stdout = read_in_background(child.stdout.take());
+    let stderr = read_in_background(child.stderr.take());
     let start = Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait()? {
@@ -42,6 +37,17 @@ pub fn run(cmd: &mut Command, timeout: Duration) -> std::io::Result<Finished> {
     Ok(Finished {
         code: status.and_then(|s| s.code()),
         stdout: stdout.join().unwrap_or_default(),
+        stderr: stderr.join().unwrap_or_default(),
+    })
+}
+
+fn read_in_background(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<String> {
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        String::from_utf8_lossy(&bytes).into_owned()
     })
 }
 

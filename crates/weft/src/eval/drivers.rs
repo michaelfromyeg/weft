@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::process;
+use super::process::{self, Finished};
 use crate::core::harness::satisfies;
 use crate::js::{self, non_nullish};
 
@@ -20,7 +20,9 @@ pub struct ToolCall {
 pub struct Transcript {
     pub final_text: String,
     pub tool_calls: Vec<ToolCall>,
-    pub exit_code: i32,
+    /// How the harness itself failed (not signed in, model unavailable, timed out). The
+    /// assertions of such a run say nothing about the plugin.
+    pub failure: Option<String>,
     /// The harness exposes no tool-call trace, so trace assertions degrade.
     pub trace_unavailable: bool,
 }
@@ -250,25 +252,56 @@ impl Driver {
         if let (Load::ConfigDirEnv(var), Some(root)) = (self.load, &loaded.plugin_root) {
             command.env(var, root);
         }
-        let (stdout, exit_code) = match process::run(&mut command, RUN_TIMEOUT) {
-            Ok(f) => (f.stdout, f.code.unwrap_or(1)),
-            Err(_) => (String::new(), 1),
-        };
+        let finished = process::run(&mut command, RUN_TIMEOUT)
+            .map_err(|e| format!("could not run {}: {e}", self.binary))?;
+        let stdout = &finished.stdout;
         let (final_text, tool_calls) = match self.format {
-            Format::Claude => parse_claude_stream(&stdout)?,
-            Format::Codex => parse_codex_stream(&stdout)?,
-            Format::Cursor => parse_cursor_stream(&stdout)?,
-            Format::Opencode => parse_opencode_stream(&stdout)?,
-            Format::Antigravity => parse_agy_stream(&stdout)?,
-            Format::Copilot => parse_copilot_stream(&stdout)?,
+            Format::Claude => parse_claude_stream(stdout)?,
+            Format::Codex => parse_codex_stream(stdout)?,
+            Format::Cursor => parse_cursor_stream(stdout)?,
+            Format::Opencode => parse_opencode_stream(stdout)?,
+            Format::Antigravity => parse_agy_stream(stdout)?,
+            Format::Copilot => parse_copilot_stream(stdout)?,
         };
         Ok(Transcript {
             final_text,
             tool_calls,
-            exit_code,
+            failure: harness_failure(&finished),
             trace_unavailable: false,
         })
     }
+}
+
+/// How a harness failed, with its own explanation if it gave one. None if it exited 0.
+fn harness_failure(finished: &Finished) -> Option<String> {
+    let ending = match finished.code {
+        Some(0) => return None,
+        Some(code) => format!("exited with code {code}"),
+        None => format!(
+            "was killed (weft stops a run after {} s)",
+            RUN_TIMEOUT.as_secs()
+        ),
+    };
+    let events = parse_lines(&finished.stdout).unwrap_or_default();
+    let reported = events.iter().rev().find_map(reported_error);
+    let last_stderr_line = || {
+        let mut lines = finished.stderr.lines().map(str::trim);
+        lines.rfind(|line| !line.is_empty())
+    };
+    Some(match reported.or_else(last_stderr_line) {
+        Some(message) => format!("{ending}: {message}"),
+        None => ending,
+    })
+}
+
+/// The error message in a transcript event: `error.message` (Codex, OpenCode 2),
+/// `result.error` (agy), or the `result` of an event with `is_error` (Claude Code).
+fn reported_error(evt: &Value) -> Option<&str> {
+    let is_error = evt.get("is_error").and_then(Value::as_bool) == Some(true);
+    evt.pointer("/error/message")
+        .or_else(|| evt.pointer("/result/error"))
+        .or_else(|| evt.get("result").filter(|_| is_error))
+        .and_then(Value::as_str)
 }
 
 type Parsed = Result<(String, Vec<ToolCall>), String>;
@@ -553,6 +586,67 @@ mod tests {
                 name: "collab_tool_call".into()
             }]
         );
+    }
+
+    fn finished(code: Option<i32>, stdout: &str, stderr: &str) -> Finished {
+        Finished {
+            code,
+            stdout: stdout.into(),
+            stderr: stderr.into(),
+        }
+    }
+
+    #[test]
+    fn a_failed_run_gives_the_error_event_opencode_printed() {
+        let stdout = r#"{"type":"error","error":{"type":"provider.auth","message":"Missing auth credential"}}"#;
+
+        let failure = harness_failure(&finished(Some(1), stdout, ""));
+
+        assert_eq!(
+            failure.as_deref(),
+            Some("exited with code 1: Missing auth credential")
+        );
+    }
+
+    #[test]
+    fn a_failed_run_gives_the_error_in_agys_result() {
+        let stdout = r#"{"event":"result","result":{"status":"ERROR","response":"","error":"print timeout"}}"#;
+
+        let failure = harness_failure(&finished(Some(3), stdout, "AGY_ERROR: {}"));
+
+        assert_eq!(
+            failure.as_deref(),
+            Some("exited with code 3: print timeout")
+        );
+    }
+
+    #[test]
+    fn a_failed_run_without_an_error_event_gives_the_last_line_of_stderr() {
+        let stderr = "Reading additional input from stdin.\nError: Not logged in.\n\n";
+
+        let failure = harness_failure(&finished(Some(1), "", stderr));
+
+        assert_eq!(
+            failure.as_deref(),
+            Some("exited with code 1: Error: Not logged in.")
+        );
+    }
+
+    #[test]
+    fn a_run_weft_stopped_says_so() {
+        let failure = harness_failure(&finished(None, "", ""));
+
+        assert_eq!(
+            failure.as_deref(),
+            Some("was killed (weft stops a run after 120 s)")
+        );
+    }
+
+    #[test]
+    fn a_run_that_exited_0_did_not_fail() {
+        let failure = harness_failure(&finished(Some(0), "", "a warning"));
+
+        assert_eq!(failure, None);
     }
 
     #[test]

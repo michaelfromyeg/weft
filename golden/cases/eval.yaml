@@ -61,6 +61,20 @@
     - weft: eval p
     - weft: eval p --json
 
+# A harness that ran but failed (here, no credentials) fails its cases and says why, so it
+# doesn't read as the plugin not loading.
+- name: harness-failure
+  fixtures: { work/p: fixtures/sample-plugin }
+  harnesses: [claude]
+  files:
+    t/claude.jsonl: |
+      {"type":"system","subtype":"init","session_id":"s1"}
+      {"type":"result","subtype":"success","is_error":true,"result":"Not logged in","session_id":"s1"}
+  env: { FAKE_CLAUDE_OUTPUT: <SB>/t/claude.jsonl, FAKE_EXIT: "1" }
+  steps:
+    - weft: eval p
+    - weft: eval p --json
+
 - name: all-kinds
   fixtures: { work/b: fixtures/all-kinds }
   harnesses: [claude]

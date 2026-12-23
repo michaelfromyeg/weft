@@ -51,6 +51,9 @@ pub fn print_eval_report(report: &EvalReport) {
                 c.name,
                 if c.pass { "pass" } else { "fail" }
             ));
+            if let Some(failure) = &c.harness_failure {
+                log::info(&format!("        {} {failure}", h.harness));
+            }
             for a in &c.assertions {
                 log::info(&format!(
                     "        {}: {} ({})",
