@@ -44,8 +44,9 @@ locations, and headless flags, and bump `target_schema` when the harness changes
 format. That way an upstream change is a change to one module, not to any plugin. The
 verified facts to encode are in [docs/harness-research.md](harness-research.md).
 
-`HarnessCompat::range` is the harness version range your emitted format was verified
-against. `weft build` and `weft apply` warn outside it; only widen it after verifying.
+A harness has one `static COMPAT: HarnessCompat`, returned by both of its adapters. Its
+`range` is the harness version range your emitted format was verified against. `weft build`
+and `weft apply` warn outside it; only widen it after verifying.
 
 ### `Artifact`
 

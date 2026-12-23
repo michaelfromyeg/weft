@@ -10,7 +10,7 @@ use crate::core::diagnostics::Result;
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, MarketplaceSupport,
     PluginCtx, ResolvedMarketplace, Scope, author, catalog_plugin, copy_dir, copy_file_or_dir,
-    hooks_file, json_file, place_hook,
+    hooks_file, json_file, place_hook, strings,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -18,35 +18,23 @@ use crate::schema::{Component, Plugin};
 /// Bump on any change to Cursor's plugin or marketplace manifest shape (spec §5).
 const TARGET_SCHEMA: &str = "cursor-plugin/2";
 
-pub struct Cursor {
-    compat: HarnessCompat,
-}
+pub static COMPAT: HarnessCompat = HarnessCompat {
+    name: "Cursor",
+    version_command: Some("cursor-agent --version"),
+    // cursor-agent's date versions, which weft detects: plugins, hooks and
+    // `--plugin-dir` verified with 2026.12.04 (docs/harness-research.md).
+    range: ">=2026.12.4 <2026.13.0",
+    // cursor-agent registers a user-scope marketplace from a git URL and removes it
+    // (2026.12.04); installing is in-app only.
+    marketplace: Some(MarketplaceSupport::CliRegister {
+        bin: "cursor-agent",
+        add: marketplace_add_args,
+        remove: |name| strings(&["plugin", "marketplace", "remove", name]),
+        install_steps: "/plugins in cursor-agent, or Settings -> Plugins",
+    }),
+};
 
-impl Default for Cursor {
-    fn default() -> Self {
-        Cursor {
-            compat: HarnessCompat {
-                name: "Cursor",
-                version_command: Some("cursor-agent --version"),
-                // cursor-agent's date versions, which weft detects: plugins, hooks and
-                // `--plugin-dir` verified with 2026.12.04 (docs/harness-research.md).
-                range: ">=2026.12.4 <2026.13.0",
-                // cursor-agent registers a user-scope marketplace from a git URL and
-                // removes it (2026.12.04); installing is in-app only.
-                marketplace: Some(MarketplaceSupport::CliRegister {
-                    bin: "cursor-agent",
-                    add: marketplace_add_args,
-                    remove: |name| {
-                        ["plugin", "marketplace", "remove", name]
-                            .map(String::from)
-                            .to_vec()
-                    },
-                    install_steps: "/plugins in cursor-agent, or Settings -> Plugins",
-                }),
-            },
-        }
-    }
-}
+pub struct Cursor;
 
 /// `cursor-agent plugin marketplace add` takes a git URL (it rejects a bare
 /// `owner/repo`) and the ref as `--git-ref`, so `owner/repo#ref` becomes
@@ -117,7 +105,7 @@ impl HarnessAdapter for Cursor {
     }
 
     fn harness(&self) -> Option<&HarnessCompat> {
-        Some(&self.compat)
+        Some(&COMPAT)
     }
 
     /// Cursor loads a user's local plugins from ~/.cursor/plugins/local/<plugin>

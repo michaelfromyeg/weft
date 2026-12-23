@@ -39,12 +39,12 @@ pub fn registry() -> Registry {
         ("aider", ".aider-desk", "~/.aider-desk"),
     ];
     let mut adapters: Vec<Box<dyn HarnessAdapter>> = vec![
-        Box::new(claude::Claude::default()),
-        Box::new(codex::Codex::default()),
-        Box::new(cursor::Cursor::default()),
-        Box::new(copilot::Copilot::default()),
-        Box::new(opencode::Opencode::default()),
-        Box::new(antigravity::Antigravity::default()),
+        Box::new(claude::Claude),
+        Box::new(codex::Codex),
+        Box::new(cursor::Cursor),
+        Box::new(copilot::Copilot),
+        Box::new(opencode::Opencode),
+        Box::new(antigravity::Antigravity),
     ];
     for (target, project_root, global_root) in generic {
         adapters.push(Box::new(generic::GenericSkills {
@@ -59,13 +59,13 @@ pub fn registry() -> Registry {
 /// Every harness `weft apply` can write config for, in the order they're applied.
 pub fn config_adapters() -> Vec<Box<dyn crate::kit::config::ConfigAdapter>> {
     vec![
-        Box::new(claude::config::ClaudeConfig::default()),
+        Box::new(claude::config::ClaudeConfig),
         Box::new(claude::config::ClaudeDesktopConfig),
-        Box::new(codex::config::CodexConfig::default()),
+        Box::new(codex::config::CodexConfig),
         Box::new(cursor::config::CursorConfig),
-        Box::new(opencode::config::OpencodeConfig::default()),
-        Box::new(pi::config::PiConfig::default()),
-        Box::new(pi::config::OmpConfig::default()),
+        Box::new(opencode::config::OpencodeConfig),
+        Box::new(pi::config::PiConfig),
+        Box::new(pi::config::OmpConfig),
         Box::new(antigravity::config::AntigravityConfig),
     ]
 }
