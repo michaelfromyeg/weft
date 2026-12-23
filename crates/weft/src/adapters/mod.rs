@@ -12,6 +12,10 @@ pub mod pi;
 
 use crate::kit::HarnessAdapter;
 
+/// The targets `weft apply` always writes skills to `.agents/skills` for, which Cursor and
+/// Antigravity read too.
+pub const SHARED_SKILLS_TARGETS: &[&str] = &["codex", "opencode", "pi"];
+
 /// Every build adapter, in the order targets are compiled and reported.
 pub struct Registry {
     adapters: Vec<Box<dyn HarnessAdapter>>,
