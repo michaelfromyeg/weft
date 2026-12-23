@@ -74,7 +74,7 @@ impl Components {
             }
             let skill_md = path::join2(&rel, "SKILL.md");
             for f in files.iter_mut().filter(|f| f.rel_path == skill_md) {
-                if let Some(named) = with_skill_name(&f.contents, &name) {
+                if let Some(named) = with_name(&f.contents, &name) {
                     f.contents = named;
                     self.warnings.push(format!(
                         "{skill_md} has no name; named it \"{name}\" after its directory, as Claude Code does"
@@ -228,10 +228,11 @@ impl Components {
     }
 }
 
-/// A SKILL.md whose frontmatter has no `name`, with `name` added as its first field;
-/// `None` when it has one (or has no frontmatter to add it to). The Agent Skills format
-/// other harnesses read requires the name; Claude Code falls back to the directory's.
-fn with_skill_name(contents: &[u8], name: &str) -> Option<Vec<u8>> {
+/// A SKILL.md or agent whose frontmatter has no `name`, with `name` added as its first
+/// field; `None` when it has one (or has no frontmatter to add it to). The Agent Skills
+/// format other harnesses read requires the name; Claude Code falls back to the
+/// directory's, and OpenCode always uses the file's.
+pub fn with_name(contents: &[u8], name: &str) -> Option<Vec<u8>> {
     let text = String::from_utf8_lossy(contents);
     let rest = text
         .strip_prefix("---\n")

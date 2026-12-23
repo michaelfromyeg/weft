@@ -13,7 +13,7 @@
 use serde_json::{Map, Value};
 
 use super::COMPAT;
-use crate::core::diagnostics::{Error, Result};
+use crate::core::diagnostics::Result;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
     passthrough_entries, permission_mode, place_agents_md, place_in_ignored_project_files,
@@ -50,11 +50,12 @@ pub fn opencode_mcp_entry(launch: &McpLaunch) -> Value {
 }
 
 /// A Markdown agent or command with only the frontmatter OpenCode reads: its
-/// `description` (and, for an agent, `mode: subagent`). Claude Code's `tools`,
-/// `model` ids and `allowed-tools` mean something else, or nothing, to OpenCode.
-fn opencode_markdown(md: &str, reference: &str, subagent: bool) -> Result<Vec<u8>> {
-    let fm =
-        frontmatter::parse(md).map_err(|e| Error::msg(format!("{reference}: frontmatter: {e}")))?;
+/// `description` (and, for an agent, `mode: subagent`, since OpenCode 2 makes an agent
+/// without a mode a primary one, which can't be called as a subagent). Claude Code's
+/// `tools`, `model` ids and `allowed-tools` mean something else, or nothing, to OpenCode,
+/// and OpenCode 2 skips a file with a `tools` list or a `model` like `sonnet` (2.6.7).
+pub(super) fn opencode_markdown(md: &str, subagent: bool) -> Vec<u8> {
+    let fm = frontmatter::parse_lenient(md);
     let mut data = Map::new();
     if let Some(description) = fm.get("description").and_then(Value::as_str) {
         data.insert("description".into(), description.into());
@@ -62,7 +63,7 @@ fn opencode_markdown(md: &str, reference: &str, subagent: bool) -> Result<Vec<u8
     if subagent {
         data.insert("mode".into(), "subagent".into());
     }
-    Ok(frontmatter::render(&Value::Object(data), &fm.body).into_bytes())
+    frontmatter::render(&Value::Object(data), &fm.body).into_bytes()
 }
 
 /// OpenCode 1.x ("V1") settings, in the `opencode.json` weft owns. OpenCode 1.19.6
@@ -245,7 +246,7 @@ impl ConfigAdapter for OpencodeConfig {
                 let md = String::from_utf8_lossy(&file.contents);
                 Ok(vec![PlaceResult::Place(Placement::file(
                     format!("{dir}/{folder}/{leaf}.md"),
-                    opencode_markdown(&md, reference, subagent)?,
+                    opencode_markdown(&md, subagent),
                 ))])
             }
             "instructions" => place_agents_md(component, ctx, ".config/opencode/AGENTS.md"),
@@ -422,7 +423,7 @@ mod tests {
     fn an_agent_keeps_only_its_description_and_becomes_a_subagent() {
         let md = "---\nname: reviewer\ndescription: Reviews diffs.\ntools: Read, Grep\nmodel: sonnet\n---\nReview it.\n";
 
-        let out = opencode_markdown(md, "agents/reviewer.md", true).unwrap();
+        let out = opencode_markdown(md, true);
 
         assert_eq!(
             String::from_utf8(out).unwrap(),

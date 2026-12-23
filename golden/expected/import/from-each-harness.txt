@@ -372,16 +372,13 @@ exit 0
 | echo wave
 + work/.weft-out/opencode/plugins/dots/agents/reviewer.md
 | ---
-| name: reviewer
 | description: Reviews a diff for correctness bugs before it is committed.
-| tools: Read, Grep, Bash
-| model: sonnet
+| mode: subagent
 | ---
 | You review diffs. Report only high-confidence bugs, each with a file and line.
 + work/.weft-out/opencode/plugins/dots/commands/ship.md
 | ---
 | description: Commit, push and open a pull request for the current branch.
-| argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
 + work/.weft-out/opencode/plugins/dots/mcp/tldraw/server.json
@@ -798,14 +795,12 @@ exit 0
 | ---
 | name: reviewer
 | description: Reviews a diff for correctness bugs before it is committed.
-| tools: Read, Grep, Bash
-| model: sonnet
+| mode: subagent
 | ---
 | You review diffs. Report only high-confidence bugs, each with a file and line.
 + work/from-opencode/plugins/dots/commands/ship.md
 | ---
 | description: Commit, push and open a pull request for the current branch.
-| argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
 + work/from-opencode/plugins/dots/mcp/tldraw/server.json
@@ -1230,16 +1225,13 @@ exit 0
 |   opencode: 8 files
 + work/again-opencode/opencode/plugins/dots/agents/reviewer.md
 | ---
-| name: reviewer
 | description: Reviews a diff for correctness bugs before it is committed.
-| tools: Read, Grep, Bash
-| model: sonnet
+| mode: subagent
 | ---
 | You review diffs. Report only high-confidence bugs, each with a file and line.
 + work/again-opencode/opencode/plugins/dots/commands/ship.md
 | ---
 | description: Commit, push and open a pull request for the current branch.
-| argument-hint: "[title]"
 | ---
 | Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
 + work/again-opencode/opencode/plugins/dots/mcp/tldraw/server.json

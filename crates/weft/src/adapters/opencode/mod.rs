@@ -32,6 +32,24 @@ pub static COMPAT: HarnessCompat = HarnessCompat {
 
 pub struct Opencode;
 
+/// An agent or command at `dest`: a Markdown file with the frontmatter OpenCode reads, as
+/// `weft apply` writes it, or a directory copied as it is.
+fn markdown(
+    ctx: &PluginCtx,
+    reference: &str,
+    dest: &str,
+    kind: ArtifactKind,
+) -> Result<Vec<Artifact>> {
+    let mut files = copy_file_or_dir(ctx, reference, dest, kind)?;
+    if ctx.list(reference).is_empty() {
+        for file in &mut files {
+            let md = String::from_utf8_lossy(&file.contents);
+            file.contents = config::opencode_markdown(&md, kind == ArtifactKind::Agent);
+        }
+    }
+    Ok(files)
+}
+
 impl HarnessAdapter for Opencode {
     fn target(&self) -> &'static str {
         "opencode"
@@ -67,13 +85,13 @@ impl HarnessAdapter for Opencode {
                 &format!("skills/{leaf}"),
                 ArtifactKind::Skill,
             ),
-            "agent" => copy_file_or_dir(
+            "agent" => markdown(
                 ctx,
                 reference,
                 &format!("agents/{leaf}"),
                 ArtifactKind::Agent,
             ),
-            "command" => copy_file_or_dir(
+            "command" => markdown(
                 ctx,
                 reference,
                 &format!("commands/{leaf}"),

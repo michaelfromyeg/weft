@@ -8,8 +8,9 @@ use crate::core::fsx;
 use crate::js;
 use crate::kit::ArtifactKind;
 use crate::kit::import::{
-    Components, ImportOptions, ImportResult, description, dir_name, header_list, marketplace,
-    npx_package, owner, plugin_source, read_json, scalar_string, server_base, subdirs_with,
+    Components, ImportOptions, ImportResult, description, dir_name, files_with_ext, header_list,
+    marketplace, npx_package, owner, plugin_source, read_file, read_json, scalar_string,
+    server_base, subdirs_with, with_name,
 };
 use crate::path;
 
@@ -97,7 +98,17 @@ fn synthesize_server_json(namespace: &str, name: &str, cfg: &Value) -> Value {
 fn import_plugin(dir: &str, namespace: &str) -> Result<ImportResult> {
     let mut parts = Components::default();
     parts.add_skills(dir)?;
-    parts.add_files(dir, "agents", ".md", "agent", ArtifactKind::Agent)?;
+    // OpenCode names an agent by its file; other harnesses read its frontmatter's name.
+    for file in files_with_ext(&path::join2(dir, "agents"), ".md")? {
+        let contents = read_file(&path::join(&[dir, "agents", &file]))?;
+        let named = with_name(&contents, file.trim_end_matches(".md"));
+        parts.add_file(
+            "agent",
+            path::join2("agents", &file),
+            named.unwrap_or(contents),
+            ArtifactKind::Agent,
+        );
+    }
     parts.add_files(dir, "commands", ".md", "command", ArtifactKind::Command)?;
 
     // Prefer the verbatim mcp/<leaf>/server.json copies the adapter wrote; only without
