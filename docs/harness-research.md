@@ -472,7 +472,9 @@ against OpenCode 1.19.6:
 ## OpenCode 2 (2.6.7, verified 2026-12-23)
 
 Run against a mock model, with source at v2.6.7
-(https://github.com/anomalyco/opencode/releases/tag/v2.6.7).
+(https://github.com/anomalyco/opencode/releases/tag/v2.6.7). `weft eval` on the probe
+plugin also passes with 2.5.1, signed in. With no `model` in its config, 2.5.1 picks Google
+Vertex when `GOOGLE_CLOUD_PROJECT` is set, and fails if there are no Google credentials.
 
 - Installed as the npm package `@opencode/cli` (2.0.0 was published 2026-09-11), with
   `curl -fsSL https://opencode.ai/v2/install | bash` or
@@ -622,6 +624,18 @@ these, except where noted.
 - Checked signed out with agy 1.6.3 on weft's output: `agy agents` lists the applied user
   sub-agent, and the project one once the folder is trusted; `cli.log` reports the trusted
   project's `hooks.json` as loaded; `agy mcp list` lists the user's servers; and
-  `agy plugin validate` accepts the same files as a plugin. Not checked, since it needs a
-  signed-in run: a hook firing, an applied skill being used, and the directory a project's
-  stdio MCP server starts in.
+  `agy plugin validate` accepts the same files as a plugin.
+- Checked signed in with agy 1.6.3 (`agy -p --dangerously-skip-permissions`) on a project
+  `weft apply` wrote:
+  - The model reads an applied skill when asked for what it holds, and calls the applied
+    MCP server, which starts in the project root.
+  - An applied `SessionStart` hook runs in `.agents/`, with `CLAUDE_PROJECT_DIR` set to the
+    project by weft's wrapper.
+  - The hook and the MCP server loaded although the folder isn't in `trustedWorkspaces`.
+  - A `PreToolUse` hook matching `run_command` that exits 2 doesn't stop the command. One
+    that prints `{"decision": "deny", "reason": "..."}` and exits 0 does, and the model is
+    told "tool call denied by pre-tool hook: <reason>".
+  - A `PreToolUse` hook gets `{hookEventName, cwd, workspacePaths, conversationId,
+    transcriptPath, lastUserInput, modelName, stepIdx, toolCall: {id, name, args}, ...}` on
+    stdin. A shell command is `toolCall.args.CommandLine`, where Claude Code has
+    `tool_input.command`.
