@@ -107,7 +107,7 @@ exit 0
 | Right.
 + work/weft.lock
 | {
-|   "weftVersion": "2.4.1",
+|   "weftVersion": "2.5.0",
 |   "generatedAt": "<TIME>",
 |   "plugins": [
 |     {
