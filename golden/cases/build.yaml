@@ -310,6 +310,63 @@
     - weft: build plugin --target claude,codex,cursor,copilot,opencode --out old --harness claude@2.1.200
     - weft: build plugin --target claude --out new --harness claude@2.1.300
 
+# One server of each kind, in each harness's own MCP config. Codex neither expands the
+# plugin root nor speaks SSE.
+- name: mcp-per-harness
+  files:
+    work/plugin/weft.yaml: |
+      name: served
+      version: 1.0.0
+      owner: { name: Acme, namespace: com.acme }
+      components:
+        - mcp: mcp/local
+        - mcp: mcp/package
+        - mcp: mcp/http
+        - mcp: mcp/sse
+    work/plugin/mcp/local/server.json: |
+      {
+        "name": "com.acme/local",
+        "description": "A server in the plugin.",
+        "command": "node",
+        "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/local/server.js"],
+        "env": { "DATA": "${CLAUDE_PLUGIN_ROOT}/data" }
+      }
+    work/plugin/mcp/local/server.js: |
+      process.exit(0);
+    work/plugin/mcp/package/server.json: |
+      {
+        "name": "com.acme/package",
+        "description": "A server from npm.",
+        "packages": [{
+          "registryType": "npm",
+          "identifier": "@acme/package",
+          "version": "1.2.3",
+          "environmentVariables": [
+            { "name": "MODE", "value": "readonly" },
+            { "name": "REGION", "default": "us-east-1" },
+            { "name": "TOKEN", "isSecret": true }
+          ]
+        }]
+      }
+    work/plugin/mcp/http/server.json: |
+      {
+        "name": "com.acme/http",
+        "description": "A streamable HTTP server.",
+        "remotes": [{
+          "type": "streamable-http",
+          "url": "https://mcp.acme.test/mcp",
+          "headers": [{ "name": "X-Team", "value": "tools" }]
+        }]
+      }
+    work/plugin/mcp/sse/server.json: |
+      {
+        "name": "com.acme/sse",
+        "description": "A server that speaks SSE.",
+        "remotes": [{ "type": "sse", "url": "https://mcp.acme.test/sse" }]
+      }
+  steps:
+    - weft: build plugin --target claude,codex,cursor,copilot,opencode --no-harness-check
+
 - name: marketplace-entry-without-a-plugin
   files:
     work/mkt/marketplace.yaml: |

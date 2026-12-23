@@ -118,7 +118,12 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   (camelCase; the only form 0.121 and 0.122 parse), or since 0.123 a bare
   `{<name>:{command,args,env|url}}` map (codex-mcp/src/plugin_config.rs). Not a
   plugin-local config.toml. weft writes the wrapped form. Skills at
-  `<plugin>/skills/<skill>/SKILL.md`.
+  `<plugin>/skills/<skill>/SKILL.md`. A plugin's servers take the same keys as
+  config.toml's (`http_headers` included), stdio or streamable HTTP, no SSE. Codex
+  expands neither `${CLAUDE_PLUGIN_ROOT}` nor `${PLUGIN_ROOT}` in them, but resolves a
+  relative `cwd` against the installed plugin, so weft writes a server in the plugin with
+  `./` paths and `"cwd": "."` (checked with `codex exec` 0.180: `python3
+  ./mcp/vault/server.py` and a relative command, `./bin/srv`, both start).
 - Marketplace (v0.121): catalog at `.agents/plugins/marketplace.json` (repo) or
   `~/.agents/plugins/marketplace.json` (personal). Shape: `{name, interface{displayName},
   plugins:[{name, source, policy{installation,authentication}, category}]}`. `source` is a
@@ -465,7 +470,7 @@ logged-in CLIs, and nothing installed: Claude Code 2.1.332, Codex 0.175.0, curso
   "Commands run with the session `cwd` as their working directory"). Its trace names an
   MCP call by the tool alone.
 - `${CLAUDE_PLUGIN_ROOT}` in a plugin MCP server's args is expanded by Claude Code,
-  cursor-agent and Copilot CLI. OpenCode doesn't expand it.
+  cursor-agent and Copilot CLI. OpenCode and Codex don't expand it.
 - Hook environment: all three of Claude Code, cursor-agent and Copilot CLI set
   `CLAUDE_PROJECT_DIR` and `CLAUDE_PLUGIN_ROOT` (cursor-agent also `CURSOR_PROJECT_DIR`
   and `CURSOR_PLUGIN_ROOT`; Copilot also `COPILOT_PROJECT_DIR`, `COPILOT_PLUGIN_ROOT` and
