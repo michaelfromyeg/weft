@@ -206,6 +206,20 @@
     - weft: eval p
     - weft: eval p --json
 
+# The probe's subagent check knows OpenCode 2's name for the call.
+- name: opencode-subagent
+  fixtures: { work/p: fixtures/eval-probe }
+  harnesses: [opencode]
+  files:
+    t/opencode.jsonl: |
+      {"type":"tool_use","part":{"type":"tool","tool":"subagent","state":{"status":"completed","input":{"agent":"keeper","description":"d","prompt":"what is it"}}}}
+      {"type":"text","part":{"type":"text","text":"SAFFRON-9"}}
+  env:
+    FAKE_OPENCODE_OUTPUT: <SB>/t/opencode.jsonl
+    FAKE_OPENCODE_VERSION: "opencode v2.6.7"
+  steps:
+    - weft: eval p --component keeper --harness opencode
+
 # OpenCode 1 can't run weft's evals, and OpenCode 2 can't run a command headlessly.
 - name: opencode-untested
   fixtures: { work/p: fixtures/eval-probe }
