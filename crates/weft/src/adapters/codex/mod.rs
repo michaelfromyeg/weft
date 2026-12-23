@@ -88,7 +88,7 @@ fn skill_frontmatter(ctx: &PluginCtx, reference: &str) -> Option<Frontmatter> {
     frontmatter::parse(&md).ok()
 }
 
-/// A frontmatter field when it is a string (TypeScript's `typeof x === "string"`).
+/// A frontmatter field when it is a string.
 fn string_field<'a>(fm: Option<&'a Frontmatter>, key: &str) -> Option<&'a str> {
     fm?.get(key).and_then(Value::as_str)
 }
@@ -197,8 +197,7 @@ impl HarnessAdapter for Codex {
                 }
                 Ok(files)
             }
-            // Codex declares hooks in a `hooks/hooks.json` manifest; this per-hook
-            // placement is best-effort and not wired into it.
+            // Only the files hooks run; `emit_manifest` writes `hooks/hooks.json`.
             "hook" => place_hook(ctx, reference),
             "file" => crate::kit::place_file(ctx, reference, ArtifactKind::Hook),
             // A verbatim provenance copy; the runnable config goes into .mcp.json.
