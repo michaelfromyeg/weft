@@ -177,6 +177,20 @@ impl Components {
         self.files.extend(files);
     }
 
+    /// Each `mcp/<leaf>` of a plugin weft built, whose `server.json` is the original.
+    pub fn add_verbatim_mcp(&mut self, dir: &str) -> Result<()> {
+        let mcp_dir = path::join2(dir, "mcp");
+        for leaf in subdirs_with(&mcp_dir, "server.json")? {
+            let file = Artifact::new(
+                format!("mcp/{leaf}/server.json"),
+                read_file(&path::join(&[&mcp_dir, &leaf, "server.json"]))?,
+                ArtifactKind::Mcp,
+            );
+            self.add_mcp(&leaf, vec![file]);
+        }
+        Ok(())
+    }
+
     /// An `mcp/<leaf>` component made of one reconstructed `server.json`.
     pub fn add_mcp_server(&mut self, leaf: &str, server: &Value) {
         let file = Artifact::new(

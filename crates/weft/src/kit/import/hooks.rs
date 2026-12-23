@@ -21,6 +21,18 @@ pub struct HookSource {
     pub wrapped: bool,
 }
 
+impl HookSource {
+    /// Its map from event to hook entries, `None` when it has none.
+    pub fn events(&self) -> Option<&Map<String, Value>> {
+        let map = if self.wrapped {
+            self.value.get("hooks")?
+        } else {
+            &self.value
+        };
+        map.as_object()
+    }
+}
+
 /// A plugin's hooks files: the first of `defaults` that exists, then each entry of the
 /// manifest's `hooks` field (a path, an inline value, or an array of either).
 pub fn hook_sources(

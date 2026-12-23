@@ -267,13 +267,6 @@ fn resolve_plugin_root(source: PluginSource, plugin_root: Option<&str>) -> Optio
     }
 }
 
-/// A hooks file wraps the event map in a top-level `hooks` key; an inline manifest
-/// value is the event map itself.
-fn event_map(value: &Value, wrapped: bool) -> Option<&Map<String, Value>> {
-    let map = if wrapped { value.get("hooks")? } else { value };
-    map.as_object()
-}
-
 /// A plugin's hooks: `hooks/hooks.json`, merged with what the manifest's `hooks` field
 /// declares (a `./` path to a hooks file, an inline event map, or an array of either),
 /// as Claude Code loads them (code.claude.com/docs/en/plugins-reference); a marketplace
@@ -302,7 +295,7 @@ fn add_hooks(dir: &str, manifest: &Value, parts: &mut Components) -> Result<()> 
                 modules.push(rel);
             }
         }
-        match event_map(&source.value, source.wrapped) {
+        match source.events() {
             Some(events) => add_events(events, &mut merged, parts),
             None if listed.is_some() => {}
             None => parts.warn(format!("{} has no hooks map; skipped", source.origin)),

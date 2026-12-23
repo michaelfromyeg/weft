@@ -6,12 +6,12 @@ use serde_json::{Map, Value, json};
 use crate::core::diagnostics::Result;
 use crate::core::fsx;
 use crate::js;
+use crate::kit::ArtifactKind;
 use crate::kit::import::{
     Components, ImportOptions, ImportResult, add_canonical_hooks, description, dir_name,
-    from_plugin_root, hook_sources, marketplace, mcp_servers, owner, plugin_source, read_file,
-    read_json, run_config_server, scalar_string, subdirs_with,
+    from_plugin_root, hook_sources, marketplace, mcp_servers, owner, plugin_source, read_json,
+    run_config_server, scalar_string,
 };
-use crate::kit::{Artifact, ArtifactKind};
 use crate::path;
 
 /// Copilot's four plugin.json locations, in search order (harness-research.md, Copilot).
@@ -72,12 +72,7 @@ fn add_hooks(dir: &str, manifest: &Value, parts: &mut Components) -> Result<()> 
     );
     let mut events: Map<String, Value> = Map::new();
     for source in &sources {
-        let map = if source.wrapped {
-            source.value.get("hooks")
-        } else {
-            Some(&source.value)
-        };
-        for (event, handlers) in map.and_then(Value::as_object).into_iter().flatten() {
+        for (event, handlers) in source.events().into_iter().flatten() {
             let found = super::EVENTS
                 .iter()
                 .find(|(camel, pascal, _)| *camel == event || *pascal == Some(event.as_str()));
@@ -146,17 +141,8 @@ fn import_plugin(dir: &str, manifest: &Value, namespace: &str) -> Result<ImportR
 
     // Prefer a verbatim mcp/<leaf>/server.json (a weft-built plugin carries one); only
     // without an mcp/ dir is it reconstructed from the native run config.
-    let mcp_dir = path::join2(dir, "mcp");
-    if fsx::exists(&mcp_dir) {
-        for leaf in subdirs_with(&mcp_dir, "server.json")? {
-            let contents = read_file(&path::join(&[&mcp_dir, &leaf, "server.json"]))?;
-            let file = Artifact::new(
-                format!("mcp/{leaf}/server.json"),
-                contents,
-                ArtifactKind::Mcp,
-            );
-            parts.add_mcp(&leaf, vec![file]);
-        }
+    if fsx::exists(&path::join2(dir, "mcp")) {
+        parts.add_verbatim_mcp(dir)?;
     } else {
         for (server_name, cfg) in mcp_servers(dir, Some(manifest), "mcp-config.json") {
             let server = run_config_server(namespace, &server_name, &cfg);

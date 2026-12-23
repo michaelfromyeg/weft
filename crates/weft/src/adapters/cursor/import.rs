@@ -29,12 +29,7 @@ fn add_hooks(dir: &str, manifest: &Value, parts: &mut Components) -> Result<()> 
     let mut events: Map<String, Value> = Map::new();
     let mut dropped: Vec<String> = Vec::new();
     for source in &sources {
-        let map = if source.wrapped {
-            source.value.get("hooks")
-        } else {
-            Some(&source.value)
-        };
-        for (event, entries) in map.and_then(Value::as_object).into_iter().flatten() {
+        for (event, entries) in source.events().into_iter().flatten() {
             let Some(canonical) = config::canonical_event(event) else {
                 parts.warn(format!(
                     "Cursor's {event} hook has no portable event; skipped"
