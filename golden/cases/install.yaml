@@ -139,3 +139,11 @@
   steps:
     - weft: install plugin --scope user --target copilot
     - weft: install plugin --scope user --target copilot
+
+- name: marketplace-entry-fails
+  fixtures: { work/mkt: fixtures/sample-marketplace }
+  harnesses: [claude]
+  steps:
+    - sh: "echo 'name: weather-tools' > mkt/plugins/weather-tools/weft.yaml"
+    - weft: install mkt --target claude
+    - weft: uninstall
