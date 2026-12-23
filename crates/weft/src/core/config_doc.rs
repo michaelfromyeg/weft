@@ -475,7 +475,8 @@ fn toml_key(k: &str) -> String {
     }
 }
 
-fn toml_string(s: &str) -> String {
+/// A TOML basic string, with quotes, newlines and control characters escaped.
+pub(crate) fn toml_string(s: &str) -> String {
     crate::json::to_js_string(&Value::String(s.to_string())).replace('\u{7f}', "\\u007f")
 }
 

@@ -1,8 +1,6 @@
 //! Codex subagents, which are TOML files rather than Markdown.
 
-fn toml_string(value: &str) -> String {
-    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
-}
+use crate::core::config_doc::toml_string;
 
 /// Render a Codex subagent TOML. Multi-line instructions use a basic string.
 pub fn render_agent_toml(name: &str, description: &str, instructions: &str) -> String {
@@ -29,6 +27,16 @@ mod tests {
         assert_eq!(
             render_agent_toml(r#"a "b" \c"#, "", ""),
             "name = \"a \\\"b\\\" \\\\c\"\n"
+        );
+    }
+
+    #[test]
+    fn a_multi_line_description_with_a_control_character_reads_back_as_written() {
+        let rendered = render_agent_toml("r", "Reviews.\nUse it\tafter \u{1b}edits.", "Review it.");
+
+        assert_eq!(
+            toml::from_str::<toml::Table>(&rendered).unwrap()["description"].as_str(),
+            Some("Reviews.\nUse it\tafter \u{1b}edits.")
         );
     }
 
