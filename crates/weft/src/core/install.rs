@@ -234,9 +234,9 @@ fn with_scope(cli: &PluginCli, mut args: Vec<String>, scope: Scope) -> Vec<Strin
     args
 }
 
-/// Register a target's marketplace and install the plugin from it. Both commands are
-/// harmless to repeat, and repeating the install refreshes a harness that keeps its
-/// own copy of the plugin. Stops at the first command that doesn't succeed.
+/// Register a target's marketplace and install the plugin from it. Repeating it is
+/// harmless, and repeating the install refreshes a harness that keeps its own copy of
+/// the plugin. Stops at the first command that doesn't succeed.
 fn register(
     target: &str,
     plugin: &str,
@@ -247,7 +247,15 @@ fn register(
     let cli = &reg.cli;
     let add = with_scope(cli, (cli.add_marketplace)(&reg.dir), scope);
     let install = with_scope(cli, (cli.install)(plugin, &reg.marketplace), scope);
-    let added = run_step(target, cli, add, cwd);
+    let mut added = run_step(target, cli, add, cwd);
+    if let (Status::Failed, Some(message), Some(already_added)) =
+        (added.status, &added.message, cli.already_added)
+        && message.contains(already_added)
+    {
+        // A plugin's marketplace is always the same directory, so it is up to date.
+        added.status = Status::Ok;
+        added.message = None;
+    }
     let next = match added.status {
         Status::Ok => run_step(target, cli, install, cwd),
         // Still say what the install would run, so the user can finish by hand.

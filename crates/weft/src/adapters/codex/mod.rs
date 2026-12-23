@@ -36,6 +36,7 @@ pub static COMPAT: HarnessCompat = HarnessCompat {
 pub const CLI: PluginCli = PluginCli {
     bin: "codex",
     add_marketplace: |source| strings(&["plugin", "marketplace", "add", source]),
+    already_added: None,
     remove_marketplace: |name| strings(&["plugin", "marketplace", "remove", name]),
     // Codex installs with `plugin add` and uninstalls with `plugin remove`.
     install: |plugin, mkt| strings(&["plugin", "add", &format!("{plugin}@{mkt}")]),

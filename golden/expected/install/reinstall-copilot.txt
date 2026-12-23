@@ -1,0 +1,246 @@
+# install/reinstall-copilot
+
+$ weft install plugin --scope user --target copilot
+exit 0
+-- stdout
+|
+| Trust summary for com.acme/sample-plugin@0.1.0
+|   publisher: Acme Tools <com.acme> (unverified)
+|   components: 1 skill, 1 mcp
+|   executables: none
+|   mcp servers that will run: 1
+|   badges: valid (computed) | signed/verified/scanned: not yet
+|
+| Installed com.acme/sample-plugin@0.1.0 (user)
+|   4 artifacts placed
+|   lockfile: <SB>/home/.weft/weft.lock
+|   copilot: ran `copilot plugin marketplace add <SB>/home/.weft/marketplaces/copilot/sample-plugin`
+|   copilot: ran `copilot plugin install sample-plugin@weft-sample-plugin`
++ home/.fake-harness.log
+| copilot plugin marketplace add <SB>/home/.weft/marketplaces/copilot/sample-plugin
+| copilot plugin install sample-plugin@weft-sample-plugin
++ home/.weft/marketplaces/copilot/sample-plugin/.github/plugin/marketplace.json
+| {
+|   "name": "weft-sample-plugin",
+|   "owner": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "plugins": [
+|     {
+|       "name": "sample-plugin",
+|       "source": "./plugins/sample-plugin",
+|       "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|       "version": "0.1.0"
+|     }
+|   ],
+|   "metadata": {
+|     "description": "A sample Weft plugin with a code-review skill and a weather MCP server."
+|   }
+| }
++ home/.weft/marketplaces/copilot/sample-plugin/plugins/sample-plugin/mcp/weather/server.json
+| {
+|   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+|   "name": "com.acme/weather",
+|   "description": "Weather lookup MCP server: current conditions and forecasts.",
+|   "version": "1.0.0",
+|   "packages": [
+|     {
+|       "registryType": "npm",
+|       "identifier": "@acme/weather-mcp",
+|       "version": "1.0.0",
+|       "transport": { "type": "stdio" }
+|     }
+|   ]
+| }
++ home/.weft/marketplaces/copilot/sample-plugin/plugins/sample-plugin/plugin.json
+| {
+|   "name": "sample-plugin",
+|   "version": "0.1.0",
+|   "author": {
+|     "name": "Acme Tools",
+|     "email": "tools@acme.example"
+|   },
+|   "description": "A sample Weft plugin with a code-review skill and a weather MCP server.",
+|   "mcpServers": {
+|     "weather": {
+|       "type": "local",
+|       "command": "npx",
+|       "args": [
+|         "-y",
+|         "@acme/weather-mcp@1.0.0"
+|       ],
+|       "tools": [
+|         "*"
+|       ]
+|     }
+|   }
+| }
++ home/.weft/marketplaces/copilot/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md
+| ---
+| name: code-review
+| description: Review a code diff for correctness bugs and suggest concrete, minimal fixes.
+| ---
+|
+| When asked to review code:
+|
+| 1. Read the diff or the files under review.
+| 2. Identify correctness issues -- logic errors, off-by-one, unhandled cases.
+| 3. Propose the smallest fix for each, with `file:line` references.
+|
+| Prefer a few high-confidence findings over a long list of speculative nits.
++ home/.weft/weft.lock
+| {
+|   "weftVersion": "2.4.1",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.acme/sample-plugin",
+|       "version": "0.1.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "code-review": "com.acme/sample-plugin:code-review",
+|         "weather": "com.acme/sample-plugin:weather"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:code-review",
+|       "target": "copilot",
+|       "scope": "user",
+|       "path": "<SB>/home/.weft/marketplaces/copilot/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md",
+|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:weather",
+|       "target": "copilot",
+|       "scope": "user",
+|       "path": "<SB>/home/.weft/marketplaces/copilot/sample-plugin/plugins/sample-plugin/mcp/weather/server.json",
+|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin",
+|       "target": "copilot",
+|       "scope": "user",
+|       "path": "<SB>/home/.weft/marketplaces/copilot/sample-plugin/plugins/sample-plugin/plugin.json",
+|       "hash": "1848d22f4cb10dce3ff61b86f810a1396475b88a3e28cb574ec7fa5ccc5f31be",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "marketplace",
+|       "target": "copilot",
+|       "scope": "user",
+|       "path": "<SB>/home/.weft/marketplaces/copilot/sample-plugin/.github/plugin/marketplace.json",
+|       "hash": "0444e8cbd12e8b9581be38e3743995fe990b19adc4c245cc64f629299ab65a95",
+|       "placement": "marketplace",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "copilot": {
+|       "version": "0.1.0",
+|       "targetSchema": "copilot-plugin/2",
+|       "harnessRange": ">=1.0.0 <2.0.0"
+|     }
+|   }
+| }
+
+$ weft install plugin --scope user --target copilot
+exit 0
+-- stdout
+|
+| Trust summary for com.acme/sample-plugin@0.1.0
+|   publisher: Acme Tools <com.acme> (unverified)
+|   components: 1 skill, 1 mcp
+|   executables: none
+|   mcp servers that will run: 1
+|   badges: valid (computed) | signed/verified/scanned: not yet
+|
+| Installed com.acme/sample-plugin@0.1.0 (user)
+|   4 artifacts placed
+|   lockfile: <SB>/home/.weft/weft.lock
+|   copilot: ran `copilot plugin marketplace add <SB>/home/.weft/marketplaces/copilot/sample-plugin`
+|   copilot: ran `copilot plugin install sample-plugin@weft-sample-plugin`
+~ home/.fake-harness.log
+| copilot plugin marketplace add <SB>/home/.weft/marketplaces/copilot/sample-plugin
+| copilot plugin install sample-plugin@weft-sample-plugin
+| copilot plugin install sample-plugin@weft-sample-plugin
+~ home/.weft/weft.lock
+| {
+|   "weftVersion": "2.4.1",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.acme/sample-plugin",
+|       "version": "0.1.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "code-review": "com.acme/sample-plugin:code-review",
+|         "weather": "com.acme/sample-plugin:weather"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:code-review",
+|       "target": "copilot",
+|       "scope": "user",
+|       "path": "<SB>/home/.weft/marketplaces/copilot/sample-plugin/plugins/sample-plugin/skills/code-review/SKILL.md",
+|       "hash": "d08df9702861bac473913f7bcbb674c1a21e8769dbdd36481e19aa58b34cc8d1",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin:weather",
+|       "target": "copilot",
+|       "scope": "user",
+|       "path": "<SB>/home/.weft/marketplaces/copilot/sample-plugin/plugins/sample-plugin/mcp/weather/server.json",
+|       "hash": "f29d4f4dfad4c6d14ff4b80217782237d465698c407b6f71315e1082bfbb9c90",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "com.acme/sample-plugin",
+|       "target": "copilot",
+|       "scope": "user",
+|       "path": "<SB>/home/.weft/marketplaces/copilot/sample-plugin/plugins/sample-plugin/plugin.json",
+|       "hash": "1848d22f4cb10dce3ff61b86f810a1396475b88a3e28cb574ec7fa5ccc5f31be",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/sample-plugin",
+|       "component": "marketplace",
+|       "target": "copilot",
+|       "scope": "user",
+|       "path": "<SB>/home/.weft/marketplaces/copilot/sample-plugin/.github/plugin/marketplace.json",
+|       "hash": "0444e8cbd12e8b9581be38e3743995fe990b19adc4c245cc64f629299ab65a95",
+|       "placement": "marketplace",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "copilot": {
+|       "version": "0.1.0",
+|       "targetSchema": "copilot-plugin/2",
+|       "harnessRange": ">=1.0.0 <2.0.0"
+|     }
+|   }
+| }

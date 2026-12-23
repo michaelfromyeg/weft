@@ -31,6 +31,7 @@ pub static COMPAT: HarnessCompat = HarnessCompat {
 pub const CLI: PluginCli = PluginCli {
     bin: "claude",
     add_marketplace: |source| strings(&["plugin", "marketplace", "add", source]),
+    already_added: None,
     remove_marketplace: |name| strings(&["plugin", "marketplace", "remove", name]),
     install: |plugin, mkt| strings(&["plugin", "install", &format!("{plugin}@{mkt}")]),
     uninstall: |plugin, mkt| strings(&["plugin", "uninstall", &format!("{plugin}@{mkt}")]),
