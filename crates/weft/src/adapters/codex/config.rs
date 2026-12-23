@@ -9,14 +9,15 @@ use serde_json::{Map, Value};
 use crate::core::diagnostics::{Error, Result};
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, passthrough_entries, permission_mode, place_agents_md, place_hook_groups,
-    place_in_ignored_project_files, place_mcp, place_tree, read_settings, rules, skip,
+    entries_for, passthrough_entries, permission_mode, place_agents_md, place_hook_group,
+    place_in_ignored_project_files, place_mcp, place_tree, read_hook_groups, read_settings, rules,
+    skip,
 };
 use crate::kit::frontmatter;
 use crate::kit::{HarnessCompat, strings};
 use crate::schema::Component;
 
-use super::{COMPAT, agent};
+use super::{COMPAT, HOOK_EVENTS, agent};
 
 /// Codex's `[mcp_servers.<name>]` table. Codex speaks stdio and streamable HTTP only,
 /// so an SSE server has no Codex form.
@@ -108,7 +109,17 @@ impl ConfigAdapter for CodexConfig {
                 &["mcp_servers"],
                 codex_mcp_table,
             ),
-            "hook" => place_hook_groups(ctx, reference, ".codex/hooks.json"),
+            // A hook script has no place of its own; it runs from the plugin.
+            "hook" if reference.ends_with(".json") => Ok(read_hook_groups(ctx, reference)?
+                .into_iter()
+                .map(|(event, group)| {
+                    if HOOK_EVENTS.contains(&event.as_str()) {
+                        place_hook_group(".codex/hooks.json", &event, group)
+                    } else {
+                        skip(format!("Codex has no {event} hook event"))
+                    }
+                })
+                .collect()),
             "settings" => {
                 let settings = read_settings(ctx, reference)?;
                 Ok(codex_settings(

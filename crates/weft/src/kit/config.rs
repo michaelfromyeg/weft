@@ -409,15 +409,19 @@ pub fn place_hook_groups(ctx: &ConfigCtx, reference: &str, path: &str) -> Result
     }
     Ok(read_hook_groups(ctx, reference)?
         .into_iter()
-        .map(|(event, group)| {
-            PlaceResult::Place(Placement::element(
-                path,
-                ConfigFormat::Json,
-                strings(&["hooks", &event]),
-                group,
-            ))
-        })
+        .map(|(event, group)| place_hook_group(path, &event, group))
         .collect())
+}
+
+/// One canonical hook group, appended to its event's list under `hooks` in the JSON
+/// config file at `path`.
+pub fn place_hook_group(path: &str, event: &str, group: Value) -> PlaceResult {
+    PlaceResult::Place(Placement::element(
+        path,
+        ConfigFormat::Json,
+        strings(&["hooks", event]),
+        group,
+    ))
 }
 
 /// Instructions for a harness that reads AGENTS.md: `user_path` at the user scope,

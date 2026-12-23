@@ -147,7 +147,9 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
   canonical (Claude Code) format with PascalCase events. "Plugin hook
   commands receive ... `PLUGIN_ROOT` and `PLUGIN_DATA`" and "Codex also sets
   `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` for compatibility". Hooks must be trusted
-  before they run.
+  before they run. Codex ignores an event it doesn't have, such as Notification or
+  PostToolUseFailure, without saying so (its 14 are HOOK_EVENT_NAMES in
+  codex-rs/hooks/src/lib.rs, the same in 0.175 and 0.180).
 - Changes from 0.121 to 0.175 (Codex source at rust-v0.139.0 and rust-v0.175.0, and the
   release notes):
   - Custom prompts (`~/.codex/prompts`) were removed in 0.118 (#16115); weft apply

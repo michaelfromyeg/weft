@@ -352,6 +352,24 @@
     - weft: apply p --target claude,codex,opencode
     - weft: apply p --scope project --target claude,codex,opencode
 
+- name: hook-event-codex-lacks
+  files:
+    work/p/weft.yaml: |
+      name: p
+      version: 0.1.0
+      owner: { name: Me, namespace: com.me }
+      components:
+        - hook: hooks/hooks.json
+    work/p/hooks/hooks.json: |
+      {
+        "hooks": {
+          "Stop": [{ "hooks": [{ "type": "command", "command": "echo stop" }] }],
+          "Notification": [{ "hooks": [{ "type": "command", "command": "echo note" }] }]
+        }
+      }
+  steps:
+    - weft: apply p --target codex --verbose
+
 - name: sse-server-without-a-place
   files:
     work/p/weft.yaml: |
