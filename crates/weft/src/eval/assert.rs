@@ -390,7 +390,7 @@ mod tests {
                     name: n.to_string(),
                 })
                 .collect(),
-            exit_code: 0,
+            failure: None,
             trace_unavailable: false,
         }
     }
