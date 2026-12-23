@@ -121,9 +121,19 @@ pub fn cursor_matcher(matcher: &str) -> String {
 }
 
 /// One Cursor hooks.json entry per handler in a canonical hook group: the handler
-/// without its `type`, plus the group's matcher for tool events.
+/// without its `type`, plus the group's matcher on the events where Cursor matches the
+/// same thing as Claude Code: the tool, or the subagent's type
+/// (docs.grok.com/build/agents-window/hooks, "Available matchers by hook", Dec 2026).
 pub fn cursor_hook_entries(event: &str, group: &Value) -> Vec<Value> {
-    let matcher = group.get("matcher").filter(|m| crate::js::truthy(Some(m)));
+    let matcher = group
+        .get("matcher")
+        .filter(|m| crate::js::truthy(Some(m)))
+        .map(crate::js::to_string)
+        .and_then(|matcher| match event {
+            "PreToolUse" | "PostToolUse" | "PostToolUseFailure" => Some(cursor_matcher(&matcher)),
+            "SubagentStart" | "SubagentStop" => Some(matcher),
+            _ => None,
+        });
     group
         .get("hooks")
         .and_then(Value::as_array)
@@ -137,13 +147,8 @@ pub fn cursor_hook_entries(event: &str, group: &Value) -> Vec<Value> {
                 .filter(|(k, _)| k.as_str() != "type")
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect();
-            if let Some(m) = matcher
-                && matches!(event, "PreToolUse" | "PostToolUse")
-            {
-                entry.insert(
-                    "matcher".into(),
-                    cursor_matcher(&crate::js::to_string(m)).into(),
-                );
+            if let Some(matcher) = &matcher {
+                entry.insert("matcher".into(), matcher.clone().into());
             }
             Value::Object(entry)
         })
@@ -451,6 +456,39 @@ mod tests {
         assert_eq!(
             cursor_hook_entries("PreToolUse", &group),
             vec![json!({ "command": "lint", "matcher": "Shell" })]
+        );
+    }
+
+    #[test]
+    fn a_failed_tool_hook_keeps_its_matcher_in_cursors_tool_names() {
+        let group =
+            json!({ "matcher": "Bash", "hooks": [{ "type": "command", "command": "note" }] });
+
+        assert_eq!(
+            cursor_hook_entries("PostToolUseFailure", &group),
+            vec![json!({ "command": "note", "matcher": "Shell" })]
+        );
+    }
+
+    #[test]
+    fn a_subagent_start_matcher_is_kept_as_written() {
+        let group =
+            json!({ "matcher": "Bash|explore", "hooks": [{ "type": "command", "command": "hi" }] });
+
+        assert_eq!(
+            cursor_hook_entries("SubagentStart", &group),
+            vec![json!({ "command": "hi", "matcher": "Bash|explore" })]
+        );
+    }
+
+    #[test]
+    fn a_subagent_stop_matcher_is_kept_as_written() {
+        let group =
+            json!({ "matcher": "explore", "hooks": [{ "type": "command", "command": "bye" }] });
+
+        assert_eq!(
+            cursor_hook_entries("SubagentStop", &group),
+            vec![json!({ "command": "bye", "matcher": "explore" })]
         );
     }
 
