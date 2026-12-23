@@ -183,10 +183,6 @@ pub fn compile<'r>(
             .collect(),
         None => aliases,
     };
-    let reverse_aliases: Vec<(String, String)> = aliases
-        .iter()
-        .map(|(leaf, cid)| (cid.clone(), leaf.clone()))
-        .collect();
 
     let all_targets: Vec<String> = registry.targets().iter().map(|t| t.to_string()).collect();
     let requested: Vec<String> = targets.map_or(all_targets, |t| t.to_vec());
@@ -204,7 +200,6 @@ pub fn compile<'r>(
         let ctx = crate::kit::PluginCtx {
             plugin: &plugin,
             fb: &fb,
-            reverse_aliases: reverse_aliases.clone(),
             target: adapter.target(),
             harness_version: versions.get(target).cloned(),
             warnings: Default::default(),
