@@ -24,8 +24,8 @@ exit 0
 |   write  ~/.omp/agent/agents/reviewer.md
 |   write  ~/.omp/agent/commands/ship.md
 |   write  ~/.omp/agent/AGENTS.md
-|   write  ~/.gemini/skills/greet/SKILL.md
-|   write  ~/.gemini/skills/greet/scripts/wave.sh
+|   write  ~/.gemini/config/agents/reviewer.md
+|   write  ~/.gemini/config/skills/ship/SKILL.md
 |   write  ~/.gemini/GEMINI.md
 |   set    ~/.claude.json mcpServers.tldraw
 |   set    ~/.claude.json mcpServers.weather
@@ -86,6 +86,9 @@ exit 0
 |   set    ~/.omp/agent/config.yml defaultThinkingLevel
 |   set    ~/.gemini/config/mcp_config.json mcpServers.tldraw
 |   set    ~/.gemini/config/mcp_config.json mcpServers.weather
+|   add    ~/.gemini/config/hooks.json dots.SessionStart
+|   add    ~/.gemini/config/hooks.json dots.PreToolUse
+|   add    ~/.gemini/config/hooks.json dots.Stop
 |   set    ~/.gemini/antigravity-cli/settings.json agentMode
 |   set    ~/.gemini/antigravity-cli/settings.json toolPermission
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.allow
@@ -93,7 +96,7 @@ exit 0
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.ask
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
-| com.me/dots: would make 90 change(s)
+| com.me/dots: would make 93 change(s)
 -- stderr
 |   skip   com.me/dots:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
 |   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
@@ -124,6 +127,7 @@ exit 0
 |   skip   com.me/dots:settings for omp: permissions.allow {"read":"./docs/**"}: oh-my-pi rules match commands and exact MCP tools only
 |   skip   com.me/dots:settings for omp: env: oh-my-pi has no setting for command environment variables
 |   skip   com.me/dots:settings for omp: attribution: oh-my-pi has no attribution setting
+|   skip   com.me/dots:reviewer for antigravity: agent reviewer: Antigravity's models are inherit, flash_lite, flash, pro; model sonnet left out
 |   skip   com.me/dots:settings for antigravity: permissions.allow {"read":"./docs/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: permissions.deny {"edit":"./secrets/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: effort: Antigravity has no effort setting
@@ -154,8 +158,8 @@ exit 0
 |   write  ~/.omp/agent/agents/reviewer.md
 |   write  ~/.omp/agent/commands/ship.md
 |   write  ~/.omp/agent/AGENTS.md
-|   write  ~/.gemini/skills/greet/SKILL.md
-|   write  ~/.gemini/skills/greet/scripts/wave.sh
+|   write  ~/.gemini/config/agents/reviewer.md
+|   write  ~/.gemini/config/skills/ship/SKILL.md
 |   write  ~/.gemini/GEMINI.md
 |   set    ~/.claude.json mcpServers.tldraw
 |   set    ~/.claude.json mcpServers.weather
@@ -216,6 +220,9 @@ exit 0
 |   set    ~/.omp/agent/config.yml defaultThinkingLevel
 |   set    ~/.gemini/config/mcp_config.json mcpServers.tldraw
 |   set    ~/.gemini/config/mcp_config.json mcpServers.weather
+|   add    ~/.gemini/config/hooks.json dots.SessionStart
+|   add    ~/.gemini/config/hooks.json dots.PreToolUse
+|   add    ~/.gemini/config/hooks.json dots.Stop
 |   set    ~/.gemini/antigravity-cli/settings.json agentMode
 |   set    ~/.gemini/antigravity-cli/settings.json toolPermission
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.allow
@@ -223,7 +230,7 @@ exit 0
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.ask
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
-| com.me/dots: made 90 change(s)
+| com.me/dots: made 93 change(s)
 -- stderr
 |   skip   com.me/dots:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
 |   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
@@ -254,6 +261,7 @@ exit 0
 |   skip   com.me/dots:settings for omp: permissions.allow {"read":"./docs/**"}: oh-my-pi rules match commands and exact MCP tools only
 |   skip   com.me/dots:settings for omp: env: oh-my-pi has no setting for command environment variables
 |   skip   com.me/dots:settings for omp: attribution: oh-my-pi has no attribution setting
+|   skip   com.me/dots:reviewer for antigravity: agent reviewer: Antigravity's models are inherit, flash_lite, flash, pro; model sonnet left out
 |   skip   com.me/dots:settings for antigravity: permissions.allow {"read":"./docs/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: permissions.deny {"edit":"./secrets/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: effort: Antigravity has no effort setting
@@ -558,6 +566,45 @@ exit 0
 |     ]
 |   }
 | }
++ home/.gemini/config/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools:
+|   - view_file
+|   - grep_search
+|   - run_command
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ home/.gemini/config/hooks.json
+| {
+|   "dots": {
+|     "SessionStart": [
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/agent-env",
+|         "timeout": 10
+|       }
+|     ],
+|     "PreToolUse": [
+|       {
+|         "matcher": "run_command",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/notify"
+|       }
+|     ]
+|   }
+| }
 + home/.gemini/config/mcp_config.json
 | {
 |   "mcpServers": {
@@ -573,15 +620,13 @@ exit 0
 |     }
 |   }
 | }
-+ home/.gemini/skills/greet/SKILL.md
++ home/.gemini/config/skills/ship/SKILL.md
 | ---
-| name: greet
-| description: Greets the user warmly by name when they say hello.
+| name: ship
+| description: Commit, push and open a pull request for the current branch.
+| disable-model-invocation: true
 | ---
-| Say hi, then run `scripts/wave.sh`.
-+ home/.gemini/skills/greet/scripts/wave.sh (executable)
-| #!/bin/sh
-| echo wave
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
 + home/.omp/agent/AGENTS.md
 | Be concise. Prefer plain text.
 + home/.omp/agent/agents/reviewer.md
@@ -1715,16 +1760,16 @@ exit 0
 |         },
 |         {
 |           "kind": "file",
-|           "path": ".gemini/skills/greet/SKILL.md",
-|           "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
+|           "path": ".gemini/config/agents/reviewer.md",
+|           "hash": "f8d625200112cc010ae51d8aa9f97b82280503e8a0ccbe20f8c17644b0f9f12e",
 |           "targets": [
 |             "antigravity"
 |           ]
 |         },
 |         {
 |           "kind": "file",
-|           "path": ".gemini/skills/greet/scripts/wave.sh",
-|           "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+|           "path": ".gemini/config/skills/ship/SKILL.md",
+|           "hash": "6faa1efbc9f500997a02f4d5314a9452b1431f1370dca842534f884797befa54",
 |           "targets": [
 |             "antigravity"
 |           ]
@@ -1766,6 +1811,60 @@ exit 0
 |               "-y",
 |               "@acme/weather-mcp@1.2.0"
 |             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "SessionStart"
+|           ],
+|           "value": {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "run_command",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/guard"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "Stop"
+|           ],
+|           "value": {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
 |           },
 |           "targets": [
 |             "antigravity"
@@ -1899,6 +1998,7 @@ exit 0
 |   skip   com.me/dots:settings for omp: permissions.allow {"read":"./docs/**"}: oh-my-pi rules match commands and exact MCP tools only
 |   skip   com.me/dots:settings for omp: env: oh-my-pi has no setting for command environment variables
 |   skip   com.me/dots:settings for omp: attribution: oh-my-pi has no attribution setting
+|   skip   com.me/dots:reviewer for antigravity: agent reviewer: Antigravity's models are inherit, flash_lite, flash, pro; model sonnet left out
 |   skip   com.me/dots:settings for antigravity: permissions.allow {"read":"./docs/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: permissions.deny {"edit":"./secrets/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: effort: Antigravity has no effort setting
@@ -1939,6 +2039,7 @@ exit 0
 |   skip   com.me/dots:settings for omp: permissions.allow {"read":"./docs/**"}: oh-my-pi rules match commands and exact MCP tools only
 |   skip   com.me/dots:settings for omp: env: oh-my-pi has no setting for command environment variables
 |   skip   com.me/dots:settings for omp: attribution: oh-my-pi has no attribution setting
+|   skip   com.me/dots:reviewer for antigravity: agent reviewer: Antigravity's models are inherit, flash_lite, flash, pro; model sonnet left out
 |   skip   com.me/dots:settings for antigravity: permissions.allow {"read":"./docs/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: permissions.deny {"edit":"./secrets/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: effort: Antigravity has no effort setting
@@ -1974,8 +2075,8 @@ exit 0
 |   delete ~/.omp/agent/agents/reviewer.md
 |   delete ~/.omp/agent/commands/ship.md
 |   delete ~/.omp/agent/AGENTS.md
-|   delete ~/.gemini/skills/greet/SKILL.md
-|   delete ~/.gemini/skills/greet/scripts/wave.sh
+|   delete ~/.gemini/config/agents/reviewer.md
+|   delete ~/.gemini/config/skills/ship/SKILL.md
 |   delete ~/.gemini/GEMINI.md
 |   unset  ~/.claude.json mcpServers.tldraw
 |   unset  ~/.claude.json mcpServers.weather
@@ -2036,6 +2137,9 @@ exit 0
 |   unset  ~/.omp/agent/config.yml defaultThinkingLevel
 |   unset  ~/.gemini/config/mcp_config.json mcpServers.tldraw
 |   unset  ~/.gemini/config/mcp_config.json mcpServers.weather
+|   remove ~/.gemini/config/hooks.json dots.SessionStart
+|   remove ~/.gemini/config/hooks.json dots.PreToolUse
+|   remove ~/.gemini/config/hooks.json dots.Stop
 |   unset  ~/.gemini/antigravity-cli/settings.json agentMode
 |   unset  ~/.gemini/antigravity-cli/settings.json toolPermission
 |   remove ~/.gemini/antigravity-cli/settings.json permissions.allow
@@ -2043,7 +2147,7 @@ exit 0
 |   remove ~/.gemini/antigravity-cli/settings.json permissions.ask
 |   remove ~/.gemini/antigravity-cli/settings.json permissions.deny
 |   remove ~/.gemini/antigravity-cli/settings.json permissions.deny
-| com.me/dots: 90 change(s)
+| com.me/dots: 93 change(s)
 
 $ weft unapply com.me/dots
 exit 0
@@ -2069,8 +2173,8 @@ exit 0
 |   delete ~/.omp/agent/agents/reviewer.md
 |   delete ~/.omp/agent/commands/ship.md
 |   delete ~/.omp/agent/AGENTS.md
-|   delete ~/.gemini/skills/greet/SKILL.md
-|   delete ~/.gemini/skills/greet/scripts/wave.sh
+|   delete ~/.gemini/config/agents/reviewer.md
+|   delete ~/.gemini/config/skills/ship/SKILL.md
 |   delete ~/.gemini/GEMINI.md
 |   unset  ~/.claude.json mcpServers.tldraw
 |   unset  ~/.claude.json mcpServers.weather
@@ -2131,6 +2235,9 @@ exit 0
 |   unset  ~/.omp/agent/config.yml defaultThinkingLevel
 |   unset  ~/.gemini/config/mcp_config.json mcpServers.tldraw
 |   unset  ~/.gemini/config/mcp_config.json mcpServers.weather
+|   remove ~/.gemini/config/hooks.json dots.SessionStart
+|   remove ~/.gemini/config/hooks.json dots.PreToolUse
+|   remove ~/.gemini/config/hooks.json dots.Stop
 |   unset  ~/.gemini/antigravity-cli/settings.json agentMode
 |   unset  ~/.gemini/antigravity-cli/settings.json toolPermission
 |   remove ~/.gemini/antigravity-cli/settings.json permissions.allow
@@ -2138,7 +2245,7 @@ exit 0
 |   remove ~/.gemini/antigravity-cli/settings.json permissions.ask
 |   remove ~/.gemini/antigravity-cli/settings.json permissions.deny
 |   remove ~/.gemini/antigravity-cli/settings.json permissions.deny
-| com.me/dots: 90 change(s)
+| com.me/dots: 93 change(s)
 - home/.agents/skills/greet/SKILL.md
 - home/.agents/skills/greet/scripts/wave.sh
 - home/.claude.json
@@ -2163,9 +2270,10 @@ exit 0
 - home/.cursor/permissions.json
 - home/.gemini/GEMINI.md
 - home/.gemini/antigravity-cli/settings.json
+- home/.gemini/config/agents/reviewer.md
+- home/.gemini/config/hooks.json
 - home/.gemini/config/mcp_config.json
-- home/.gemini/skills/greet/SKILL.md
-- home/.gemini/skills/greet/scripts/wave.sh
+- home/.gemini/config/skills/ship/SKILL.md
 - home/.omp/agent/AGENTS.md
 - home/.omp/agent/agents/reviewer.md
 - home/.omp/agent/commands/ship.md

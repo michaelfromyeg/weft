@@ -1,0 +1,52 @@
+# apply/antigravity-moves-old-skills
+
+$ weft apply dots --target antigravity
+exit 0
+-- stdout
+|   delete ~/.gemini/skills/greet/SKILL.md
+|   delete ~/.gemini/skills/greet/scripts/wave.sh
+|   write  ~/.gemini/config/skills/greet/SKILL.md
+|   write  ~/.gemini/config/skills/greet/scripts/wave.sh
+| com.me/dots: made 4 change(s)
++ home/.gemini/config/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ home/.gemini/config/skills/greet/scripts/wave.sh (executable)
+| #!/bin/sh
+| echo wave
+- home/.gemini/skills/greet/SKILL.md
+- home/.gemini/skills/greet/scripts/wave.sh
+~ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/dots": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".gemini/config/skills/greet/SKILL.md",
+|           "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".gemini/config/skills/greet/scripts/wave.sh",
+|           "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         }
+|       ],
+|       "only": [
+|         "greet"
+|       ]
+|     }
+|   }
+| }
+
+$ sh: find ../home/.gemini -type f | sort

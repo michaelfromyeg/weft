@@ -110,7 +110,7 @@ impl ConfigAdapter for CodexConfig {
                 codex_mcp_table,
             ),
             // A hook script has no place of its own; it runs from the plugin.
-            "hook" if reference.ends_with(".json") => Ok(read_hook_groups(ctx, reference)?
+            "hook" if reference.ends_with(".json") => Ok(read_hook_groups(ctx, reference, "")?
                 .into_iter()
                 .map(|(event, group)| {
                     if HOOK_EVENTS.contains(&event.as_str()) {

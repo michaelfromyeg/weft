@@ -253,6 +253,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_agent_without_a_description_is_left_out() {
+        assert_eq!(
+            agent("---\nname: planner\n---\nPlan.\n", "planner.md", "planner").unwrap(),
+            Translated {
+                contents: None,
+                notes: vec![
+                    "Antigravity requires an agent description; left out agent planner".into()
+                ],
+            }
+        );
+    }
+
+    #[test]
+    fn a_command_named_like_a_skill_is_left_out() {
+        assert_eq!(
+            command_skill("Ship it.\n", "ship.md", "ship", &["ship".into()]).unwrap(),
+            Translated {
+                contents: None,
+                notes: vec![
+                    "command ship: the plugin has a skill of the same name, which Antigravity uses; command left out".into()
+                ],
+            }
+        );
+    }
+
+    #[test]
     fn a_hook_reading_the_project_dir_gets_it_from_stdin() {
         let command = with_project_dir("touch \"$CLAUDE_PROJECT_DIR/x\"");
 

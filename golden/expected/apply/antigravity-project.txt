@@ -1,0 +1,344 @@
+# apply/antigravity-project
+
+$ weft apply --scope project --target antigravity --verbose
+exit 0
+-- stdout
+|   link   .agents/skills/lint
+|   write  .agents/agents/planner.md
+|   write  .agents/skills/ship/SKILL.md
+|   add    .agents/hooks.json repo.PreToolUse
+|   set    .agents/mcp_config.json mcpServers.docs
+| com.acme/repo: made 5 change(s)
+-- stderr
+|   skip   com.acme/repo:guard for antigravity: Antigravity has no Notification hook event; left out
+|   skip   com.acme/repo:legacy for antigravity: SSE MCP servers aren't supported
++ work/repo/.agents/agents/planner.md
+| ---
+| name: planner
+| description: Plans a change before it is written.
+| tools:
+|   - view_file
+|   - grep_search
+| ---
+| Write a plan.
++ work/repo/.agents/hooks.json
+| {
+|   "repo": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "run_command",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "../agents/hooks/guard.sh"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ work/repo/.agents/mcp_config.json
+| {
+|   "mcpServers": {
+|     "docs": {
+|       "serverUrl": "https://docs.example/mcp"
+|     }
+|   }
+| }
++ work/repo/.agents/skills/lint -> ../../agents/skills/lint
++ work/repo/.agents/skills/ship/SKILL.md
+| ---
+| name: ship
+| description: Opens a pull request for the current branch.
+| disable-model-invocation: true
+| ---
+| Open a pull request.
++ work/repo/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.acme/repo": {
+|       "placements": [
+|         {
+|           "kind": "link",
+|           "path": ".agents/skills/lint",
+|           "target": "../../agents/skills/lint",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".agents/agents/planner.md",
+|           "hash": "354484c4ffc5dfe15d2fb2d1fef8549aa0421d59d7ec6712032dc02d86856452",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/ship/SKILL.md",
+|           "hash": "85dfd7c3843ce1cc14883cfcbcae6c4bcb00efaa1569af11fd5755196fc4d283",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".agents/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "repo",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "run_command",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "../agents/hooks/guard.sh"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".agents/mcp_config.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "docs"
+|           ],
+|           "value": {
+|             "serverUrl": "https://docs.example/mcp"
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
+
+$ weft apply --scope project --target antigravity,codex
+exit 0
+-- stdout
+|   delete .agents/skills/ship/SKILL.md
+|   write  .codex/agents/planner.toml
+|   add    .codex/hooks.json hooks.PreToolUse
+|   set    .codex/config.toml mcp_servers.docs
+| com.acme/repo: made 4 change(s)
+-- stderr
+|   skip   com.acme/repo:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
+|   skip   com.acme/repo:guard for codex: Codex has no Notification hook event
+|   skip   com.acme/repo:legacy for codex: SSE MCP servers aren't supported
+|   skip   com.acme/repo:ship for antigravity: Antigravity runs a project's command as a skill in .agents/skills, where codex would load it too; ship it as a skill instead
+|   skip   com.acme/repo:guard for antigravity: Antigravity has no Notification hook event; left out
+|   skip   com.acme/repo:legacy for antigravity: SSE MCP servers aren't supported
+- work/repo/.agents/skills/ship/SKILL.md
++ work/repo/.codex/agents/planner.toml
+| name = "planner"
+| description = "Plans a change before it is written."
+| developer_instructions = """
+| Write a plan.
+| """
++ work/repo/.codex/config.toml
+| [mcp_servers.docs]
+| url = "https://docs.example/mcp"
++ work/repo/.codex/hooks.json
+| {
+|   "hooks": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "Bash",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "./agents/hooks/guard.sh"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
+~ work/repo/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.acme/repo": {
+|       "placements": [
+|         {
+|           "kind": "link",
+|           "path": ".agents/skills/lint",
+|           "target": "../../agents/skills/lint",
+|           "targets": [
+|             "antigravity",
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".codex/agents/planner.toml",
+|           "hash": "f75865465c84b1edb8c64658f1965f8fa169c34c98d93b08972b9a38b7fd87c0",
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "Bash",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "./agents/hooks/guard.sh"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".codex/config.toml",
+|           "format": "toml",
+|           "key": [
+|             "mcp_servers",
+|             "docs"
+|           ],
+|           "value": {
+|             "url": "https://docs.example/mcp"
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".agents/agents/planner.md",
+|           "hash": "354484c4ffc5dfe15d2fb2d1fef8549aa0421d59d7ec6712032dc02d86856452",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".agents/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "repo",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "run_command",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "../agents/hooks/guard.sh"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".agents/mcp_config.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "docs"
+|           ],
+|           "value": {
+|             "serverUrl": "https://docs.example/mcp"
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
+
+$ weft apply --only AGENTS,guard --target antigravity --verbose
+exit 0
+-- stdout
+|   write  ~/.gemini/GEMINI.md
+|   add    ~/.gemini/config/hooks.json repo.PreToolUse
+| com.acme/repo: made 2 change(s)
+-- stderr
+|   skip   com.acme/repo:guard for antigravity: Antigravity has no Notification hook event; left out
++ home/.gemini/GEMINI.md
+| Use tabs.
++ home/.gemini/config/hooks.json
+| {
+|   "repo": {
+|     "PreToolUse": [
+|       {
+|         "matcher": "run_command",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "<SB>/work/repo/agents/hooks/guard.sh"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.acme/repo": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".gemini/GEMINI.md",
+|           "hash": "2d812d6fdf8ecb4d6d131cf2d3f289294aa941e08ff5776bfab097cae4a099ac",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "repo",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "run_command",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "<SB>/work/repo/agents/hooks/guard.sh"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         }
+|       ],
+|       "only": [
+|         "AGENTS",
+|         "guard"
+|       ]
+|     }
+|   }
+| }

@@ -232,8 +232,121 @@
 
 - name: antigravity
   fixtures: { work/dots: golden/fixtures/dots }
+  files:
+    home/.gemini/config/hooks.json: |
+      { "mine": { "Stop": [{ "command": "mine" }] } }
   steps:
     - weft: apply dots --target antigravity
+    - weft: apply dots --target antigravity,opencode
+    - weft: unapply com.me/dots
+
+# weft 2.4 and older wrote Antigravity's skills to ~/.gemini/skills.
+- name: antigravity-moves-old-skills
+  fixtures: { work/dots: golden/fixtures/dots }
+  files:
+    home/.gemini/skills/mine/SKILL.md: "the user's own skill\n"
+    home/.gemini/skills/greet/SKILL.md: |
+      ---
+      name: greet
+      description: Greets the user warmly by name when they say hello.
+      ---
+      Say hi, then run `scripts/wave.sh`.
+    home/.gemini/skills/greet/scripts/wave.sh: |
+      #!/bin/sh
+      echo wave
+    home/.weft/applied.json: |
+      {
+        "version": 1,
+        "sources": {
+          "com.me/dots": {
+            "placements": [
+              {
+                "kind": "file",
+                "path": ".gemini/skills/greet/SKILL.md",
+                "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
+                "targets": ["antigravity"]
+              },
+              {
+                "kind": "file",
+                "path": ".gemini/skills/greet/scripts/wave.sh",
+                "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+                "targets": ["antigravity"]
+              }
+            ],
+            "only": ["greet"]
+          }
+        }
+      }
+  steps:
+    - weft: apply dots --target antigravity
+    - sh: find ../home/.gemini -type f | sort
+
+- name: antigravity-project
+  files:
+    work/repo/weft.yaml: |
+      name: repo
+      version: "1.0.0"
+      owner: { name: Acme, namespace: com.acme }
+      components:
+        - instructions: AGENTS.md
+        - instructions: infra/AGENTS.md
+          nested: true
+        - skill: agents/skills/lint
+        - agent: agents/planner.md
+        - command: agents/ship.md
+        - hook: agents/hooks/guard.json
+        - mcp: agents/mcp/docs
+        - mcp: agents/mcp/legacy
+    work/repo/AGENTS.md: "Use tabs.\n"
+    work/repo/infra/AGENTS.md: "Plan before you apply.\n"
+    work/repo/agents/skills/lint/SKILL.md: |
+      ---
+      name: lint
+      description: Runs the linter and fixes what it reports.
+      ---
+      Run `make lint`.
+    work/repo/agents/planner.md: |
+      ---
+      name: planner
+      description: Plans a change before it is written.
+      tools: Read, Grep
+      ---
+      Write a plan.
+    work/repo/agents/ship.md: |
+      ---
+      description: Opens a pull request for the current branch.
+      ---
+      Open a pull request.
+    work/repo/agents/hooks/guard.json: |
+      {
+        "hooks": {
+          "PreToolUse": [
+            { "matcher": "Bash", "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/agents/hooks/guard.sh" }] }
+          ],
+          "Notification": [{ "hooks": [{ "type": "command", "command": "notify" }] }]
+        }
+      }
+    work/repo/agents/mcp/docs/server.json: |
+      { "name": "com.acme/docs", "description": "Searches the docs.", "remotes": [{ "type": "streamable-http", "url": "https://docs.example/mcp" }] }
+    work/repo/agents/mcp/legacy/server.json: |
+      { "name": "com.acme/legacy", "description": "An old SSE server.", "remotes": [{ "type": "sse", "url": "https://legacy.example/sse" }] }
+  git: [work/repo]
+  steps:
+    - weft: apply --scope project --target antigravity --verbose
+      cwd: work/repo
+    - weft: apply --scope project --target antigravity,codex
+      cwd: work/repo
+    - weft: apply --only AGENTS,guard --target antigravity --verbose
+      cwd: work/repo
+
+- name: antigravity-local
+  fixtures: { work/dots: golden/fixtures/dots }
+  files:
+    work/proj/.gitignore: ".agents/mcp_config.json\n"
+  git: [work/proj]
+  steps:
+    - weft: apply ../dots --scope local --only tldraw,agent-env,greet --target antigravity
+      cwd: work/proj
 
 - name: settings-modes
   files:

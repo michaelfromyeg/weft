@@ -44,23 +44,28 @@ Instructions go to the repo's `AGENTS.md`, which Codex, pi and omp read, and
 `weft.yaml` points `instructions` at `AGENTS.md`, that file is left as it is.
 Project-scope paths differ from the user table below as follows:
 
-| kind           | Claude Code          | Codex           | Cursor              | pi                | oh-my-pi          |
-|----------------|----------------------|-----------------|---------------------|-------------------|-------------------|
-| `skill`        | `.claude/skills/`    | `.agents/skills/` | `.agents/skills/`*  | `.agents/skills/` | `.omp/skills/`  |
-| `agent`        | `.claude/agents/`    | `.codex/agents/`  | `.cursor/agents/`*  | -               | `.omp/agents/`    |
-| `command`      | `.claude/commands/`  | - (user only)   | `.cursor/commands/` | `.pi/prompts/`    | `.omp/commands/`  |
-| `instructions` | `AGENTS.md` + `CLAUDE.md` | `AGENTS.md` | `AGENTS.md`        | `AGENTS.md`     | `AGENTS.md`       |
-| `mcp`          | `.mcp.json`          | `.codex/config.toml` | `.cursor/mcp.json` | `.pi/mcp.json` | `.omp/mcp.json` |
-| `hook` (.json) | `.claude/settings.json` | `.codex/hooks.json` | `.cursor/hooks.json`* | -          | -                 |
+| kind           | Claude Code          | Codex           | Cursor              | pi                | oh-my-pi          | Antigravity         |
+|----------------|----------------------|-----------------|---------------------|-------------------|-------------------|---------------------|
+| `skill`        | `.claude/skills/`    | `.agents/skills/` | `.agents/skills/`*  | `.agents/skills/` | `.omp/skills/`  | `.agents/skills/`   |
+| `agent`        | `.claude/agents/`    | `.codex/agents/`  | `.cursor/agents/`*  | -               | `.omp/agents/`    | `.agents/agents/`   |
+| `command`      | `.claude/commands/`  | - (user only)   | `.cursor/commands/` | `.pi/prompts/`    | `.omp/commands/`  | `.agents/skills/`** |
+| `instructions` | `AGENTS.md` + `CLAUDE.md` | `AGENTS.md` | `AGENTS.md`        | `AGENTS.md`     | `AGENTS.md`       | `AGENTS.md`         |
+| `mcp`          | `.mcp.json`          | `.codex/config.toml` | `.cursor/mcp.json` | `.pi/mcp.json` | `.omp/mcp.json` | `.agents/mcp_config.json` |
+| `hook` (.json) | `.claude/settings.json` | `.codex/hooks.json` | `.cursor/hooks.json`* | -          | -                 | `.agents/hooks.json` |
 
 \* Cursor also reads Claude Code's skills, agents and hooks and the shared
 `.agents/skills` (its third-party import setting, on by default and always on in its
-CLI). When the same apply writes those for Claude, Codex or pi, Cursor gets nothing
-extra, or it would list each skill twice and run each hook twice. Hooks are translated
+CLI). When the same apply writes those for Claude, Codex, OpenCode or pi, Cursor gets
+nothing extra, or it would list each skill twice and run each hook twice. Hooks are translated
 to Cursor's event names (`Stop` -> `stop`, `PreToolUse` -> `preToolUse`, ...) and tool
 names in matchers (`Bash` -> `Shell`, `Edit` -> `Write`); `Notification` has no Cursor
 event. Cursor's `.cursor/rules/*.mdc` files are left to you: weft has no equivalent of
 their glob and description modes.
+
+\*\* Antigravity has no commands, so a command becomes a skill that runs only when you
+type its name. In a project that skill would sit in `.agents/skills`, where Codex,
+Cursor, OpenCode, pi and oh-my-pi would load it as one of theirs, so weft skips it when
+the same apply writes for any of them.
 
 A plugin's hooks reach its own files through `${CLAUDE_PLUGIN_ROOT}`, which a harness
 sets only for a plugin it installed. `weft apply` points those commands at the plugin's
@@ -68,8 +73,8 @@ directory instead: by absolute path for the user and for `--scope local`, and re
 to the project (`./agents/hooks/guard.sh`) in a project's committed config. The files
 run from where the plugin lives, so keep it there.
 
-Antigravity and Claude Desktop are user scope only. Codex, pi and omp only read a
-project's config once you trust the project.
+Claude Desktop is user scope only. Codex, pi and omp only read a project's config once
+you trust the project, as Antigravity does its sub-agents, hooks and MCP servers.
 
 ## Local scope: one developer's config for a project
 
@@ -88,19 +93,19 @@ The selection is remembered in `.weft/applied.local.json`, which weft keeps out 
 their own plugin (here `agents/mcp/weft.yaml`), apart from the one the project scope
 applies.
 
-| kind           | Claude Code                                           | Codex, Cursor, pi, oh-my-pi |
+| kind           | Claude Code                                           | Codex, Cursor, pi, oh-my-pi, Antigravity |
 |----------------|-------------------------------------------------------|-----------------------------|
 | `mcp`          | `~/.claude.json` under `projects.<repo path>` (Claude's own local scope) | the project file, if git-ignored |
-| `hook` (.json) | `.claude/settings.local.json`                         | the project file, if git-ignored (Codex, Cursor) |
+| `hook` (.json) | `.claude/settings.local.json`                         | the project file, if git-ignored (Codex, Cursor, Antigravity) |
 | `instructions` | `CLAUDE.local.md`                                     | -                           |
-| `settings`     | `.claude/settings.local.json`                         | the project file, if git-ignored |
+| `settings`     | `.claude/settings.local.json`                         | the project file, if git-ignored (not Antigravity) |
 
 Only Claude has per-developer variants of its files. For the others, the local scope
 writes the project file (`.codex/config.toml`, `.cursor/mcp.json`, `.pi/mcp.json`,
-`.omp/mcp.json`, `.codex/hooks.json`, `.cursor/hooks.json`) only when git ignores it, and
-otherwise skips it with the reason, so a personal server never lands in a commit. Codex's
-`AGENTS.override.md` replaces `AGENTS.md` rather than adding to it, so local instructions
-have no Codex place. Cursor runs Claude's `settings.local.json` hooks too.
+`.omp/mcp.json`, `.agents/mcp_config.json`, `.codex/hooks.json`, `.cursor/hooks.json`,
+`.agents/hooks.json`) only when git ignores it, and otherwise skips it with the reason,
+so a personal server never lands in a commit. Codex's `AGENTS.override.md` replaces
+`AGENTS.md` rather than adding to it, so local instructions have no Codex place. Cursor runs Claude's `settings.local.json` hooks too.
 
 ## Project-scoped components
 
@@ -195,15 +200,26 @@ Where each harness keeps them:
 
 | kind           | Claude Code                       | Codex                                  | Cursor                       | pi                         | oh-my-pi                    | Antigravity                     | Claude Desktop |
 |----------------|-----------------------------------|----------------------------------------|------------------------------|----------------------------|-----------------------------|---------------------------------|----------------|
-| `skill`        | `~/.claude/skills/<leaf>/`        | `~/.agents/skills/<leaf>/`             | `~/.agents/skills/<leaf>/`*  | `~/.agents/skills/<leaf>/` | `~/.omp/agent/skills/`      | `~/.gemini/skills/`             | -              |
-| `agent`        | `~/.claude/agents/<leaf>.md`      | `~/.codex/agents/<leaf>.toml`          | `~/.cursor/agents/<leaf>.md`* | -                         | `~/.omp/agent/agents/`      | -                               | -              |
-| `command`      | `~/.claude/commands/<leaf>.md`    | `~/.codex/prompts/<leaf>.md`           | `~/.cursor/commands/<leaf>.md` | `~/.pi/agent/prompts/`   | `~/.omp/agent/commands/`    | -                               | -              |
+| `skill`        | `~/.claude/skills/<leaf>/`        | `~/.agents/skills/<leaf>/`             | `~/.agents/skills/<leaf>/`*  | `~/.agents/skills/<leaf>/` | `~/.omp/agent/skills/`      | `~/.gemini/config/skills/<leaf>/`*** | -              |
+| `agent`        | `~/.claude/agents/<leaf>.md`      | `~/.codex/agents/<leaf>.toml`          | `~/.cursor/agents/<leaf>.md`* | -                         | `~/.omp/agent/agents/`      | `~/.gemini/config/agents/<leaf>.md` | -              |
+| `command`      | `~/.claude/commands/<leaf>.md`    | `~/.codex/prompts/<leaf>.md`           | `~/.cursor/commands/<leaf>.md` | `~/.pi/agent/prompts/`   | `~/.omp/agent/commands/`    | `~/.gemini/config/skills/<leaf>/` | -              |
 | `instructions` | `~/.claude/CLAUDE.md`             | `~/.codex/AGENTS.md`                   | - (settings UI only)         | `~/.pi/agent/AGENTS.md`    | `~/.omp/agent/AGENTS.md`    | `~/.gemini/GEMINI.md`           | -              |
 | `mcp`          | `~/.claude.json`                  | `~/.codex/config.toml`                 | `~/.cursor/mcp.json`         | `~/.pi/agent/mcp.json`     | `~/.omp/agent/mcp.json`     | `~/.gemini/config/mcp_config.json` | `claude_desktop_config.json` (stdio only) |
-| `hook` (.json) | `~/.claude/settings.json`         | `~/.codex/hooks.json`                  | `~/.cursor/hooks.json`*      | -                          | -                           | -                               | -              |
+| `hook` (.json) | `~/.claude/settings.json`         | `~/.codex/hooks.json`                  | `~/.cursor/hooks.json`*      | -                          | -                           | `~/.gemini/config/hooks.json`   | -              |
+
+\*\*\* Antigravity also reads `~/.agents/skills`, so it gets no copy of a skill the same
+apply writes there for another harness.
+
+Antigravity's sub-agents, commands and hooks are translated as they are in its plugins:
+its own tool names, only its own model tiers, and only the hook events it has
+(`SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`). It runs a hook in the directory
+that holds `hooks.json`, not in the project, so a hook that needs the project should use
+`$CLAUDE_PROJECT_DIR`, which weft sets from the hook's input. A `PreToolUse` hook blocks
+a call there by printing `{"decision": "deny"}` and exiting 0; exit code 2, which blocks
+in Claude Code, lets the call through.
 
 A component a harness has no place for is skipped and listed with `--verbose`.
-Notable gaps: Codex and pi don't speak SSE MCP servers; pi and omp hooks are
+Notable gaps: Codex, pi and Antigravity don't speak SSE MCP servers; pi and omp hooks are
 TypeScript extensions, not config; Claude Desktop takes only stdio servers (remote
 ones are connectors added in the app), lives in `~/Library/Application Support/Claude`
 on macOS, and is configured from WSL in the Windows profile, where its commands run

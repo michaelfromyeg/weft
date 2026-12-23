@@ -1831,6 +1831,8 @@ exit 0
 |   write  ~/.omp/agent/agents/reviewer.md
 |   write  ~/.omp/agent/commands/ship.md
 |   write  ~/.omp/agent/AGENTS.md
+|   write  ~/.gemini/config/agents/reviewer.md
+|   write  ~/.gemini/config/skills/ship/SKILL.md
 |   write  ~/.gemini/GEMINI.md
 |   set    ~/.cursor/mcp.json mcpServers.tldraw
 |   set    ~/.cursor/mcp.json mcpServers.weather
@@ -1863,6 +1865,9 @@ exit 0
 |   set    ~/.omp/agent/config.yml defaultThinkingLevel
 |   set    ~/.gemini/config/mcp_config.json mcpServers.tldraw
 |   set    ~/.gemini/config/mcp_config.json mcpServers.weather
+|   add    ~/.gemini/config/hooks.json dots.SessionStart
+|   add    ~/.gemini/config/hooks.json dots.PreToolUse
+|   add    ~/.gemini/config/hooks.json dots.Stop
 |   set    ~/.gemini/antigravity-cli/settings.json agentMode
 |   set    ~/.gemini/antigravity-cli/settings.json toolPermission
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.allow
@@ -1870,7 +1875,7 @@ exit 0
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.ask
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
-| com.me/dots: made 50 change(s)
+| com.me/dots: made 55 change(s)
 -- stderr
 |   skip   com.me/dots:ship for codex: Codex has no custom commands since 0.118; ship it as a skill instead
 |   skip   com.me/dots:settings for codex: permissions.mode accept-edits: Codex has no edits-only mode (workspace-write also runs commands unasked)
@@ -1901,6 +1906,7 @@ exit 0
 |   skip   com.me/dots:settings for omp: permissions.allow {"read":"./docs/**"}: oh-my-pi rules match commands and exact MCP tools only
 |   skip   com.me/dots:settings for omp: env: oh-my-pi has no setting for command environment variables
 |   skip   com.me/dots:settings for omp: attribution: oh-my-pi has no attribution setting
+|   skip   com.me/dots:reviewer for antigravity: agent reviewer: Antigravity's models are inherit, flash_lite, flash, pro; model sonnet left out
 |   skip   com.me/dots:settings for antigravity: permissions.allow {"read":"./docs/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: permissions.deny {"edit":"./secrets/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: effort: Antigravity has no effort setting
@@ -2028,6 +2034,45 @@ exit 0
 |     ]
 |   }
 | }
++ home/.gemini/config/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools:
+|   - view_file
+|   - grep_search
+|   - run_command
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ home/.gemini/config/hooks.json
+| {
+|   "dots": {
+|     "SessionStart": [
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/agent-env",
+|         "timeout": 10
+|       }
+|     ],
+|     "PreToolUse": [
+|       {
+|         "matcher": "run_command",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/notify"
+|       }
+|     ]
+|   }
+| }
 + home/.gemini/config/mcp_config.json
 | {
 |   "mcpServers": {
@@ -2043,6 +2088,13 @@ exit 0
 |     }
 |   }
 | }
++ home/.gemini/config/skills/ship/SKILL.md
+| ---
+| name: ship
+| description: Commit, push and open a pull request for the current branch.
+| disable-model-invocation: true
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
 + home/.omp/agent/AGENTS.md
 | Be concise. Prefer plain text.
 + home/.omp/agent/agents/reviewer.md
@@ -3115,6 +3167,22 @@ exit 0
 |         },
 |         {
 |           "kind": "file",
+|           "path": ".gemini/config/agents/reviewer.md",
+|           "hash": "f8d625200112cc010ae51d8aa9f97b82280503e8a0ccbe20f8c17644b0f9f12e",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".gemini/config/skills/ship/SKILL.md",
+|           "hash": "6faa1efbc9f500997a02f4d5314a9452b1431f1370dca842534f884797befa54",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "file",
 |           "path": ".gemini/GEMINI.md",
 |           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
 |           "targets": [
@@ -3150,6 +3218,60 @@ exit 0
 |               "-y",
 |               "@acme/weather-mcp@1.2.0"
 |             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "SessionStart"
+|           ],
+|           "value": {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "run_command",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/guard"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "Stop"
+|           ],
+|           "value": {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
 |           },
 |           "targets": [
 |             "antigravity"

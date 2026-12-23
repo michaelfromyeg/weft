@@ -3,11 +3,16 @@
 $ weft apply dots --target antigravity
 exit 0
 -- stdout
-|   write  ~/.gemini/skills/greet/SKILL.md
-|   write  ~/.gemini/skills/greet/scripts/wave.sh
+|   write  ~/.gemini/config/skills/greet/SKILL.md
+|   write  ~/.gemini/config/skills/greet/scripts/wave.sh
+|   write  ~/.gemini/config/agents/reviewer.md
+|   write  ~/.gemini/config/skills/ship/SKILL.md
 |   write  ~/.gemini/GEMINI.md
 |   set    ~/.gemini/config/mcp_config.json mcpServers.tldraw
 |   set    ~/.gemini/config/mcp_config.json mcpServers.weather
+|   add    ~/.gemini/config/hooks.json dots.SessionStart
+|   add    ~/.gemini/config/hooks.json dots.PreToolUse
+|   add    ~/.gemini/config/hooks.json dots.Stop
 |   set    ~/.gemini/antigravity-cli/settings.json agentMode
 |   set    ~/.gemini/antigravity-cli/settings.json toolPermission
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.allow
@@ -15,8 +20,9 @@ exit 0
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.ask
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
 |   add    ~/.gemini/antigravity-cli/settings.json permissions.deny
-| com.me/dots: made 12 change(s)
+| com.me/dots: made 17 change(s)
 -- stderr
+|   skip   com.me/dots:reviewer for antigravity: agent reviewer: Antigravity's models are inherit, flash_lite, flash, pro; model sonnet left out
 |   skip   com.me/dots:settings for antigravity: permissions.allow {"read":"./docs/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: permissions.deny {"edit":"./secrets/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
 |   skip   com.me/dots:settings for antigravity: effort: Antigravity has no effort setting
@@ -42,6 +48,52 @@ exit 0
 |     ]
 |   }
 | }
++ home/.gemini/config/agents/reviewer.md
+| ---
+| name: reviewer
+| description: Reviews a diff for correctness bugs before it is committed.
+| tools:
+|   - view_file
+|   - grep_search
+|   - run_command
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
+~ home/.gemini/config/hooks.json
+| {
+|   "mine": {
+|     "Stop": [
+|       {
+|         "command": "mine"
+|       }
+|     ]
+|   },
+|   "dots": {
+|     "SessionStart": [
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/agent-env",
+|         "timeout": 10
+|       }
+|     ],
+|     "PreToolUse": [
+|       {
+|         "matcher": "run_command",
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "$HOME/bin/guard"
+|           }
+|         ]
+|       }
+|     ],
+|     "Stop": [
+|       {
+|         "type": "command",
+|         "command": "$HOME/bin/notify"
+|       }
+|     ]
+|   }
+| }
 + home/.gemini/config/mcp_config.json
 | {
 |   "mcpServers": {
@@ -57,15 +109,22 @@ exit 0
 |     }
 |   }
 | }
-+ home/.gemini/skills/greet/SKILL.md
++ home/.gemini/config/skills/greet/SKILL.md
 | ---
 | name: greet
 | description: Greets the user warmly by name when they say hello.
 | ---
 | Say hi, then run `scripts/wave.sh`.
-+ home/.gemini/skills/greet/scripts/wave.sh (executable)
++ home/.gemini/config/skills/greet/scripts/wave.sh (executable)
 | #!/bin/sh
 | echo wave
++ home/.gemini/config/skills/ship/SKILL.md
+| ---
+| name: ship
+| description: Commit, push and open a pull request for the current branch.
+| disable-model-invocation: true
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
 + home/.weft/applied.json
 | {
 |   "version": 1,
@@ -74,7 +133,7 @@ exit 0
 |       "placements": [
 |         {
 |           "kind": "file",
-|           "path": ".gemini/skills/greet/SKILL.md",
+|           "path": ".gemini/config/skills/greet/SKILL.md",
 |           "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
 |           "targets": [
 |             "antigravity"
@@ -82,8 +141,24 @@ exit 0
 |         },
 |         {
 |           "kind": "file",
-|           "path": ".gemini/skills/greet/scripts/wave.sh",
+|           "path": ".gemini/config/skills/greet/scripts/wave.sh",
 |           "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".gemini/config/agents/reviewer.md",
+|           "hash": "f8d625200112cc010ae51d8aa9f97b82280503e8a0ccbe20f8c17644b0f9f12e",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".gemini/config/skills/ship/SKILL.md",
+|           "hash": "6faa1efbc9f500997a02f4d5314a9452b1431f1370dca842534f884797befa54",
 |           "targets": [
 |             "antigravity"
 |           ]
@@ -125,6 +200,60 @@ exit 0
 |               "-y",
 |               "@acme/weather-mcp@1.2.0"
 |             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "SessionStart"
+|           ],
+|           "value": {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "run_command",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/guard"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "Stop"
+|           ],
+|           "value": {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
 |           },
 |           "targets": [
 |             "antigravity"
@@ -222,4 +351,468 @@ exit 0
 |       ]
 |     }
 |   }
+| }
+
+$ weft apply dots --target antigravity,opencode
+exit 0
+-- stdout
+|   delete ~/.gemini/config/skills/greet/SKILL.md
+|   delete ~/.gemini/config/skills/greet/scripts/wave.sh
+|   write  ~/.agents/skills/greet/SKILL.md
+|   write  ~/.agents/skills/greet/scripts/wave.sh
+|   write  ~/.config/opencode/agents/reviewer.md
+|   write  ~/.config/opencode/commands/ship.md
+|   write  ~/.config/opencode/AGENTS.md
+|   set    ~/.config/opencode/opencode.json mcp.tldraw
+|   set    ~/.config/opencode/opencode.json mcp.weather
+|   set    ~/.config/opencode/opencode.json permission
+| com.me/dots: made 10 change(s)
+-- stderr
+|   skip   com.me/dots:agent-env for opencode: OpenCode has no command hooks (its plugins are JavaScript modules)
+|   skip   com.me/dots:settings for opencode: permissions.deny {"fetch":"example.com"}: OpenCode's webfetch permission can't name a domain
+|   skip   com.me/dots:settings for opencode: effort: OpenCode sets reasoning effort per model variant, not as one setting
+|   skip   com.me/dots:settings for opencode: env: OpenCode has no setting for command environment variables
+|   skip   com.me/dots:settings for opencode: attribution: OpenCode has no attribution setting
+|   skip   com.me/dots:reviewer for antigravity: agent reviewer: Antigravity's models are inherit, flash_lite, flash, pro; model sonnet left out
+|   skip   com.me/dots:settings for antigravity: permissions.allow {"read":"./docs/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
+|   skip   com.me/dots:settings for antigravity: permissions.deny {"edit":"./secrets/**"}: Antigravity would match more than the rule says (paths are whole directories, domains include subdomains)
+|   skip   com.me/dots:settings for antigravity: effort: Antigravity has no effort setting
+|   skip   com.me/dots:settings for antigravity: env: Antigravity has no setting for command environment variables
+|   skip   com.me/dots:settings for antigravity: attribution: Antigravity has no attribution setting
++ home/.agents/skills/greet/SKILL.md
+| ---
+| name: greet
+| description: Greets the user warmly by name when they say hello.
+| ---
+| Say hi, then run `scripts/wave.sh`.
++ home/.agents/skills/greet/scripts/wave.sh (executable)
+| #!/bin/sh
+| echo wave
++ home/.config/opencode/AGENTS.md
+| Be concise. Prefer plain text.
++ home/.config/opencode/agents/reviewer.md
+| ---
+| description: Reviews a diff for correctness bugs before it is committed.
+| mode: subagent
+| ---
+| You review diffs. Report only high-confidence bugs, each with a file and line.
++ home/.config/opencode/commands/ship.md
+| ---
+| description: Commit, push and open a pull request for the current branch.
+| ---
+| Commit the staged changes, push the branch and open a pull request titled $ARGUMENTS.
++ home/.config/opencode/opencode.json
+| {
+|   "mcp": {
+|     "tldraw": {
+|       "type": "remote",
+|       "url": "https://tldraw.example/mcp",
+|       "enabled": true
+|     },
+|     "weather": {
+|       "type": "local",
+|       "command": [
+|         "npx",
+|         "-y",
+|         "@acme/weather-mcp@1.2.0"
+|       ],
+|       "enabled": true
+|     }
+|   },
+|   "permission": {
+|     "*": "ask",
+|     "read": {
+|       "*": "allow",
+|       "docs/**": "allow",
+|       ".env": "deny"
+|     },
+|     "glob": "allow",
+|     "grep": "allow",
+|     "list": "allow",
+|     "edit": {
+|       "*": "allow",
+|       "secrets/**": "deny"
+|     },
+|     "bash": {
+|       "git diff *": "allow",
+|       "git push *": "ask"
+|     },
+|     "github_get_issue": "allow"
+|   }
+| }
+- home/.gemini/config/skills/greet/SKILL.md
+- home/.gemini/config/skills/greet/scripts/wave.sh
+~ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/dots": {
+|       "placements": [
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/greet/SKILL.md",
+|           "hash": "14a4d550a0e4b8b15c6a94f9e666531cbbf43e860364575e3d56bcc7aaa5f6b7",
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".agents/skills/greet/scripts/wave.sh",
+|           "hash": "3d71361fd67b41dbd2a5b1949f21f4fe12e216f8a830fcf458fd8329f6de62fc",
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".config/opencode/agents/reviewer.md",
+|           "hash": "8d1ecb6d0c53fd1b3f7bb2893b79124b9e28501ce880dd414486aaa2b4d3f970",
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".config/opencode/commands/ship.md",
+|           "hash": "d0647896e33dc71dcf7f8cd2ead6f6e99dbe6d0e2af50d0f19b1042b70f3bfde",
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".config/opencode/AGENTS.md",
+|           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".config/opencode/opencode.json",
+|           "format": "json",
+|           "key": [
+|             "mcp",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "type": "remote",
+|             "url": "https://tldraw.example/mcp",
+|             "enabled": true
+|           },
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".config/opencode/opencode.json",
+|           "format": "json",
+|           "key": [
+|             "mcp",
+|             "weather"
+|           ],
+|           "value": {
+|             "type": "local",
+|             "command": [
+|               "npx",
+|               "-y",
+|               "@acme/weather-mcp@1.2.0"
+|             ],
+|             "enabled": true
+|           },
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".config/opencode/opencode.json",
+|           "format": "json",
+|           "key": [
+|             "permission"
+|           ],
+|           "value": {
+|             "*": "ask",
+|             "read": {
+|               "*": "allow",
+|               "docs/**": "allow",
+|               ".env": "deny"
+|             },
+|             "glob": "allow",
+|             "grep": "allow",
+|             "list": "allow",
+|             "edit": {
+|               "*": "allow",
+|               "secrets/**": "deny"
+|             },
+|             "bash": {
+|               "git diff *": "allow",
+|               "git push *": "ask"
+|             },
+|             "github_get_issue": "allow"
+|           },
+|           "targets": [
+|             "opencode"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".gemini/config/agents/reviewer.md",
+|           "hash": "f8d625200112cc010ae51d8aa9f97b82280503e8a0ccbe20f8c17644b0f9f12e",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".gemini/config/skills/ship/SKILL.md",
+|           "hash": "6faa1efbc9f500997a02f4d5314a9452b1431f1370dca842534f884797befa54",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "file",
+|           "path": ".gemini/GEMINI.md",
+|           "hash": "5fd59ba78e641bc196ae9b5a6e3c56ef8ecfedd54b08c6e9fd5c3408654c7bf1",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".gemini/config/mcp_config.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "tldraw"
+|           ],
+|           "value": {
+|             "serverUrl": "https://tldraw.example/mcp"
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".gemini/config/mcp_config.json",
+|           "format": "json",
+|           "key": [
+|             "mcpServers",
+|             "weather"
+|           ],
+|           "value": {
+|             "command": "npx",
+|             "args": [
+|               "-y",
+|               "@acme/weather-mcp@1.2.0"
+|             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "SessionStart"
+|           ],
+|           "value": {
+|             "type": "command",
+|             "command": "$HOME/bin/agent-env",
+|             "timeout": 10
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "PreToolUse"
+|           ],
+|           "value": {
+|             "matcher": "run_command",
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "$HOME/bin/guard"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/config/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "dots",
+|             "Stop"
+|           ],
+|           "value": {
+|             "type": "command",
+|             "command": "$HOME/bin/notify"
+|           },
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "agentMode"
+|           ],
+|           "value": "accept-edits",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "entry",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "toolPermission"
+|           ],
+|           "value": "request-review",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "command(git diff)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "allow"
+|           ],
+|           "value": "mcp(github/get_issue)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "ask"
+|           ],
+|           "value": "command(git push)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "read_file(./.env)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         },
+|         {
+|           "kind": "element",
+|           "path": ".gemini/antigravity-cli/settings.json",
+|           "format": "json",
+|           "key": [
+|             "permissions",
+|             "deny"
+|           ],
+|           "value": "read_url(example.com)",
+|           "targets": [
+|             "antigravity"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }
+
+$ weft unapply com.me/dots
+exit 0
+-- stdout
+|   delete ~/.agents/skills/greet/SKILL.md
+|   delete ~/.agents/skills/greet/scripts/wave.sh
+|   delete ~/.config/opencode/agents/reviewer.md
+|   delete ~/.config/opencode/commands/ship.md
+|   delete ~/.config/opencode/AGENTS.md
+|   delete ~/.gemini/config/agents/reviewer.md
+|   delete ~/.gemini/config/skills/ship/SKILL.md
+|   delete ~/.gemini/GEMINI.md
+|   unset  ~/.config/opencode/opencode.json mcp.tldraw
+|   unset  ~/.config/opencode/opencode.json mcp.weather
+|   unset  ~/.config/opencode/opencode.json permission
+|   unset  ~/.gemini/config/mcp_config.json mcpServers.tldraw
+|   unset  ~/.gemini/config/mcp_config.json mcpServers.weather
+|   remove ~/.gemini/config/hooks.json dots.SessionStart
+|   remove ~/.gemini/config/hooks.json dots.PreToolUse
+|   remove ~/.gemini/config/hooks.json dots.Stop
+|   unset  ~/.gemini/antigravity-cli/settings.json agentMode
+|   unset  ~/.gemini/antigravity-cli/settings.json toolPermission
+|   remove ~/.gemini/antigravity-cli/settings.json permissions.allow
+|   remove ~/.gemini/antigravity-cli/settings.json permissions.allow
+|   remove ~/.gemini/antigravity-cli/settings.json permissions.ask
+|   remove ~/.gemini/antigravity-cli/settings.json permissions.deny
+|   remove ~/.gemini/antigravity-cli/settings.json permissions.deny
+| com.me/dots: 23 change(s)
+- home/.agents/skills/greet/SKILL.md
+- home/.agents/skills/greet/scripts/wave.sh
+- home/.config/opencode/AGENTS.md
+- home/.config/opencode/agents/reviewer.md
+- home/.config/opencode/commands/ship.md
+- home/.config/opencode/opencode.json
+- home/.gemini/GEMINI.md
+- home/.gemini/antigravity-cli/settings.json
+- home/.gemini/config/agents/reviewer.md
+~ home/.gemini/config/hooks.json
+| {
+|   "mine": {
+|     "Stop": [
+|       {
+|         "command": "mine"
+|       }
+|     ]
+|   }
+| }
+- home/.gemini/config/mcp_config.json
+- home/.gemini/config/skills/ship/SKILL.md
+~ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {}
 | }
