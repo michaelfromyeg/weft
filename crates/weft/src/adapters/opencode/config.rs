@@ -171,7 +171,7 @@ fn opencode_settings(settings: &Value, file: &str) -> Vec<PlaceResult> {
         .is_some_and(|e| crate::js::truthy(Some(e)))
     {
         out.push(skip(
-            "effort: OpenCode sets reasoning effort per model variant, not as one setting",
+            "effort: OpenCode sets it per model as `provider/model#variant`, and an unknown variant fails the run; use passthrough.opencode",
         ));
     }
     out.extend(unsupported_env_and_attribution(settings, "OpenCode"));
@@ -404,6 +404,18 @@ mod tests {
             vec![
                 "permissions.mode auto: OpenCode has no reviewer mode",
                 r#"permissions.deny {"fetch":"example.com"}: OpenCode's webfetch permission can't name a domain"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn effort_is_skipped_with_where_opencode_takes_it() {
+        let results = opencode_settings(&json!({ "effort": "high" }), "opencode.json");
+
+        assert_eq!(
+            skips(&results),
+            vec![
+                "effort: OpenCode sets it per model as `provider/model#variant`, and an unknown variant fails the run; use passthrough.opencode"
             ]
         );
     }

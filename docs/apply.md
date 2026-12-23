@@ -183,15 +183,16 @@ Where each harness keeps them:
 - oh-my-pi: `config.yml` `tools.approvalMode`, `bash.patterns` (deny first, as the
   first match wins), `tools.approval.mcp__<server>_<tool>`, `modelRoles.default`,
   `defaultThinkingLevel`.
-- OpenCode (1.x): the `permission` object in weft's `opencode.json`, written whole so
+- OpenCode: the `permission` object in weft's `opencode.json`, written whole so
   its order is the rule order (OpenCode applies the last matching rule): the mode first
   (`ask` is `"*": "ask"` with reads allowed, `accept-edits` also allows edits, `bypass`
   is `"*": "allow"`; there's no `auto`), then allow, ask and deny rules. Commands go to
   `bash` as `"git diff *"`, paths to `read`/`edit` relative to the project (`./.env` is
   `.env`; absolute paths are skipped), MCP tools to `<server>_<tool>`. Domains are
   skipped (OpenCode's `webfetch` takes no pattern), as are effort, env and attribution.
-  `model.opencode` is written as `model` (`provider/model`). OpenCode's current docs
-  describe a `permissions` rule list; that is opencode2, which OpenCode 1.19 rejects.
+  `model.opencode` is written as `model` (`provider/model`). OpenCode 2 also has a
+  native `permissions` list; weft writes the V1 `permission` object, which both versions
+  read.
 - Antigravity: `~/.gemini/antigravity-cli/settings.json`, user scope only. Path rules
   that are globs and allowed domains are skipped, since Antigravity would match whole
   directories and subdomains.
@@ -202,7 +203,7 @@ Where each harness keeps them:
 |----------------|-----------------------------------|----------------------------------------|------------------------------|----------------------------|-----------------------------|---------------------------------|----------------|
 | `skill`        | `~/.claude/skills/<leaf>/`        | `~/.agents/skills/<leaf>/`             | `~/.agents/skills/<leaf>/`*  | `~/.agents/skills/<leaf>/` | `~/.omp/agent/skills/`      | `~/.gemini/config/skills/<leaf>/`*** | -              |
 | `agent`        | `~/.claude/agents/<leaf>.md`      | `~/.codex/agents/<leaf>.toml`          | `~/.cursor/agents/<leaf>.md`* | -                         | `~/.omp/agent/agents/`      | `~/.gemini/config/agents/<leaf>.md` | -              |
-| `command`      | `~/.claude/commands/<leaf>.md`    | `~/.codex/prompts/<leaf>.md`           | `~/.cursor/commands/<leaf>.md` | `~/.pi/agent/prompts/`   | `~/.omp/agent/commands/`    | `~/.gemini/config/skills/<leaf>/` | -              |
+| `command`      | `~/.claude/commands/<leaf>.md`    | - (removed in 0.118)                   | `~/.cursor/commands/<leaf>.md` | `~/.pi/agent/prompts/`   | `~/.omp/agent/commands/`    | `~/.gemini/config/skills/<leaf>/` | -              |
 | `instructions` | `~/.claude/CLAUDE.md`             | `~/.codex/AGENTS.md`                   | - (settings UI only)         | `~/.pi/agent/AGENTS.md`    | `~/.omp/agent/AGENTS.md`    | `~/.gemini/GEMINI.md`           | -              |
 | `mcp`          | `~/.claude.json`                  | `~/.codex/config.toml`                 | `~/.cursor/mcp.json`         | `~/.pi/agent/mcp.json`     | `~/.omp/agent/mcp.json`     | `~/.gemini/config/mcp_config.json` | `claude_desktop_config.json` (stdio only) |
 | `hook` (.json) | `~/.claude/settings.json`         | `~/.codex/hooks.json`                  | `~/.cursor/hooks.json`*      | -                          | -                           | `~/.gemini/config/hooks.json`   | -              |
