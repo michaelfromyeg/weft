@@ -5,6 +5,7 @@ exit 0
 -- stdout
 |   found  Claude Code 2.1.0
 |   found  Codex CLI 0.130.0
+|   found  Cursor (not installed)
 |   write  ~/.claude/skills/greet/SKILL.md
 |   write  ~/.claude/skills/greet/scripts/wave.sh
 |   write  ~/.claude/agents/reviewer.md

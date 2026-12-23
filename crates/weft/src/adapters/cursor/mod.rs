@@ -21,9 +21,11 @@ const TARGET_SCHEMA: &str = "cursor-plugin/2";
 pub static COMPAT: HarnessCompat = HarnessCompat {
     name: "Cursor",
     version_command: Some("cursor-agent --version"),
-    // cursor-agent's date versions, which weft detects: plugins, hooks and
-    // `--plugin-dir` verified with 2026.12.04 (docs/harness-research.md).
-    range: ">=2026.12.4 <2026.13.0",
+    // cursor-agent's date versions: plugins, hooks and `--plugin-dir` verified with
+    // 2026.12.04, and the CLI's code and help compared with 2026.12.15
+    // (docs/harness-research.md). Date versions have no major; the bound is a re-check
+    // date.
+    range: ">=2026.12.4 <2027.4.0",
     // cursor-agent registers a user-scope marketplace from a git URL and removes it
     // (2026.12.04); installing is in-app only.
     marketplace: Some(MarketplaceSupport::CliRegister {

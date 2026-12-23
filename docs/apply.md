@@ -247,9 +247,9 @@ are covered under [Settings](#settings).
 
 ## Harness versions
 
-Apply runs each harness's version command (`claude --version`, `codex --version`,
-`pi --version`, `omp --version`) and compares it with the range weft's formats for
-that harness were verified against. `--verbose` lists what it found.
+Apply runs each harness's version command (`claude --version`, `cursor-agent --version`,
+`agy --version`, ...) and compares it with the range weft's formats for that harness
+were verified against. `--verbose` lists what it found.
 
 - Not installed: everything is still written, so a fresh machine is configured
   before the agent's first launch.
@@ -260,8 +260,9 @@ that harness were verified against. `--verbose` lists what it found.
 - `--strict` turns both into errors and writes nothing (useful in CI).
 - `--harness pi@1.8.0,codex@0.130.0` declares versions instead of detecting them.
 
-Antigravity and Claude Desktop have no version-printing CLI, and Cursor's prints a
-date-hash build (`2026.12.04-3564be9`) rather than a version, so they aren't checked.
+Cursor's version is a date (`2026.12.04-3564be9` is read as 2026.12.4), so its range
+ends at a date to check it again by, not at a major version. Claude Desktop has no
+version-printing CLI, so it isn't checked.
 
 ## Ownership
 

@@ -114,6 +114,14 @@
     - weft: apply dots --target pi,codex --strict
     - weft: apply dots --target pi,codex --harness pi@1.8.0,codex@0.130.0
 
+- name: harness-versions-cursor-antigravity
+  fixtures: { work/dots: golden/fixtures/dots }
+  harnesses: [cursor-agent, agy]
+  steps:
+    - weft: apply dots --target cursor,antigravity --only greet --strict
+    - weft: apply dots --target cursor,antigravity --only greet
+      env: { FAKE_CURSOR_AGENT_VERSION: "2027.05.01-abcdef0", FAKE_AGY_VERSION: "1.9.0" }
+
 - name: strict-fails
   fixtures: { work/dots: golden/fixtures/dots }
   harnesses: [pi]

@@ -18,8 +18,8 @@ use crate::schema::{Component, Plugin};
 /// /2: the catalog moved to `.github/plugin/marketplace.json` with a `metadata` wrapper.
 const TARGET_SCHEMA: &str = "copilot-plugin/2";
 
-/// Copilot CLI and the version line weft's Copilot formats were verified against: v1.0.62
-/// (manual install test: marketplace add + plugin install).
+/// Copilot CLI and the version line weft's Copilot formats were verified against: 1.0.129
+/// (marketplace add and remove, plugin install and uninstall, and `--plugin-dir`).
 pub static COMPAT: HarnessCompat = HarnessCompat {
     name: "Copilot CLI",
     version_command: Some("copilot --version"),

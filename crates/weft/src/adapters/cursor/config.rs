@@ -11,8 +11,7 @@
 //! each one twice and run each hook twice.
 //!
 //! Commands are always copied: whether Cursor follows a symlinked command file is
-//! undocumented. No harness range: the CLI prints a date-hash version (e.g.
-//! 2026.12.04-3564be9), not semver.
+//! undocumented.
 //! Source: docs.grok.com/build (Cursor's docs, Dec 2026), see harness-research.md.
 
 use std::sync::LazyLock;
@@ -20,6 +19,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
+use super::COMPAT;
 use crate::adapters::SHARED_SKILLS_TARGETS;
 use crate::core::diagnostics::Result;
 use crate::kit::config::{
@@ -28,7 +28,7 @@ use crate::kit::config::{
     place_in_ignored_project_files, place_markdown_file, place_mcp, place_tree,
     placed_by_another_target, read_hook_groups, read_settings, rules, skip,
 };
-use crate::kit::strings;
+use crate::kit::{HarnessCompat, strings};
 use crate::schema::Component;
 
 /// Cursor's hooks.json event for a canonical (Claude Code) event: the mapping Cursor
@@ -187,6 +187,10 @@ impl ConfigAdapter for CursorConfig {
 
     fn name(&self) -> &'static str {
         "Cursor"
+    }
+
+    fn harness(&self) -> Option<&HarnessCompat> {
+        Some(&COMPAT)
     }
 
     fn place(&self, component: &Component, ctx: &ConfigCtx) -> Result<Vec<PlaceResult>> {

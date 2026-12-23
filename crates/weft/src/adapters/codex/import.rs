@@ -22,7 +22,7 @@ static GITHUB_URL: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Where a Codex marketplace entry's `source` points, `None` when a field it needs is
-/// missing or weft can't fetch it. Codex 0.175 (core-plugins/src/marketplace.rs) takes a
+/// missing or weft can't fetch it. Codex 0.180 (core-plugins/src/marketplace.rs) takes a
 /// plain local path, or an object: `local`, `url` / `git-subdir` (with `ref` or `sha`;
 /// the sha wins), or `npm` (`package`, `version`, `registry`).
 fn plugin_source(source: Option<&Value>) -> Option<PluginSource> {

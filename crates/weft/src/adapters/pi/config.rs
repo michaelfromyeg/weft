@@ -13,7 +13,7 @@ use crate::kit::config::{
 use crate::kit::{HarnessCompat, strings};
 use crate::schema::Component;
 
-/// Formats checked against pi 1.8.0's docs.
+/// Formats checked against pi 1.11.0: prompts, `.agents/skills` and `.pi/mcp.json` ran.
 pub static PI_COMPAT: HarnessCompat = HarnessCompat {
     name: "pi",
     version_command: Some("pi --version"),
@@ -21,7 +21,8 @@ pub static PI_COMPAT: HarnessCompat = HarnessCompat {
     marketplace: None,
 };
 
-/// Formats checked against the omp 19.4 sources.
+/// Formats checked against the omp 19.4 sources and 19.8.12, which read every setting and
+/// ran a command.
 pub static OMP_COMPAT: HarnessCompat = HarnessCompat {
     name: "oh-my-pi",
     version_command: Some("omp --version"),
@@ -141,10 +142,10 @@ impl ConfigAdapter for PiConfig {
 }
 
 /// oh-my-pi's config, in `~/.omp/agent` or a project's `.omp`: Markdown sub-agents in
-/// `agents/`, commands in `commands/`, skills in `skills/` (omp doesn't read
-/// `.agents/skills`), and MCP servers in `mcp.json`. Instructions are
-/// `~/.omp/agent/AGENTS.md` or the project's AGENTS.md. Hooks are TypeScript modules,
-/// so a hooks.json has no place.
+/// `agents/`, commands in `commands/`, skills in `skills/` (omp also reads
+/// `.agents/skills`, at lower priority, and drops an identical copy), and MCP servers in
+/// `mcp.json`. Instructions are `~/.omp/agent/AGENTS.md` or the project's AGENTS.md.
+/// Hooks are TypeScript modules, so a hooks.json has no place.
 pub struct OmpConfig;
 
 impl ConfigAdapter for OmpConfig {

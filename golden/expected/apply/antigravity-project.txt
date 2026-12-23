@@ -3,6 +3,7 @@
 $ weft apply --scope project --target antigravity --verbose
 exit 0
 -- stdout
+|   found  Antigravity CLI (not installed)
 |   link   .agents/skills/lint
 |   write  .agents/agents/planner.md
 |   write  .agents/skills/ship/SKILL.md
@@ -276,6 +277,7 @@ exit 0
 $ weft apply --only AGENTS,guard --target antigravity --verbose
 exit 0
 -- stdout
+|   found  Antigravity CLI (not installed)
 |   write  ~/.gemini/GEMINI.md
 |   add    ~/.gemini/config/hooks.json repo.PreToolUse
 | com.acme/repo: made 2 change(s)
