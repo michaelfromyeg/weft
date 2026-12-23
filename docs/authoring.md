@@ -347,8 +347,9 @@ Each run loads only the component under test, and never touches your harness con
 | codex    | `weft apply --scope project` into `~/.weft/eval/codex`               |
 
 A case whose prompt starts with `/` runs that command: Claude Code, Cursor and Copilot
-take `/name args` as the prompt, and OpenCode's driver passes it as `--command name`.
-Codex has no custom commands, so command evals are UNTESTED there.
+take `/name args` as the prompt. Command evals are UNTESTED on Codex, which has no custom
+commands, and on OpenCode, whose `opencode run` can't run one. OpenCode evals need
+OpenCode 2; with OpenCode 1 installed they are UNTESTED.
 
 Codex has no per-run plugin flag, so it runs in a fixed directory, `~/.weft/eval/codex`,
 emptied before each run. It runs with `--trust` (which Codex saves to

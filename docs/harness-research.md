@@ -6,9 +6,8 @@ change is a version bump rather than a rewrite (spec §2, §8). Where a fact is 
 the driver must degrade honestly (report UNTESTED) rather than guess.
 
 > The biggest correction to the spec: structured tool-call traces are not uniformly
-> available. Claude/Codex/Cursor/OpenCode expose them only on a *specific* output
-> mode, and Copilot has none from headless `-p`. `trace` assertions degrade to
-> `output` assertions on harnesses without a trace (spec §14).
+> available. Each harness exposes them only on a *specific* output mode. `trace`
+> assertions degrade to `output` assertions on harnesses without a trace (spec §14).
 
 ## Trace availability matrix
 
@@ -17,8 +16,8 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
 | claude   | `claude -p <prompt> --output-format stream-json --verbose`               | yes (NDJSON)      |
 | codex    | `codex exec --json <prompt>`                                             | yes (JSONL)       |
 | cursor   | `cursor-agent -p <prompt> --force --output-format stream-json`           | yes (NDJSON)      |
-| copilot  | `copilot -p <prompt> -s` (+ `--allow-tool`/`--allow-all`)                | no -> degrade     |
-| opencode | `opencode run <prompt> --format json` *or* SDK `/event` SSE              | yes (JSONL/SSE)   |
+| copilot  | `copilot -p <prompt> --output-format json --allow-all` (since 0.0.422)   | yes (JSONL)       |
+| opencode | `opencode run <prompt> --standalone --format json` *or* SDK `/event` SSE | yes (JSONL/SSE)   |
 
 ---
 
@@ -165,6 +164,14 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
     remains supported. weft still emits `.codex-plugin/`.
   - 0.169: `codex exec` leaves project config and MCP servers disabled in untrusted
     directories unless run with `--trust`.
+- Changes from 0.175 to 0.180 (source at both tags; 0.180.0 run against a mock model):
+  plugin, marketplace, config, rules and agent formats are unchanged.
+  `command_migration.rs` and the manifest parser moved to the `plugin-materialization`
+  crate. Since 0.178 (#66906) `codex exec --json` also reports `tool_call` (`tool`),
+  `function_call_output` (`name`), `hook_prompt` and `sub_agent_activity` (`kind`) items,
+  and marks warnings with `severity: "warning"` on `error` items. A plugin's `.mcp.json`
+  doesn't expand `${CLAUDE_PLUGIN_ROOT}` or `${PLUGIN_ROOT}`; a relative `cwd` resolves
+  against the plugin root.
 
 ## Cursor (`cursor-agent`) — confidence: high
 
@@ -202,9 +209,14 @@ the driver must degrade honestly (report UNTESTED) rather than guess.
 
 ## GitHub Copilot CLI (`@github/copilot`) — confidence: high
 
-- Trace: NONE from headless `copilot -p`. Only `--share <path>` (markdown transcript) /
-  `--share-gist`. `--output-format`/`--json` exist ONLY on `copilot mcp` subcommands.
-  So `trace` assertions must degrade to `output` for copilot. Auto-approve: `--allow-all`/`--yolo`
+- Trace: `copilot -p <prompt> --output-format json` (since 0.0.422; checked with 1.0.129
+  against a mock model) prints one event per line, `{type, data, id, timestamp}`. A tool
+  call is `tool.execution_start` with `data.toolName`: `<server>-<tool>` for an MCP call
+  (also `mcpServerName`, `mcpToolName`), `task` for a subagent, `skill` for a skill. The
+  answer is the last `assistant.message` with a non-empty `data.content`; events from
+  inside a subagent also carry a top-level `agentId`. The last line is
+  `{"type":"result","exitCode":0}`. A custom provider's API key is masked as
+  `******` wherever its value appears in the output. Auto-approve: `--allow-all`/`--yolo`
   or `--allow-tool='shell(git:*),write,url,mcp(<server>)'`. `-s`/`--silent` strips decoration.
 - Config dir: `~/.copilot` (relocate via `COPILOT_HOME` env; there is no `--config-dir` flag).
   - skills `~/.copilot/skills/<name>/SKILL.md`; agents `~/.copilot/agents/<name>.agent.md`;
@@ -387,8 +399,8 @@ Verified for `settings` components. Local: Claude Code 2.1.332, Codex 0.174.0, p
   `read_url()` (includes subdomains), `mcp(server/tool)`. Model saved by label.
 - Not apply targets yet, for later: Gemini CLI (`general.defaultApprovalMode`, YOLO
   CLI-only, workspace policies non-functional), Copilot CLI (`defaultPermissionMode`
-  user-only, tool rules only as flags), OpenCode 2.x (a `permissions` rule array,
-  last match wins; weft's opencode adapter is verified only below 1.0).
+  user-only, tool rules only as flags), OpenCode 2's native `permissions`
+  rule array (last match wins; weft writes the V1 `permission` object, which it converts).
 
 ## Installing plugins through each harness's CLI (verified 2026-12-08)
 
@@ -400,17 +412,18 @@ Verified for `settings` components. Local: Claude Code 2.1.332, Codex 0.174.0, p
   session. At project scope Claude writes the marketplace's absolute path into
   `.claude/settings.json`, so weft uses `--scope local` (`settings.local.json`).
   `claude plugin uninstall <p>@<m> --scope ...` and `marketplace remove <m>` undo it.
-- Codex 0.174: `codex plugin marketplace add <dir>` and `codex plugin add <p>@<m>`
+- Codex 0.174, rechecked with 0.180: `codex plugin marketplace add <dir>` and `codex plugin add <p>@<m>`
   succeed when repeated. Codex copies the plugin to
   `$CODEX_HOME/plugins/cache/<m>/<p>/<version>/`, and running `plugin add` again
   refreshes that copy even at the same version. There's no project scope.
   `codex plugin remove <p>@<m>` and `marketplace remove <m>` undo it; removing the
   marketplace also removes its plugins.
-- Copilot CLI 1.0.123: `copilot plugin marketplace add <dir>` and `copilot plugin install
-  <p>@<m>` load the plugin "live from" the marketplace directory, with nothing copied.
+- Copilot CLI 1.0.123, rechecked with 1.0.129: `copilot plugin marketplace add <dir>`
+  and `copilot plugin install <p>@<m>` load the plugin "live from" the marketplace directory, with nothing copied.
   Installing a local plugin directory directly works but prints a deprecation warning
   ("Only plugin@marketplace installs will be supported in a future release").
-  `copilot plugin uninstall <p>` takes the bare name.
+  `copilot plugin uninstall <p>` takes the bare name. Adding a marketplace that is already
+  registered fails with "already registered" (1.0.129).
 - Cursor (cursor-agent 2026.12.04): `agent plugin marketplace add <git URL> [--git-ref
   <ref>]` registers a marketplace at user scope (checked on a real account with a
   weft-built marketplace pushed to a branch); it rejects a bare `owner/repo` ("Expected:
@@ -456,6 +469,52 @@ against OpenCode 1.19.6:
   permission is `<server>_<tool>` (deny hides the tool). Checked live: a `bash` deny
   and a `read` deny both held.
 
+## OpenCode 2 (2.6.7, verified 2026-12-23)
+
+Run against a mock model, with source at v2.6.7
+(https://github.com/anomalyco/opencode/releases/tag/v2.6.7).
+
+- Installed as the npm package `@opencode/cli` (2.0.0 was published 2026-09-11), with
+  `curl -fsSL https://opencode.ai/v2/install | bash` or
+  `brew install anomalyco/tap/opencode-v2`. The old `opencode-ai` package stops at 1.19.6.
+  The binary is still `opencode`; `--version` prints `opencode v2.6.7`.
+- What `weft apply` writes for OpenCode 1 loads as it is: OpenCode 2 converts V1's
+  `permission` and `mcp.<name>` (`enabled`) in memory. Its own forms are a `permissions`
+  list and `mcp.servers.<name>` (`disabled`); when both name a server, the native one wins,
+  and `mcp.servers` or `mcp.timeout` is a V1 server only when it has `type: local` or
+  `type: remote` (packages/core/src/config/normalize.ts).
+- Agents: without a `mode` an agent is `primary` and can't be called as a subagent ("Agent
+  keeper cannot run as a subagent"). A file with `tools: Read, Grep` or `model: sonnet` in
+  its frontmatter is skipped.
+- `opencode run` uses a background service when one is running, and that service ignores
+  this run's `OPENCODE_CONFIG_DIR`; `--standalone` starts a private server instead.
+  OpenCode 1.19.6 rejects the flag. `OPENCODE_CONFIG_DIR` replaces the global config
+  directory rather than adding to it (source).
+- Commands run in the TUI or through `POST /api/session/:id/command`; `opencode run` can't
+  run one.
+- Trace: the model calls MCP tools from code it passes to the `execute` tool, whose
+  `tool_use` event lists them: `part.state.metadata.metadata.toolCalls[].tool`, e.g.
+  `vault.codeword`. The subagent tool is `subagent` (`task` in 1.19.6).
+- Effort is part of the model (`provider/model#variant`), and an unknown variant fails the
+  run.
+
+## Rechecks on 2026-12-23
+
+Where a newer version behaved as the sections above say:
+
+- Claude Code 2.1.357: `claude plugin validate --strict`, and marketplace add, plugin
+  install, uninstall and marketplace remove. `--plugin-dir` wasn't run again.
+- cursor-agent 2026.12.15: the bundled JS compared with 2026.12.04 is unchanged for the
+  plugin loader, permissions, plugin-root variables, hook mapping and tool names, and
+  every flag weft uses is still in `--help`. Not run signed in.
+- Antigravity 1.6.3, signed out: `agy plugin validate --strict`, install, list and
+  uninstall. `agy -p` and project plugins need a sign-in and weren't run.
+- pi 1.11.0: prompts, `.agents/skills` and `.pi/mcp.json` load; a project's files load only
+  once the project is trusted (`--approve`).
+- omp 19.8.12: `omp config list` read every setting weft writes, and a `.omp/commands`
+  file ran. omp also reads `.agents/skills`, at lower priority than `.omp/skills`, and drops
+  identical copies.
+
 ## Loading a plugin for one run (verified 2026-12-09)
 
 Checked with `fixtures/eval-probe` (a skill, a stdio MCP server, a SessionStart hook),
@@ -488,8 +547,8 @@ logged-in CLIs, and nothing installed: Claude Code 2.1.332, Codex 0.175.0, curso
   CLI, from `OPENCODE_CONFIG_DIR` in OpenCode, and from an applied
   `.codex/agents/<name>.toml` in Codex (its trace shows a `collab_tool_call`).
 - Commands: `-p "/name"` runs a plugin command in Claude Code, cursor-agent and Copilot
-  CLI. `opencode run "/name"` is sent as plain text; `opencode run --command name` runs
-  it.
+  CLI. `opencode run "/name"` is sent as plain text; `opencode run --command name` ran it
+  in OpenCode 1, and OpenCode 2 has no such flag.
 
 ## Antigravity plugins (agy 1.5.27, verified 2026-12-09)
 

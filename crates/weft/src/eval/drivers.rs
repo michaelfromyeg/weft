@@ -37,17 +37,17 @@ enum Format {
 
 /// How a run gets the plugin under evaluation, without installing it into the user's
 /// harness config. Each was checked with a probe plugin (a skill and a stdio MCP
-/// server) on 2026-12-09; see docs/harness-research.md.
+/// server); see docs/harness-research.md.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Load {
     /// Pass the built plugin's directory with `--plugin-dir` (Claude Code 2.1.332,
-    /// Copilot CLI 1.0.123, cursor-agent 2026.12.04).
+    /// Copilot CLI 1.0.129, cursor-agent 2026.12.04).
     PluginDir,
     /// Point this environment variable at the built plugin's directory, which the
-    /// harness reads as a config directory (OpenCode 1.19: `OPENCODE_CONFIG_DIR`).
+    /// harness reads as a config directory (OpenCode 2.6.7: `OPENCODE_CONFIG_DIR`).
     ConfigDirEnv(&'static str),
     /// Apply the plugin as project config in a fixed directory, `<weft home>/eval/<target>`
-    /// (Codex 0.175, which has no per-run plugin flag). Codex leaves an untrusted
+    /// (Codex 0.180, which has no per-run plugin flag). Codex leaves an untrusted
     /// project's MCP servers and hooks off and saves `--trust` to its config, so the
     /// directory is fixed: one trust entry, not one per run.
     ProjectConfig,
