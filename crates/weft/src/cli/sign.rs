@@ -17,7 +17,7 @@ pub(super) fn sign(dir: &str) -> Result<()> {
     };
     let weft_dir = path::join2(dir, ".weft");
     std::fs::create_dir_all(&weft_dir)?;
-    std::fs::write(path::join2(&weft_dir, ".gitignore"), "*\n")?;
+    crate::core::secrets::ignore_in_weft_dir(dir, &["signing.key"])?;
     let key_path = path::join2(&weft_dir, "signing.key");
     let key = if crate::core::fsx::exists(&key_path) {
         read_private_key(&std::fs::read_to_string(&key_path)?)?
