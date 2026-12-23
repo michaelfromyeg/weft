@@ -10,9 +10,9 @@
 use std::collections::HashMap;
 
 use crate::adapters::Registry;
-use crate::core::api::{load_marketplace, load_resolved, resolve_marketplace_entry};
+use crate::core::api::{load_marketplace, load_marketplace_entry, load_resolved};
 use crate::core::compile::{CompileResult, compile_checked, synth_marketplace};
-use crate::core::deps::{DependencyRecord, resolve_dependencies};
+use crate::core::deps::DependencyRecord;
 use crate::core::diagnostics::{Diagnostic, Error, Result};
 use crate::core::fsx;
 use crate::core::loader::FetchedPlugin;
@@ -431,24 +431,14 @@ pub fn install_marketplace<'r>(
     let mut installs = Vec::new();
     let mut harness = HarnessReport::default();
     for entry in &marketplace.entries {
-        let resolved = resolve_marketplace_entry(entry, &marketplace.root).map_err(|err| {
-            Error::compile(
-                format!("marketplace entry \"{}\" failed", entry.plugin),
-                vec![Diagnostic::error("plugins", err.to_string())],
-            )
-        })?;
-        let mut fb = resolved.fb;
-        if let Some(v) = &entry.version {
-            fb.plugin.version = v.clone();
-        }
-        let (merged, deps) = resolve_dependencies(fb)?;
+        let (resolved, dependencies) = load_marketplace_entry(entry, &marketplace.root)?;
         let entry_opts = InstallOptions {
             only: None,
             ..opts.clone()
         };
         let (install, report) = install_resolved(
-            merged,
-            &deps,
+            resolved.fb,
+            &dependencies,
             registry,
             &entry_opts,
             &resolved.reference,

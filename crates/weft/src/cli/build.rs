@@ -16,12 +16,12 @@ fn report_drift(drift: &DriftReport, out: &str) {
     log::data(&json!({
         "check": true,
         "out": out,
-        "clean": drift.clean,
+        "clean": drift.clean(),
         "missing": drift.missing,
         "stale": drift.stale,
         "checked": drift.checked,
     }));
-    if drift.clean {
+    if drift.clean() {
         log::info(&format!("{out} is up to date ({} files)", drift.checked));
         return;
     }

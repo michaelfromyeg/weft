@@ -13,10 +13,9 @@ use crate::core::diagnostics::{Diagnostic, Error, Result};
 use crate::core::harness::{HarnessCheck, check_harness};
 use crate::core::loader::{FetchedPlugin, load_marketplace_dir};
 use crate::core::place::{
-    DriftReport, PlannedWrite, dedupe, diff_planned, find_conflicts, plan_build, plan_catalog,
-    plan_plugin_artifacts, write_planned,
+    DriftReport, PlannedWrite, find_conflicts, plan_build, plan_catalog, plan_plugin_artifacts,
 };
-use crate::core::resolve::{Source, parse_source};
+use crate::core::resolve::{ResolvedPlugin, Source, parse_source, resolve_entry};
 use crate::kit::{CatalogEntry, HarnessAdapter, ResolvedMarketplace};
 use crate::path;
 use crate::schema::Owner;
@@ -94,16 +93,6 @@ pub struct BuildResult<'r> {
     pub harness_checks: Vec<HarnessCheck>,
 }
 
-/// Error on any path two targets would write with different content, then write each
-/// shared file once.
-fn union_plan(planned: Vec<PlannedWrite>) -> Result<Vec<PlannedWrite>> {
-    let conflicts = find_conflicts(&planned);
-    if !conflicts.is_empty() {
-        return Err(conflict_error(conflicts));
-    }
-    Ok(dedupe(planned))
-}
-
 fn conflict_error(conflicts: Vec<String>) -> Error {
     Error::compile(
         "bare build target conflict",
@@ -117,20 +106,6 @@ fn conflict_error(conflicts: Vec<String>) -> Error {
             })
             .collect(),
     )
-}
-
-fn finish(planned: Vec<PlannedWrite>, check: bool) -> Result<(Vec<Written>, Option<DriftReport>)> {
-    let written = planned
-        .iter()
-        .map(|p| Written {
-            target: p.target.clone(),
-        })
-        .collect();
-    if check {
-        return Ok((written, Some(diff_planned(&planned))));
-    }
-    write_planned(&planned)?;
-    Ok((written, None))
 }
 
 /// Compile a plugin and write each target's marketplace and plugin layout under
@@ -149,8 +124,15 @@ pub fn build<'r>(
         None,
         &known_versions(&harness_checks),
     )?;
-    let planned = union_plan(plan_build(&mut result, opts.out_dir, opts.bare))?;
-    let (written, drift) = finish(planned, opts.check)?;
+    let planned = plan_build(&mut result, opts.out_dir, opts.bare);
+    // The whole plan is in hand, so a conflicting build can fail before it writes.
+    let conflicts = find_conflicts(&planned);
+    if !conflicts.is_empty() {
+        return Err(conflict_error(conflicts));
+    }
+    let mut output = StreamedOutput::new(opts.check);
+    output.add(planned)?;
+    let (written, drift) = output.finish()?;
     Ok(BuildResult {
         result,
         written,
@@ -254,10 +236,7 @@ pub fn load_marketplace(dir: &str) -> Result<Marketplace> {
 
 /// Fetch a marketplace entry's plugin. A native plugin is imported as its own catalog
 /// entry (`native`) declares it, named as the entry names it.
-pub(crate) fn resolve_marketplace_entry(
-    entry: &MarketplaceEntry,
-    root: &str,
-) -> Result<crate::core::resolve::ResolvedPlugin> {
+fn resolve_marketplace_entry(entry: &MarketplaceEntry, root: &str) -> Result<ResolvedPlugin> {
     let native = entry.native.as_ref().and_then(|by_target| {
         let (target, own) = by_target.iter().next()?;
         let mut own = own.as_object().cloned().unwrap_or_default();
@@ -270,38 +249,41 @@ pub(crate) fn resolve_marketplace_entry(
         let name = entry.name.as_ref()?;
         Some(("", serde_json::json!({ "name": name })))
     });
-    crate::core::resolve::resolve_entry(&entry.plugin, root, native)
+    resolve_entry(&entry.plugin, root, native)
 }
 
-/// Resolve and compile each plugin a marketplace lists, entry version overrides
-/// applied (so the catalog and plugin.json agree).
-pub fn compile_marketplace_entry<'r>(
+/// Fetch a marketplace entry's plugin ready to compile: at the entry's version, if it
+/// names one (so the catalog and plugin.json agree), with its dependencies merged in.
+pub(crate) fn load_marketplace_entry(
     entry: &MarketplaceEntry,
     root: &str,
-    registry: &'r Registry,
-    targets: Option<&[String]>,
-    versions: &HashMap<String, String>,
-) -> Result<(
-    CompileResult<'r>,
-    crate::core::resolve::ResolvedPlugin,
-    Vec<DependencyRecord>,
-)> {
-    let resolved = resolve_marketplace_entry(entry, root).map_err(|err| {
+) -> Result<(ResolvedPlugin, Vec<DependencyRecord>)> {
+    let mut resolved = resolve_marketplace_entry(entry, root).map_err(|err| {
         Error::compile(
             format!("marketplace entry \"{}\" failed", entry.plugin),
             vec![Diagnostic::error("plugins", err.to_string())],
         )
     })?;
-    let mut fb = resolved.fb.clone();
     if let Some(v) = &entry.version {
-        fb.plugin.version = v.clone();
+        resolved.fb.plugin.version = v.clone();
     }
-    let (merged, deps) = resolve_dependencies(fb)?;
-    let result = compile(merged, registry, targets, None, versions)?;
+    let (fb, dependencies) = resolve_dependencies(resolved.fb)?;
+    Ok((ResolvedPlugin { fb, ..resolved }, dependencies))
+}
+
+fn compile_marketplace_entry<'r>(
+    entry: &MarketplaceEntry,
+    root: &str,
+    registry: &'r Registry,
+    targets: Option<&[String]>,
+    versions: &HashMap<String, String>,
+) -> Result<CompileResult<'r>> {
+    let (resolved, _) = load_marketplace_entry(entry, root)?;
+    let result = compile(resolved.fb, registry, targets, None, versions)?;
     result
         .diagnostics
         .fail_on_errors(format!("plugin \"{}\" failed", result.id))?;
-    Ok((result, resolved, deps))
+    Ok(result)
 }
 
 /// Compile a curated `marketplace.yaml` into one native catalog per target, with
@@ -355,7 +337,7 @@ pub fn build_marketplace<'r>(
         });
         for (entry, built) in window.iter().zip(results) {
             let mut result = match built {
-                Ok((result, _, _)) => result,
+                Ok(result) => result,
                 // Someone else's plugin that can't be fetched or compiled is left out,
                 // so one broken upstream doesn't stop the catalog; a local one is an
                 // error.
@@ -486,10 +468,10 @@ fn compile_in_parallel<T: Sync, R: Send>(
         .collect()
 }
 
-/// A marketplace build's files, written as each plugin is handled, so only hashes are
-/// kept. A path two plugins (or targets) write with different content fails the build;
-/// files already written by then stay, all of them correct output. `--check` compares
-/// each file with what is on disk instead.
+/// A build's files, each written once, as they are added, so only hashes are kept (a
+/// marketplace adds one plugin at a time). A path two plugins (or targets) write with
+/// different content fails the build; files already written by then stay, all of them
+/// correct output. `--check` compares each file with what is on disk instead.
 struct StreamedOutput {
     check: bool,
     /// Every planned path, with its hash.
@@ -550,7 +532,6 @@ impl StreamedOutput {
         Ok((
             self.written,
             Some(DriftReport {
-                clean: self.missing.is_empty() && self.stale.is_empty(),
                 missing: self.missing,
                 stale: self.stale,
                 checked,
