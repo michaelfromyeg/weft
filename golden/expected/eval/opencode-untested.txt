@@ -1,0 +1,15 @@
+# eval/opencode-untested
+
+$ weft eval p --component vault --harness opencode
+exit 0
+-- stdout
+|
+| Eval: dev.weft/eval-probe:vault
+|   opencode: UNTESTED (weft eval needs OpenCode 2 or newer; 1.19.6 is installed)
+
+$ weft eval p --component orchid --harness opencode
+exit 0
+-- stdout
+|
+| Eval: dev.weft/eval-probe:orchid
+|   opencode: UNTESTED (OpenCode 2 can't run a command headlessly (`opencode run` sends "/name" as plain text))

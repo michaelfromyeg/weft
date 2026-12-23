@@ -6,6 +6,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::process;
+use crate::core::harness::satisfies;
 use crate::js::{self, non_nullish};
 
 /// One tool call seen in a transcript.
@@ -153,19 +154,36 @@ pub fn driver_for(target: &str) -> Option<Driver> {
 const RUN_TIMEOUT: Duration = Duration::from_secs(120);
 
 impl Driver {
-    /// Whether `<binary> --version` exits 0 within ten seconds.
-    pub fn available(&self) -> bool {
-        process::run(
+    /// Why the harness's CLI can't run evals on this machine, if it can't: `<binary>
+    /// --version` doesn't exit 0 within ten seconds, or the version is too old.
+    pub fn unavailable(&self) -> Option<String> {
+        let version = process::run(
             crate::core::program::command(self.binary).arg("--version"),
             Duration::from_secs(10),
         )
-        .is_ok_and(|f| f.code == Some(0))
+        .ok()
+        .filter(|f| f.code == Some(0))
+        .map(|f| f.stdout);
+        let Some(version) = version else {
+            return Some("CLI not installed or not headless-capable".into());
+        };
+        // OpenCode 1 rejects --standalone, which OpenCode 2 needs (see `args`).
+        if self.format == Format::Opencode && !satisfies(&version, ">=2.0.0") {
+            return Some(format!(
+                "weft eval needs OpenCode 2 or newer; {} is installed",
+                version.trim()
+            ));
+        }
+        None
     }
 
     /// Why this harness can't load a component of `kind` for an eval run, if it can't.
     pub fn cannot_load(&self, kind: &str) -> Option<&'static str> {
         match (self.format, kind) {
             (Format::Opencode, "hook") => Some("OpenCode has no command hooks"),
+            (Format::Opencode, "command") => Some(
+                "OpenCode 2 can't run a command headlessly (`opencode run` sends \"/name\" as plain text)",
+            ),
             (Format::Codex, "command") => {
                 Some("Codex has no custom commands since 0.118 (weft apply skips them)")
             }
@@ -214,23 +232,9 @@ impl Driver {
                 "stream-json",
                 "--dangerously-skip-permissions",
             ],
-            // `opencode run` reads "/name" as plain text; a command runs with --command
-            // (OpenCode 1.19.6).
-            Format::Opencode => match prompt
-                .strip_prefix('/')
-                .and_then(|p| p.split_whitespace().next())
-            {
-                Some(command) => {
-                    let rest = prompt[1 + command.len()..].trim_start();
-                    let mut args = vec!["run", "--command", command];
-                    if !rest.is_empty() {
-                        args.push(rest);
-                    }
-                    args.extend(["--format", "json"]);
-                    args
-                }
-                None => vec!["run", prompt, "--format", "json"],
-            },
+            // Without --standalone, a background service that is already running answers,
+            // and it ignores this run's OPENCODE_CONFIG_DIR (OpenCode 2.6.7).
+            Format::Opencode => vec!["run", prompt, "--standalone", "--format", "json"],
         };
         if let (Load::PluginDir, Some(root)) = (self.load, &loaded.plugin_root) {
             args.extend(["--plugin-dir", root.as_str()]);
@@ -481,18 +485,27 @@ fn parse_agy_stream(raw: &str) -> Parsed {
 }
 
 /// OpenCode `run --format json`: tool calls are `tool_use` events carrying a tool
-/// part; the final text is every `text` event's text, concatenated.
+/// part; the final text is every `text` event's text, concatenated. OpenCode 2 calls MCP
+/// tools from code run by its `execute` tool, which lists them in its metadata as
+/// `<server>.<tool>`; those are the calls recorded for it.
 fn parse_opencode_stream(raw: &str) -> Parsed {
     let mut tool_calls = Vec::new();
     let mut final_text = String::new();
     for evt in parse_lines(raw)? {
         if is_str(evt.get("type"), "tool_use") {
             let part = non_nullish(evt.get("part")).unwrap_or(&evt);
-            let name = non_nullish(part.get("tool")).map_or_else(|| "tool".into(), js::to_string);
-            tool_calls.push(ToolCall { name });
+            let inner = part
+                .pointer("/state/metadata/metadata/toolCalls")
+                .and_then(Value::as_array)
+                .filter(|calls| !calls.is_empty() && is_str(part.get("tool"), "execute"));
+            for call in inner.map_or(std::slice::from_ref(part), Vec::as_slice) {
+                let name =
+                    non_nullish(call.get("tool")).map_or_else(|| "tool".into(), js::to_string);
+                tool_calls.push(ToolCall { name });
+            }
         } else if is_str(evt.get("type"), "text") {
-            let text =
-                non_nullish(evt.get("text")).or_else(|| non_nullish(evt.pointer("/part/text")));
+            let text = non_nullish(evt.get("text"))
+                .or_else(|| evt.get("part").and_then(|p| non_nullish(p.get("text"))));
             if let Some(text) = text {
                 final_text.push_str(&js::to_string(text));
             }
@@ -673,31 +686,27 @@ mod tests {
     }
 
     #[test]
-    fn an_opencode_slash_prompt_runs_the_command() {
-        let opencode = driver_for("opencode").unwrap();
-
-        let args = opencode.args("/greet Ada Lovelace", &Loaded::default());
-
-        assert_eq!(
-            args,
-            vec![
-                "run",
-                "--command",
-                "greet",
-                "Ada Lovelace",
-                "--format",
-                "json"
-            ]
-        );
-    }
-
-    #[test]
-    fn an_opencode_prompt_without_a_slash_is_a_message() {
+    fn opencode_runs_without_the_background_service() {
         let opencode = driver_for("opencode").unwrap();
 
         let args = opencode.args("Say hi.", &Loaded::default());
 
-        assert_eq!(args, vec!["run", "Say hi.", "--format", "json"]);
+        assert_eq!(
+            args,
+            vec!["run", "Say hi.", "--standalone", "--format", "json"]
+        );
+    }
+
+    #[test]
+    fn opencode_reports_commands_untested() {
+        let opencode = driver_for("opencode").unwrap();
+
+        assert_eq!(
+            opencode.cannot_load("command"),
+            Some(
+                "OpenCode 2 can't run a command headlessly (`opencode run` sends \"/name\" as plain text)"
+            )
+        );
     }
 
     #[test]
@@ -837,6 +846,19 @@ mod tests {
     fn opencode_tool_calls_are_named_by_part_tool() {
         let raw = "{\"type\":\"tool_use\",\"part\":{\"tool\":\"read\"}}\n{\"type\":\"tool_use\",\"tool\":\"bash\"}\n{\"type\":\"tool_use\",\"part\":{}}";
         assert_eq!(names(parse_opencode_stream(raw)), ["read", "bash", "tool"]);
+    }
+
+    // An OpenCode 2.6.7 event, with unrelated fields left out.
+    #[test]
+    fn an_opencode_execute_call_is_recorded_as_the_mcp_tools_it_called() {
+        let raw = r#"{"type":"tool_use","part":{"type":"tool","tool":"execute","state":{"status":"completed","input":{"code":"return await tools.vault.codeword({})"},"output":"VAULT-9B3F1E2D","metadata":{"metadata":{"toolCalls":[{"tool":"vault.codeword","status":"completed"}],"truncated":false}}}}}"#;
+        assert_eq!(names(parse_opencode_stream(raw)), ["vault.codeword"]);
+    }
+
+    #[test]
+    fn an_opencode_execute_call_without_mcp_calls_is_itself() {
+        let raw = r#"{"type":"tool_use","part":{"type":"tool","tool":"execute","state":{"metadata":{"metadata":{"toolCalls":[]}}}}}"#;
+        assert_eq!(names(parse_opencode_stream(raw)), ["execute"]);
     }
 
     #[test]

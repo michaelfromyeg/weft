@@ -127,11 +127,11 @@ exit 1
 | copilot -p Explain the bug. --output-format json --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
 | copilot -p Do nothing. --output-format json --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
 | copilot -p Do nothing. --output-format json --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
-| opencode run Review CHANGES.md and list any bugs. --format json
-| opencode run Review CHANGES.md and list any bugs. --format json
-| opencode run Explain the bug. --format json
-| opencode run Do nothing. --format json
-| opencode run Do nothing. --format json
+| opencode run Review CHANGES.md and list any bugs. --standalone --format json
+| opencode run Review CHANGES.md and list any bugs. --standalone --format json
+| opencode run Explain the bug. --standalone --format json
+| opencode run Do nothing. --standalone --format json
+| opencode run Do nothing. --standalone --format json
 + home/.weft/eval/codex.lock
 + home/.weft/eval/codex/.agents/skills/code-review/SKILL.md
 | ---
@@ -194,11 +194,11 @@ exit 1
 | copilot -p Explain the bug. --output-format json --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
 | copilot -p Do nothing. --output-format json --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
 | copilot -p Do nothing. --output-format json --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
-| opencode run Review CHANGES.md and list any bugs. --format json
-| opencode run Review CHANGES.md and list any bugs. --format json
-| opencode run Explain the bug. --format json
-| opencode run Do nothing. --format json
-| opencode run Do nothing. --format json
+| opencode run Review CHANGES.md and list any bugs. --standalone --format json
+| opencode run Review CHANGES.md and list any bugs. --standalone --format json
+| opencode run Explain the bug. --standalone --format json
+| opencode run Do nothing. --standalone --format json
+| opencode run Do nothing. --standalone --format json
 | claude -p Review CHANGES.md and list any bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
 | claude -p Review CHANGES.md and list any bugs. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
 | claude -p Explain the bug. --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Read,Edit,Write,Bash,Grep,Glob,WebFetch,Skill,Task --plugin-dir <SB>/tmp/<TMP>/build/claude/plugins/sample-plugin
@@ -219,8 +219,8 @@ exit 1
 | copilot -p Explain the bug. --output-format json --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
 | copilot -p Do nothing. --output-format json --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
 | copilot -p Do nothing. --output-format json --allow-all --plugin-dir <SB>/tmp/<TMP>/build/copilot/plugins/sample-plugin
-| opencode run Review CHANGES.md and list any bugs. --format json
-| opencode run Review CHANGES.md and list any bugs. --format json
-| opencode run Explain the bug. --format json
-| opencode run Do nothing. --format json
-| opencode run Do nothing. --format json
+| opencode run Review CHANGES.md and list any bugs. --standalone --format json
+| opencode run Review CHANGES.md and list any bugs. --standalone --format json
+| opencode run Explain the bug. --standalone --format json
+| opencode run Do nothing. --standalone --format json
+| opencode run Do nothing. --standalone --format json
