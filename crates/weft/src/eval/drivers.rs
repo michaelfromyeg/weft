@@ -330,9 +330,21 @@ fn parse_claude_stream(raw: &str) -> Parsed {
     Ok((final_text, tool_calls))
 }
 
+/// Codex items that aren't tool calls: `error` reports a failure or a warning,
+/// `hook_prompt` is text a hook added, `function_call_output` repeats a call's result, and
+/// `sub_agent_activity` is a subagent's progress (the last three since 0.178).
+const CODEX_NOT_CALLS: [&str; 5] = [
+    "reasoning",
+    "error",
+    "hook_prompt",
+    "function_call_output",
+    "sub_agent_activity",
+];
+
 /// Codex `exec --json`: tool calls are `item.completed` events by `item.type` (only
-/// completed, so the matching `item.started` isn't counted twice); the final text is
-/// the `agent_message` item.
+/// completed, so the matching `item.started` isn't counted twice), except that an MCP
+/// call and, since 0.178, a `tool_call` (a built-in tool without its own item type) are
+/// named by their `tool`; the final text is the `agent_message` item.
 fn parse_codex_stream(raw: &str) -> Parsed {
     let mut tool_calls = Vec::new();
     let mut final_text = String::new();
@@ -350,9 +362,8 @@ fn parse_codex_stream(raw: &str) -> Parsed {
             {
                 final_text = js::to_string(text);
             }
-        } else if kind != "reasoning" && kind != "error" {
-            // An `error` item reports a failure (Codex 0.175), not a tool call.
-            let name = if kind == "mcp_tool_call" {
+        } else if !CODEX_NOT_CALLS.contains(&kind.as_str()) {
+            let name = if matches!(kind.as_str(), "mcp_tool_call" | "tool_call") {
                 non_nullish(item.get("tool"))
                     .or_else(|| non_nullish(item.get("name")))
                     .map_or(kind, js::to_string)
@@ -718,6 +729,24 @@ mod tests {
             names(parse_codex_stream(&raw)),
             ["forecast", "alerts", "mcp_tool_call"]
         );
+    }
+
+    #[test]
+    fn codex_built_in_tool_calls_are_named_by_tool() {
+        let raw = r#"{"type":"item.completed","item":{"id":"item_5","type":"tool_call","tool":"list_agent_models"}}"#;
+        assert_eq!(names(parse_codex_stream(raw)), ["list_agent_models"]);
+    }
+
+    #[test]
+    fn codex_hook_output_and_subagent_items_are_not_tool_calls() {
+        let raw = [
+            r#"{"type":"item.completed","item":{"id":"item_1","type":"hook_prompt"}}"#,
+            r#"{"type":"item.completed","item":{"id":"item_2","type":"function_call_output","name":"exec_command"}}"#,
+            r#"{"type":"item.completed","item":{"id":"item_3","type":"sub_agent_activity","kind":"started"}}"#,
+            r#"{"type":"item.completed","item":{"id":"item_4","type":"command_execution"}}"#,
+        ]
+        .join("\n");
+        assert_eq!(names(parse_codex_stream(&raw)), ["command_execution"]);
     }
 
     #[test]
