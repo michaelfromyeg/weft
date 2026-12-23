@@ -29,10 +29,12 @@ pub(super) struct Checkout {
 }
 
 impl Checkout {
-    fn open(root: String) -> Self {
-        let listing = git(&root, &["ls-files", "-z"]).unwrap_or_default();
+    /// None when git can't say what it tracks: weft couldn't tell a committed file from
+    /// its own, and would overwrite it.
+    fn open(root: String) -> Option<Self> {
+        let listing = git(&root, &["ls-files", "-z"])?;
         let tracked = listing.split_terminator('\0').map(String::from).collect();
-        Checkout { root, tracked }
+        Some(Checkout { root, tracked })
     }
 
     /// Whether git tracks `rel`, or anything in it when it is a directory.
@@ -96,12 +98,10 @@ impl ProjectCheckouts {
 /// Every checkout of the project at `dir`, or none when it isn't a git checkout.
 fn open_checkouts(dir: &str) -> Option<Vec<Rc<Checkout>>> {
     let listing = git(dir, &["worktree", "list", "--porcelain"])?;
-    Some(
-        worktrees(&listing)
-            .iter()
-            .map(|root| Rc::new(Checkout::open(real_location(root))))
-            .collect(),
-    )
+    worktrees(&listing)
+        .iter()
+        .map(|root| Checkout::open(real_location(root)).map(Rc::new))
+        .collect()
 }
 
 /// The working trees `git worktree list --porcelain` lists that are on disk.
@@ -304,13 +304,25 @@ mod tests {
         git(&root, &["init", "-q"]).unwrap();
         git(&root, &["add", "docs"]).unwrap();
 
-        let checkout = Checkout::open(root.clone());
+        let checkout = Checkout::open(root.clone()).unwrap();
 
         std::fs::remove_dir_all(&root).unwrap();
         assert_eq!(
             checkout.tracked,
             BTreeSet::from(["docs/caf\u{e9} notes.md".to_string()])
         );
+    }
+
+    #[test]
+    fn a_checkout_whose_index_git_cant_read_doesnt_open() {
+        let root = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-checkout-test-")).unwrap();
+        git(&root, &["init", "-q"]).unwrap();
+        fsx::write(&path::join2(&root, ".git/index"), b"not an index").unwrap();
+
+        let checkout = Checkout::open(root.clone());
+
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(checkout.is_none());
     }
 
     #[test]
