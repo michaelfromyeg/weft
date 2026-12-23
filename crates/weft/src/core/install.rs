@@ -436,7 +436,7 @@ pub fn install_marketplace<'r>(
         .collect();
     let mut installs = Vec::new();
     let mut harness = HarnessReport::default();
-    for entry in &marketplace.entries {
+    let installed = marketplace.entries.iter().try_for_each(|entry| {
         let (resolved, dependencies) = load_marketplace_entry(entry, &marketplace.root)?;
         let entry_opts = InstallOptions {
             only: None,
@@ -452,8 +452,17 @@ pub fn install_marketplace<'r>(
         )?;
         installs.push(install);
         harness.extend(report);
+        Ok(())
+    });
+    let entries: Vec<LockEntry> = installs.iter().map(|i| i.entry.clone()).collect();
+    if let Err(err) = installed {
+        // The plugins before the failing one are installed: record them, so that
+        // `uninstall` finds them.
+        if !entries.is_empty() {
+            commit_lock(opts.scope, opts.cwd, entries)?;
+        }
+        return Err(err);
     }
-    let entries = installs.iter().map(|i| i.entry.clone()).collect();
     let lock_path = commit_lock(opts.scope, opts.cwd, entries)?;
     Ok(InstallMarketplaceResult {
         skipped,

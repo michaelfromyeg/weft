@@ -1,0 +1,124 @@
+# install/marketplace-entry-fails
+
+$ sh: echo 'name: weather-tools' > mkt/plugins/weather-tools/weft.yaml
+~ work/mkt/plugins/weather-tools/weft.yaml
+| name: weather-tools
+
+$ weft install mkt --target claude
+exit 1
+-- stderr
+|
+| marketplace entry "./plugins/weather-tools" failed:
+|   error plugins: failed to load "./plugins/weather-tools":
+|   version: Invalid input: expected string, received undefined
+|   owner: Invalid input: expected object, received undefined
++ home/.fake-harness.log
+| claude plugin marketplace add <SB>/work/.weft/marketplaces/claude/code-tools --scope local
+| claude plugin install code-tools@weft-code-tools --scope local
++ work/.weft/marketplaces/.gitignore
+| *
++ work/.weft/marketplaces/claude/code-tools/.claude-plugin/marketplace.json
+| {
+|   "name": "weft-code-tools",
+|   "owner": {
+|     "name": "Acme Tools"
+|   },
+|   "plugins": [
+|     {
+|       "name": "code-tools",
+|       "source": "./plugins/code-tools",
+|       "description": "Linting and review helpers.",
+|       "version": "1.0.0"
+|     }
+|   ],
+|   "description": "Linting and review helpers."
+| }
++ work/.weft/marketplaces/claude/code-tools/plugins/code-tools/.claude-plugin/plugin.json
+| {
+|   "name": "code-tools",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme Tools"
+|   },
+|   "description": "Linting and review helpers."
+| }
++ work/.weft/marketplaces/claude/code-tools/plugins/code-tools/skills/lint/SKILL.md
+| ---
+| name: lint
+| description: Lint a file and report style and correctness issues with concrete fixes.
+| ---
+|
+| When asked to lint, read the file, list issues with `file:line` references, and
+| propose the minimal fix for each.
++ work/weft.lock
+| {
+|   "weftVersion": "2.4.1",
+|   "generatedAt": "<TIME>",
+|   "plugins": [
+|     {
+|       "id": "com.acme/code-tools",
+|       "version": "1.0.0",
+|       "ref": "local",
+|       "sha": "",
+|       "dependencies": [],
+|       "aliases": {
+|         "lint": "com.acme/code-tools:lint"
+|       }
+|     }
+|   ],
+|   "artifacts": [
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools:lint",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.weft/marketplaces/claude/code-tools/plugins/code-tools/skills/lint/SKILL.md",
+|       "hash": "5defab72502e554253c75f354d80d46c131ebc3b3afae1952f17c04ece926605",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "com.acme/code-tools",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.weft/marketplaces/claude/code-tools/plugins/code-tools/.claude-plugin/plugin.json",
+|       "hash": "b6cb1dcd9273cdb809d92e4b1d2f3290fad25f64f18e886fb9aae7cdfb2e74bc",
+|       "placement": "marketplace",
+|       "enabled": true
+|     },
+|     {
+|       "plugin": "com.acme/code-tools",
+|       "component": "marketplace",
+|       "target": "claude",
+|       "scope": "project",
+|       "path": "<SB>/work/.weft/marketplaces/claude/code-tools/.claude-plugin/marketplace.json",
+|       "hash": "8e2fc10a21ffd25710cb6cbc9df4f8ba69aa5fd04fa87cf90e3b40807aea79ca",
+|       "placement": "marketplace",
+|       "enabled": true
+|     }
+|   ],
+|   "adapters": {
+|     "claude": {
+|       "version": "0.1.0",
+|       "targetSchema": "claude-code-plugin/2.1",
+|       "harnessRange": ">=2.0.0 <3.0.0"
+|     }
+|   }
+| }
+
+$ weft uninstall
+exit 0
+-- stdout
+| Uninstalled 1 plugin(s), 3 artifact(s)
+|   claude: ran `claude plugin uninstall code-tools@weft-code-tools --scope local`
+|   claude: ran `claude plugin marketplace remove weft-code-tools --scope local`
+~ home/.fake-harness.log
+| claude plugin marketplace add <SB>/work/.weft/marketplaces/claude/code-tools --scope local
+| claude plugin install code-tools@weft-code-tools --scope local
+| claude plugin uninstall code-tools@weft-code-tools --scope local
+| claude plugin marketplace remove weft-code-tools --scope local
+- work/.weft/marketplaces/claude/code-tools/.claude-plugin/marketplace.json
+- work/.weft/marketplaces/claude/code-tools/plugins/code-tools/.claude-plugin/plugin.json
+- work/.weft/marketplaces/claude/code-tools/plugins/code-tools/skills/lint/SKILL.md
+- work/weft.lock
