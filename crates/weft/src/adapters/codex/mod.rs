@@ -27,9 +27,12 @@ const TARGET_SCHEMA: &str = "codex-plugin/0.175";
 /// v0.121 (the marketplace release) through v0.175 (Codex's source and release notes
 /// from 0.121 to 0.175; manual install test on 0.174: marketplace add, plugin add, and
 /// `codex plugin list`). Bump the ceiling when re-verified.
-pub const CODEX_CLI_NAME: &str = "Codex CLI";
-pub const CODEX_CLI_VERSION_COMMAND: &str = "codex --version";
-pub const CODEX_CLI_RANGE: &str = ">=0.121.0 <0.176.0";
+pub static COMPAT: HarnessCompat = HarnessCompat {
+    name: "Codex CLI",
+    version_command: Some("codex --version"),
+    range: ">=0.121.0 <0.176.0",
+    marketplace: Some(MarketplaceSupport::Cli(CLI)),
+};
 
 pub const CLI: PluginCli = PluginCli {
     bin: "codex",
@@ -40,22 +43,8 @@ pub const CLI: PluginCli = PluginCli {
     uninstall: |plugin, mkt| strings(&["plugin", "remove", &format!("{plugin}@{mkt}")]),
     scope_args: |_| Vec::new(),
 };
-pub struct Codex {
-    compat: HarnessCompat,
-}
 
-impl Default for Codex {
-    fn default() -> Self {
-        Codex {
-            compat: HarnessCompat {
-                name: CODEX_CLI_NAME,
-                version_command: Some(CODEX_CLI_VERSION_COMMAND),
-                range: CODEX_CLI_RANGE,
-                marketplace: Some(MarketplaceSupport::Cli(CLI)),
-            },
-        }
-    }
-}
+pub struct Codex;
 
 /// JavaScript's `.` excludes every line terminator, not just `\n`.
 static GITHUB_SOURCE: LazyLock<Regex> = LazyLock::new(|| {
@@ -137,7 +126,7 @@ impl HarnessAdapter for Codex {
     }
 
     fn harness(&self) -> Option<&HarnessCompat> {
-        Some(&self.compat)
+        Some(&COMPAT)
     }
 
     /// Codex installs from a local marketplace through its CLI, for the user only, and

@@ -21,9 +21,12 @@ const TARGET_SCHEMA: &str = "claude-code-plugin/2.1";
 
 /// Claude Code's CLI and the version line weft's Claude formats (plugin,
 /// marketplace and user config) were verified against.
-pub const CLAUDE_CODE_NAME: &str = "Claude Code";
-pub const CLAUDE_CODE_VERSION_COMMAND: &str = "claude --version";
-pub const CLAUDE_CODE_RANGE: &str = ">=2.0.0 <3.0.0";
+pub static COMPAT: HarnessCompat = HarnessCompat {
+    name: "Claude Code",
+    version_command: Some("claude --version"),
+    range: ">=2.0.0 <3.0.0",
+    marketplace: Some(MarketplaceSupport::Cli(CLI)),
+};
 
 pub const CLI: PluginCli = PluginCli {
     bin: "claude",
@@ -38,22 +41,8 @@ pub const CLI: PluginCli = PluginCli {
         Scope::Project => strings(&["--scope", "local"]),
     },
 };
-pub struct Claude {
-    compat: HarnessCompat,
-}
 
-impl Default for Claude {
-    fn default() -> Self {
-        Claude {
-            compat: HarnessCompat {
-                name: CLAUDE_CODE_NAME,
-                version_command: Some(CLAUDE_CODE_VERSION_COMMAND),
-                range: CLAUDE_CODE_RANGE,
-                marketplace: Some(MarketplaceSupport::Cli(CLI)),
-            },
-        }
-    }
-}
+pub struct Claude;
 
 impl HarnessAdapter for Claude {
     fn target(&self) -> &'static str {
@@ -69,7 +58,7 @@ impl HarnessAdapter for Claude {
     }
 
     fn harness(&self) -> Option<&HarnessCompat> {
-        Some(&self.compat)
+        Some(&COMPAT)
     }
 
     /// Claude Code installs from a local marketplace through its CLI, at the user or

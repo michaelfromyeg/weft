@@ -12,6 +12,7 @@
 
 use serde_json::{Map, Value, json};
 
+use super::COMPAT;
 use super::config::antigravity_mcp_entry;
 use crate::core::diagnostics::{Error, Result};
 use crate::kit::config::{McpLaunch, mcp_launch, replace_plugin_root};
@@ -25,10 +26,6 @@ use crate::schema::{Component, Plugin};
 
 /// Bump on any change to the plugin shape weft writes for Antigravity (spec §5).
 const TARGET_SCHEMA: &str = "antigravity-plugin/1";
-
-/// The agy versions weft's Antigravity plugins were verified against: 1.5.27, with
-/// `agy plugin validate --strict` and `agy plugin list`. Bump when re-verified.
-pub const AGY_RANGE: &str = ">=1.5.27 <1.6.0";
 
 /// Claude Code tool names and Antigravity's, as `agy plugin validate` suggests them.
 const TOOL_NAMES: &[(&str, &str)] = &[
@@ -75,22 +72,7 @@ fn antigravity_matcher(matcher: &str) -> String {
         .join("|")
 }
 
-pub struct Antigravity {
-    compat: HarnessCompat,
-}
-
-impl Default for Antigravity {
-    fn default() -> Self {
-        Antigravity {
-            compat: HarnessCompat {
-                name: "Antigravity CLI",
-                version_command: Some("agy --version"),
-                range: AGY_RANGE,
-                marketplace: None,
-            },
-        }
-    }
-}
+pub struct Antigravity;
 
 /// Antigravity loads this much of a SKILL.md body (agy 1.5.27 changelog).
 const SKILL_BODY_LIMIT: usize = 24_000;
@@ -470,7 +452,7 @@ impl HarnessAdapter for Antigravity {
     }
 
     fn harness(&self) -> Option<&HarnessCompat> {
-        Some(&self.compat)
+        Some(&COMPAT)
     }
 
     /// `agy plugin install` copies a plugin to ~/.gemini/config/plugins/<name>, and agy

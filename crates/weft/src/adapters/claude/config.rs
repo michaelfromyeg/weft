@@ -18,7 +18,7 @@ use crate::kit::config::{
 };
 use crate::schema::Component;
 
-use super::{CLAUDE_CODE_NAME, CLAUDE_CODE_RANGE, CLAUDE_CODE_VERSION_COMMAND};
+use super::COMPAT;
 
 /// Claude Code's `mcpServers` entry, as `claude mcp add-json` writes it.
 pub fn mcp_entry(launch: &McpLaunch) -> Value {
@@ -42,22 +42,7 @@ pub fn mcp_entry(launch: &McpLaunch) -> Value {
     }
 }
 
-pub struct ClaudeConfig {
-    compat: HarnessCompat,
-}
-
-impl Default for ClaudeConfig {
-    fn default() -> Self {
-        ClaudeConfig {
-            compat: HarnessCompat {
-                name: CLAUDE_CODE_NAME,
-                version_command: Some(CLAUDE_CODE_VERSION_COMMAND),
-                range: CLAUDE_CODE_RANGE,
-                marketplace: None,
-            },
-        }
-    }
-}
+pub struct ClaudeConfig;
 
 /// A single-file component (agent, command) as `<dir>/<leaf>.md`, or a directory as-is.
 fn place_markdown(ctx: &ConfigCtx, component: &Component, dir: &str) -> Result<Vec<PlaceResult>> {
@@ -127,7 +112,7 @@ impl ConfigAdapter for ClaudeConfig {
     }
 
     fn harness(&self) -> Option<&HarnessCompat> {
-        Some(&self.compat)
+        Some(&COMPAT)
     }
 
     fn place(&self, component: &Component, ctx: &ConfigCtx) -> Result<Vec<PlaceResult>> {

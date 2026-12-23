@@ -12,7 +12,7 @@
 
 use serde_json::{Map, Value};
 
-use super::{OPENCODE_CLI_RANGE, OPENCODE_CLI_VERSION_COMMAND};
+use super::COMPAT;
 use crate::core::diagnostics::{Error, Result};
 use crate::kit::HarnessCompat;
 use crate::kit::config::{
@@ -207,22 +207,7 @@ fn opencode_rule(rule: &Value) -> std::result::Result<(String, String), &'static
     Ok((tool.into(), path.trim_start_matches("./").into()))
 }
 
-pub struct OpencodeConfig {
-    compat: HarnessCompat,
-}
-
-impl Default for OpencodeConfig {
-    fn default() -> Self {
-        OpencodeConfig {
-            compat: HarnessCompat {
-                name: "OpenCode",
-                version_command: Some(OPENCODE_CLI_VERSION_COMMAND),
-                range: OPENCODE_CLI_RANGE,
-                marketplace: None,
-            },
-        }
-    }
-}
+pub struct OpencodeConfig;
 
 impl ConfigAdapter for OpencodeConfig {
     fn target(&self) -> &'static str {
@@ -234,7 +219,7 @@ impl ConfigAdapter for OpencodeConfig {
     }
 
     fn harness(&self) -> Option<&HarnessCompat> {
-        Some(&self.compat)
+        Some(&COMPAT)
     }
 
     fn place(&self, component: &Component, ctx: &ConfigCtx) -> Result<Vec<PlaceResult>> {

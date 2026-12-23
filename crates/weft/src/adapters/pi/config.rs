@@ -13,6 +13,22 @@ use crate::kit::config::{
 };
 use crate::schema::Component;
 
+/// Formats checked against pi 1.8.0's docs.
+pub static PI_COMPAT: HarnessCompat = HarnessCompat {
+    name: "pi",
+    version_command: Some("pi --version"),
+    range: ">=1.0.0 <2.0.0",
+    marketplace: None,
+};
+
+/// Formats checked against the omp 19.4 sources.
+pub static OMP_COMPAT: HarnessCompat = HarnessCompat {
+    name: "oh-my-pi",
+    version_command: Some("omp --version"),
+    range: ">=19.0.0 <20.0.0",
+    marketplace: None,
+};
+
 /// A single Markdown file placed as `<dir>/<leaf>.md`; anything else has no place.
 fn place_markdown_file(
     ctx: &ConfigCtx,
@@ -105,23 +121,7 @@ pub fn omp_mcp_entry(launch: &McpLaunch) -> Option<Value> {
 /// MCP servers in `mcp.json`, and skills on the shared `.agents/skills` path.
 /// Instructions are `~/.pi/agent/AGENTS.md` or the project's AGENTS.md. pi has no
 /// sub-agents, and its hooks are TypeScript extensions, so neither kind has a place.
-pub struct PiConfig {
-    compat: HarnessCompat,
-}
-
-impl Default for PiConfig {
-    fn default() -> Self {
-        PiConfig {
-            // Formats checked against pi 1.8.0's docs.
-            compat: HarnessCompat {
-                name: "pi",
-                version_command: Some("pi --version"),
-                range: ">=1.0.0 <2.0.0",
-                marketplace: None,
-            },
-        }
-    }
-}
+pub struct PiConfig;
 
 impl ConfigAdapter for PiConfig {
     fn target(&self) -> &'static str {
@@ -133,7 +133,7 @@ impl ConfigAdapter for PiConfig {
     }
 
     fn harness(&self) -> Option<&HarnessCompat> {
-        Some(&self.compat)
+        Some(&PI_COMPAT)
     }
 
     fn place(&self, component: &Component, ctx: &ConfigCtx) -> Result<Vec<PlaceResult>> {
@@ -178,23 +178,7 @@ impl ConfigAdapter for PiConfig {
 /// `.agents/skills`), and MCP servers in `mcp.json`. Instructions are
 /// `~/.omp/agent/AGENTS.md` or the project's AGENTS.md. Hooks are TypeScript modules,
 /// so a hooks.json has no place.
-pub struct OmpConfig {
-    compat: HarnessCompat,
-}
-
-impl Default for OmpConfig {
-    fn default() -> Self {
-        OmpConfig {
-            // Formats checked against the omp 19.4 sources.
-            compat: HarnessCompat {
-                name: "oh-my-pi",
-                version_command: Some("omp --version"),
-                range: ">=19.0.0 <20.0.0",
-                marketplace: None,
-            },
-        }
-    }
-}
+pub struct OmpConfig;
 
 impl ConfigAdapter for OmpConfig {
     fn target(&self) -> &'static str {
@@ -206,7 +190,7 @@ impl ConfigAdapter for OmpConfig {
     }
 
     fn harness(&self) -> Option<&HarnessCompat> {
-        Some(&self.compat)
+        Some(&OMP_COMPAT)
     }
 
     fn place(&self, component: &Component, ctx: &ConfigCtx) -> Result<Vec<PlaceResult>> {

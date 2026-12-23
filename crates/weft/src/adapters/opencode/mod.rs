@@ -24,25 +24,14 @@ const TARGET_SCHEMA: &str = "opencode/1";
 /// OpenCode's CLI and the version range weft's OpenCode formats were verified against:
 /// skills, MCP servers (config dir and applied), agents and commands with OpenCode
 /// 1.19.6 (2026-12-09). Bump the ceiling when re-verified.
-pub const OPENCODE_CLI_VERSION_COMMAND: &str = "opencode --version";
-pub const OPENCODE_CLI_RANGE: &str = ">=0.1.0 <1.20.0";
+pub static COMPAT: HarnessCompat = HarnessCompat {
+    name: "OpenCode",
+    version_command: Some("opencode --version"),
+    range: ">=0.1.0 <1.20.0",
+    marketplace: None,
+};
 
-pub struct Opencode {
-    compat: HarnessCompat,
-}
-
-impl Default for Opencode {
-    fn default() -> Self {
-        Opencode {
-            compat: HarnessCompat {
-                name: "OpenCode",
-                version_command: Some(OPENCODE_CLI_VERSION_COMMAND),
-                range: OPENCODE_CLI_RANGE,
-                marketplace: None,
-            },
-        }
-    }
-}
+pub struct Opencode;
 
 impl HarnessAdapter for Opencode {
     fn target(&self) -> &'static str {
@@ -58,7 +47,7 @@ impl HarnessAdapter for Opencode {
     }
 
     fn harness(&self) -> Option<&HarnessCompat> {
-        Some(&self.compat)
+        Some(&COMPAT)
     }
 
     /// OpenCode has no plugins to install into: `weft apply` writes a plugin into its

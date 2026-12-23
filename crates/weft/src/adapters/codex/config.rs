@@ -16,7 +16,7 @@ use crate::kit::config::{
 use crate::kit::frontmatter;
 use crate::schema::Component;
 
-use super::{CODEX_CLI_NAME, CODEX_CLI_RANGE, CODEX_CLI_VERSION_COMMAND, agent};
+use super::{COMPAT, agent};
 
 /// Codex's `[mcp_servers.<name>]` table. Codex speaks stdio and streamable HTTP only,
 /// so an SSE server has no Codex form.
@@ -43,22 +43,7 @@ pub fn codex_mcp_table(launch: &McpLaunch) -> Option<Value> {
     Some(Value::Object(table))
 }
 
-pub struct CodexConfig {
-    compat: HarnessCompat,
-}
-
-impl Default for CodexConfig {
-    fn default() -> Self {
-        CodexConfig {
-            compat: HarnessCompat {
-                name: CODEX_CLI_NAME,
-                version_command: Some(CODEX_CLI_VERSION_COMMAND),
-                range: CODEX_CLI_RANGE,
-                marketplace: None,
-            },
-        }
-    }
-}
+pub struct CodexConfig;
 
 impl ConfigAdapter for CodexConfig {
     fn target(&self) -> &'static str {
@@ -70,7 +55,7 @@ impl ConfigAdapter for CodexConfig {
     }
 
     fn harness(&self) -> Option<&HarnessCompat> {
-        Some(&self.compat)
+        Some(&COMPAT)
     }
 
     fn place(&self, component: &Component, ctx: &ConfigCtx) -> Result<Vec<PlaceResult>> {

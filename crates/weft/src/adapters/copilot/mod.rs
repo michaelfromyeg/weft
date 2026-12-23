@@ -19,6 +19,15 @@ use crate::schema::{Component, Plugin};
 /// /2: the catalog moved to `.github/plugin/marketplace.json` with a `metadata` wrapper.
 const TARGET_SCHEMA: &str = "copilot-plugin/2";
 
+/// Copilot CLI and the version line weft's Copilot formats were verified against: v1.0.62
+/// (manual install test: marketplace add + plugin install).
+pub static COMPAT: HarnessCompat = HarnessCompat {
+    name: "Copilot CLI",
+    version_command: Some("copilot --version"),
+    range: ">=1.0.0 <2.0.0",
+    marketplace: Some(MarketplaceSupport::Cli(CLI)),
+};
+
 pub const CLI: PluginCli = PluginCli {
     bin: "copilot",
     add_marketplace: |source| strings(&["plugin", "marketplace", "add", source]),
@@ -28,24 +37,8 @@ pub const CLI: PluginCli = PluginCli {
     uninstall: |plugin, _mkt| strings(&["plugin", "uninstall", plugin]),
     scope_args: |_| Vec::new(),
 };
-pub struct Copilot {
-    compat: HarnessCompat,
-}
 
-impl Default for Copilot {
-    fn default() -> Self {
-        Copilot {
-            compat: HarnessCompat {
-                name: "Copilot CLI",
-                version_command: Some("copilot --version"),
-                // Verified against Copilot CLI v1.0.62 (manual install test: marketplace
-                // add + plugin install).
-                range: ">=1.0.0 <2.0.0",
-                marketplace: Some(MarketplaceSupport::Cli(CLI)),
-            },
-        }
-    }
-}
+pub struct Copilot;
 
 /// Place a component that is a single Markdown file or a directory. A single file gets
 /// the harness-required extension (e.g. `.agent.md`), not its source's.
@@ -157,7 +150,7 @@ impl HarnessAdapter for Copilot {
     }
 
     fn harness(&self) -> Option<&HarnessCompat> {
-        Some(&self.compat)
+        Some(&COMPAT)
     }
 
     /// Copilot installs from a local marketplace through its CLI, for the user only,
