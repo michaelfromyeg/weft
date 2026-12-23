@@ -2,6 +2,7 @@
 
 pub mod config;
 mod plugin;
+mod translate;
 
 pub use plugin::Antigravity;
 

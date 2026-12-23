@@ -14,9 +14,9 @@ use serde_json::{Map, Value, json};
 
 use super::COMPAT;
 use super::config::antigravity_mcp_entry;
-use crate::core::diagnostics::{Error, Result};
+use super::translate::{self, Translated};
+use crate::core::diagnostics::Result;
 use crate::kit::config::{McpLaunch, mcp_launch, replace_plugin_root};
-use crate::kit::frontmatter;
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, PluginCtx,
     ResolvedMarketplace, Scope, author, copy_dir, json_file,
@@ -27,102 +27,17 @@ use crate::schema::{Component, Plugin};
 /// Bump on any change to the plugin shape weft writes for Antigravity (spec §5).
 const TARGET_SCHEMA: &str = "antigravity-plugin/1";
 
-/// Claude Code tool names and Antigravity's, as `agy plugin validate` suggests them.
-const TOOL_NAMES: &[(&str, &str)] = &[
-    ("Bash", "run_command"),
-    ("Read", "view_file"),
-    ("Write", "write_to_file"),
-    ("Edit", "replace_file_content"),
-    ("MultiEdit", "multi_replace_file_content"),
-    ("Glob", "find_by_name"),
-    ("Grep", "grep_search"),
-    ("LS", "list_dir"),
-    ("WebFetch", "read_url_content"),
-    ("WebSearch", "search_web"),
-    ("NotebookEdit", "notebook_edit"),
-    ("Task", "invoke_subagent"),
-    ("Agent", "invoke_subagent"),
-];
-
-/// The hook events Antigravity has, and whether each takes matcher groups (the tool
-/// events) or a flat handler list.
-const EVENTS: &[(&str, bool)] = &[
-    ("SessionStart", false),
-    ("Stop", false),
-    ("PreToolUse", true),
-    ("PostToolUse", true),
-];
-
-/// Antigravity's agent model tiers; anything else makes it skip the agent.
-const MODEL_TIERS: &[&str] = &["inherit", "flash_lite", "flash", "pro"];
-
-fn antigravity_tool(name: &str) -> &str {
-    TOOL_NAMES
-        .iter()
-        .find(|(claude, _)| *claude == name)
-        .map_or(name, |(_, agy)| agy)
-}
-
-/// A Claude Code matcher (`Bash|Edit`) with each tool name Antigravity's.
-fn antigravity_matcher(matcher: &str) -> String {
-    matcher
-        .split('|')
-        .map(antigravity_tool)
-        .collect::<Vec<_>>()
-        .join("|")
-}
-
 pub struct Antigravity;
 
 /// Antigravity loads this much of a SKILL.md body (agy 1.5.27 changelog).
 const SKILL_BODY_LIMIT: usize = 24_000;
 
-/// A Markdown file's frontmatter (as an object) and body. Claude Code reads frontmatter
-/// that isn't strict YAML (`argument-hint: [name] [--flag <x>]`), so when it doesn't
-/// parse, its `key: value` lines are read as plain strings instead of failing the build.
-fn split_markdown(ctx: &PluginCtx, reference: &str) -> Result<(Map<String, Value>, String)> {
-    let md = ctx.read_string(reference)?;
-    if let Ok(fm) = frontmatter::parse(&md) {
-        let data = match fm.data {
-            Value::Object(map) => map,
-            _ => Map::new(),
-        };
-        return Ok((data, fm.body));
-    }
-    let rest = md.strip_prefix("---\n").unwrap_or(&md);
-    let Some((head, body)) = rest.split_once("\n---\n") else {
-        return Err(Error::msg(format!("{reference}: frontmatter isn't closed")));
-    };
-    let data = head
-        .lines()
-        .filter(|line| !line.starts_with(' '))
-        .filter_map(|line| line.split_once(':'))
-        .filter(|(k, _)| !k.is_empty())
-        .map(|(k, v)| {
-            (
-                k.trim().to_string(),
-                Value::from(v.trim().trim_matches('"')),
-            )
-        })
-        .collect();
-    Ok((data, body.to_string()))
-}
-
-/// The folder a skill is written to: its SKILL.md `name` when that is a valid
-/// Antigravity name, else its own folder's.
-fn skill_name(ctx: &PluginCtx, reference: &str, leaf: &str) -> String {
-    split_markdown(ctx, &format!("{reference}/SKILL.md"))
-        .ok()
-        .and_then(|(data, _)| data.get("name").and_then(Value::as_str).map(String::from))
-        .filter(|n| is_kebab(n))
-        .unwrap_or_else(|| leaf.to_string())
-}
-
 /// A skill directory, named after its SKILL.md `name` (Antigravity requires the folder
 /// to match it), with a warning when the body is past what Antigravity loads.
 fn skill(ctx: &PluginCtx, reference: &str, leaf: &str) -> Result<Vec<Artifact>> {
-    let (_, body) = split_markdown(ctx, &format!("{reference}/SKILL.md"))?;
-    let name = skill_name(ctx, reference, leaf);
+    let skill_md = ctx.read_string(&format!("{reference}/SKILL.md"))?;
+    let (_, body) = translate::split_markdown(&skill_md, &format!("{reference}/SKILL.md"))?;
+    let name = translate::skill_name(&skill_md, leaf);
     let name = name.as_str();
     if body.len() > SKILL_BODY_LIMIT {
         ctx.warn(format!(
@@ -162,157 +77,58 @@ fn with_frontmatter_name(md: &str, name: &str) -> Option<String> {
     Some(format!("---\n{new_head}{}", &rest[end..]))
 }
 
-/// Antigravity's names: lowercase letters, digits and single hyphens, 1-64 chars.
-fn is_kebab(name: &str) -> bool {
-    (1..=64).contains(&name.len())
-        && name.split('-').all(|part| {
-            !part.is_empty()
-                && part
-                    .chars()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-        })
+/// The translated component as a plugin file, with a warning for what was left out.
+fn artifacts(
+    ctx: &PluginCtx,
+    rel_path: String,
+    translated: Translated,
+    kind: ArtifactKind,
+) -> Vec<Artifact> {
+    for note in translated.notes {
+        ctx.warn(note);
+    }
+    translated
+        .contents
+        .map(|contents| Artifact::new(rel_path, contents, kind))
+        .into_iter()
+        .collect()
 }
 
-/// An agent with Antigravity's frontmatter: its name and description, a model only when
-/// it is one of Antigravity's tiers, and its tools under Antigravity's names. An unknown
-/// tool name stays, which makes the agent's tool list stricter, not looser.
-fn agent(ctx: &PluginCtx, reference: &str, leaf: &str) -> Result<Vec<Artifact>> {
-    let (data, body) = split_markdown(ctx, reference)?;
-    let mut out = Map::new();
-    out.insert(
-        "name".into(),
-        data.get("name").cloned().unwrap_or_else(|| leaf.into()),
-    );
-    let description = data
-        .get("description")
-        .and_then(Value::as_str)
-        .unwrap_or("");
-    if description.trim().is_empty() {
-        ctx.warn(format!(
-            "Antigravity requires an agent description; left out agent {leaf}"
-        ));
-        return Ok(Vec::new());
+/// A command as a skill (Antigravity plugins have no commands).
+fn command(ctx: &PluginCtx, reference: &str, leaf: &str) -> Result<Vec<Artifact>> {
+    let mut skills = Vec::new();
+    for c in ctx.components().filter(|c| c.kind() == "skill") {
+        let skill_md = ctx.read_string(&format!("{}/SKILL.md", c.reference()))?;
+        skills.push(translate::skill_name(&skill_md, &c.leaf_name()));
     }
-    out.insert("description".into(), description.into());
-    match data.get("model").and_then(Value::as_str) {
-        Some(model) if MODEL_TIERS.contains(&model) => {
-            out.insert("model".into(), model.into());
-        }
-        Some(model) => ctx.warn(format!(
-            "agent {leaf}: Antigravity's models are {}; model {model} left out",
-            MODEL_TIERS.join(", ")
-        )),
-        None => {}
-    }
-    let tools: Vec<Value> = match data.get("tools") {
-        Some(Value::String(list)) => list.split(',').map(str::trim).map(Value::from).collect(),
-        Some(Value::Array(list)) => list.clone(),
-        _ => Vec::new(),
-    };
-    if !tools.is_empty() {
-        let mapped: Vec<Value> = tools
-            .iter()
-            .filter_map(Value::as_str)
-            .map(|t| Value::from(antigravity_tool(t)))
-            .collect();
-        out.insert("tools".into(), Value::Array(mapped));
-    }
-    Ok(vec![Artifact::new(
-        format!("agents/{leaf}.md"),
-        frontmatter::render(&Value::Object(out), &body),
-        ArtifactKind::Agent,
-    )])
-}
-
-/// A command as a skill the model doesn't pick on its own (`disable-model-invocation`),
-/// so it runs only when the user asks for it by name.
-fn command_skill(ctx: &PluginCtx, reference: &str, leaf: &str) -> Result<Vec<Artifact>> {
-    let skill_names: Vec<String> = ctx
-        .components()
-        .filter(|c| c.kind() == "skill")
-        .map(|c| skill_name(ctx, c.reference(), &c.leaf_name()))
-        .collect();
-    if skill_names.iter().any(|n| n == leaf) {
-        ctx.warn(format!(
-            "command {leaf}: the plugin has a skill of the same name, which Antigravity uses; command left out"
-        ));
-        return Ok(Vec::new());
-    }
-    let (data, body) = split_markdown(ctx, reference)?;
-    let description = data
-        .get("description")
-        .and_then(Value::as_str)
-        .filter(|d| !d.trim().is_empty())
-        .map_or_else(|| format!("Run the {leaf} command."), String::from);
-    let skill = json!({
-        "name": leaf,
-        "description": description,
-        "disable-model-invocation": true,
-    });
-    Ok(vec![Artifact::new(
+    let translated =
+        translate::command_skill(&ctx.read_string(reference)?, reference, leaf, &skills)?;
+    Ok(artifacts(
+        ctx,
         format!("skills/{leaf}/SKILL.md"),
-        frontmatter::render(&skill, &body),
+        translated,
         ArtifactKind::Command,
-    )])
+    ))
 }
 
-/// A hook command that reads `CLAUDE_PROJECT_DIR`, which Claude Code, Cursor and Copilot
-/// set and Antigravity doesn't: agy runs hooks in the plugin's directory and passes the
-/// project only as `cwd` in the JSON on stdin (agy 1.5.27). The command first exports
-/// that `cwd`, then gets the same input on its own stdin.
-fn with_project_dir(command: &str) -> String {
-    if !command.contains("CLAUDE_PROJECT_DIR") {
-        return command.to_string();
-    }
-    format!(
-        r#"input=$(cat); export CLAUDE_PROJECT_DIR="$(printf '%s' "$input" | sed -n 's/.*"cwd": *"\([^"]*\)".*/\1/p')"; printf '%s' "$input" | {{ {command}; }}"#
-    )
-}
-
-/// The plugin's hooks as Antigravity's `hooks.json`: one group named after the plugin,
-/// tool events as matcher groups with Antigravity's tool names, the others as flat
-/// handler lists. Events Antigravity lacks are left out with a warning.
+/// The plugin's hooks as Antigravity's `hooks.json`: one group named after the plugin.
+/// Events Antigravity lacks are left out with a warning.
 fn hooks(plugin: &str, ctx: &PluginCtx) -> Result<Option<Artifact>> {
-    let groups = ctx.hook_groups()?;
-    if groups.is_empty() {
-        return Ok(None);
-    }
     let mut events = Map::new();
-    for (event, group) in groups {
-        let Some((_, matched)) = EVENTS.iter().find(|(e, _)| *e == event) else {
-            ctx.warn(format!("Antigravity has no {event} hook event; left out"));
-            continue;
+    for (event, mut group) in ctx.hook_groups()? {
+        replace_plugin_root(&mut group, ".");
+        let entries = match translate::hook_entries(&event, &group) {
+            Ok(entries) => entries,
+            Err(reason) => {
+                ctx.warn(reason);
+                continue;
+            }
         };
-        let mut handlers: Vec<Value> = group
-            .get("hooks")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        for handler in &mut handlers {
-            if let Some(Value::String(c)) = handler.get_mut("command") {
-                *c = with_project_dir(
-                    &c.replace("${CLAUDE_PLUGIN_ROOT}", ".")
-                        .replace("$CLAUDE_PLUGIN_ROOT", "."),
-                );
-            }
-        }
         let list = events
-            .entry(event.clone())
+            .entry(event)
             .or_insert_with(|| Value::Array(Vec::new()));
-        let Value::Array(list) = list else { continue };
-        if *matched {
-            let mut entry = Map::new();
-            if let Some(m) = group
-                .get("matcher")
-                .and_then(Value::as_str)
-                .filter(|m| !m.is_empty())
-            {
-                entry.insert("matcher".into(), antigravity_matcher(m).into());
-            }
-            entry.insert("hooks".into(), Value::Array(handlers));
-            list.push(Value::Object(entry));
-        } else {
-            list.extend(handlers);
+        if let Value::Array(list) = list {
+            list.extend(entries);
         }
     }
     if events.is_empty() {
@@ -473,8 +289,13 @@ impl HarnessAdapter for Antigravity {
         let leaf = component.leaf_name();
         match component.kind() {
             "skill" => skill(ctx, reference, &leaf),
-            "agent" => agent(ctx, reference, &leaf),
-            "command" => command_skill(ctx, reference, &leaf),
+            "agent" => Ok(artifacts(
+                ctx,
+                format!("agents/{leaf}.md"),
+                translate::agent(&ctx.read_string(reference)?, reference, &leaf)?,
+                ArtifactKind::Agent,
+            )),
+            "command" => command(ctx, reference, &leaf),
             "instructions" => Ok(vec![Artifact::new(
                 "rules/AGENTS.md",
                 ctx.read(reference)?,
@@ -576,65 +397,6 @@ mod tests {
         assert_eq!(
             entry["variables"],
             json!([{ "name": "API_TOKEN", "title": "API_TOKEN" }])
-        );
-    }
-
-    #[test]
-    fn a_hook_reading_the_project_dir_gets_it_from_stdin() {
-        let command = with_project_dir("touch \"$CLAUDE_PROJECT_DIR/x\"");
-
-        let out = std::process::Command::new("sh")
-            .args(["-c", &format!("cd /tmp && {command} && echo ok")])
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .spawn()
-            .and_then(|mut child| {
-                use std::io::Write;
-                let dir = crate::core::fsx::mkdtemp(&crate::path::join2(
-                    &crate::core::fsx::tmpdir(),
-                    "weft-agy-hook-",
-                ))
-                .unwrap();
-                write!(
-                    child.stdin.take().unwrap(),
-                    r#"{{"cwd":"{dir}","hookEventName":"SessionStart"}}"#
-                )?;
-                let output = child.wait_with_output()?;
-                let created = std::path::Path::new(&dir).join("x").exists();
-                let _ = std::fs::remove_dir_all(&dir);
-                Ok((
-                    String::from_utf8_lossy(&output.stdout).trim().to_string(),
-                    created,
-                ))
-            })
-            .unwrap();
-
-        assert_eq!(out, ("ok".to_string(), true));
-    }
-
-    #[test]
-    fn a_hook_without_the_project_dir_is_unchanged() {
-        assert_eq!(with_project_dir("./scripts/check.sh"), "./scripts/check.sh");
-    }
-
-    #[test]
-    fn kebab_names() {
-        assert_eq!(
-            [
-                is_kebab("aikido-issues"),
-                is_kebab("Issues"),
-                is_kebab("a--b"),
-                is_kebab("")
-            ],
-            [true, false, false, false]
-        );
-    }
-
-    #[test]
-    fn a_claude_matcher_uses_antigravity_tool_names() {
-        assert_eq!(
-            antigravity_matcher("Bash|Edit|mcp__x"),
-            "run_command|replace_file_content|mcp__x"
         );
     }
 }
