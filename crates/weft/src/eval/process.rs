@@ -1,5 +1,5 @@
-//! Running harness CLIs and case scripts with a timeout, as execa did with
-//! `reject: false`: a failure is an exit code, never an error.
+//! Running harness CLIs and case scripts with a timeout. A failure is an exit code,
+//! never an error.
 
 use std::io::Read;
 use std::process::{Command, Stdio};

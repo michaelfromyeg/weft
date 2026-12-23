@@ -50,7 +50,7 @@ pub struct EvalReport {
 }
 
 impl EvalReport {
-    /// The report as TypeScript's `JSON.stringify` wrote it.
+    /// The report as `--json` prints it.
     pub fn to_json(&self) -> Value {
         let harnesses: Vec<Value> = self
             .harnesses

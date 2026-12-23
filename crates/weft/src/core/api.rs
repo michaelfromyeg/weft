@@ -539,3 +539,48 @@ impl StreamedOutput {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::adapters::registry;
+    use crate::core::fsx;
+
+    #[test]
+    fn a_build_whose_targets_conflict_writes_nothing() {
+        let root = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-build-test-")).unwrap();
+        fsx::write(
+            &path::join2(&root, "weft.yaml"),
+            b"name: p\nversion: 1.0.0\nowner: { name: Me, namespace: com.me }\ncomponents:\n  - skill: skills/greet\n",
+        )
+        .unwrap();
+        fsx::write(
+            &path::join2(&root, "skills/greet/SKILL.md"),
+            b"---\nname: greet\ndescription: Greet the user by name.\n---\nSay hello.\n",
+        )
+        .unwrap();
+        let out = path::join2(&root, "out");
+        let registry = registry();
+
+        // Both write their own weft-marketplace.json.
+        let result = build(
+            &root,
+            &registry,
+            &BuildOptions {
+                out_dir: &out,
+                targets: Some(vec!["opencode".into(), "antigravity".into()]),
+                bare: true,
+                check: false,
+                harness: HarnessOptions::default(),
+            },
+        );
+
+        let message = result.err().map(|e| e.to_string());
+        let wrote = fsx::exists(&out);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            (message.as_deref(), wrote),
+            (Some("bare build target conflict"), false)
+        );
+    }
+}
