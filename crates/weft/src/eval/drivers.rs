@@ -206,7 +206,7 @@ impl Driver {
                 "--output-format",
                 "stream-json",
             ],
-            Format::Copilot => vec!["-p", prompt, "-s", "--allow-all"],
+            Format::Copilot => vec!["-p", prompt, "--output-format", "json", "--allow-all"],
             Format::Antigravity => vec![
                 "-p",
                 prompt,
@@ -256,15 +256,7 @@ impl Driver {
             Format::Cursor => parse_cursor_stream(&stdout)?,
             Format::Opencode => parse_opencode_stream(&stdout)?,
             Format::Antigravity => parse_agy_stream(&stdout)?,
-            // Copilot's `-p` mode has no structured trace, only the final text.
-            Format::Copilot => {
-                return Ok(Transcript {
-                    final_text: js::trim(&stdout).to_string(),
-                    tool_calls: Vec::new(),
-                    exit_code,
-                    trace_unavailable: true,
-                });
-            }
+            Format::Copilot => parse_copilot_stream(&stdout)?,
         };
         Ok(Transcript {
             final_text,
@@ -422,6 +414,30 @@ fn parse_cursor_stream(raw: &str) -> Parsed {
     Ok((final_text, tool_calls))
 }
 
+/// Copilot `-p --output-format json` (1.0.129): a tool call is a `tool.execution_start`
+/// event (`<server>-<tool>` for an MCP call, `task` for a subagent, `skill` for a skill);
+/// the final text is the last `assistant.message` with any, leaving out a subagent's own
+/// messages, which carry its `agentId`.
+fn parse_copilot_stream(raw: &str) -> Parsed {
+    let mut tool_calls = Vec::new();
+    let mut final_text = String::new();
+    for evt in parse_lines(raw)? {
+        let data = |key: &str| evt.get("data")?.get(key)?.as_str();
+        match evt.get("type").and_then(Value::as_str) {
+            Some("tool.execution_start") => tool_calls.push(ToolCall {
+                name: data("toolName").unwrap_or("tool").to_string(),
+            }),
+            Some("assistant.message") if evt.get("agentId").is_none() => {
+                if let Some(content) = data("content").filter(|c| !c.is_empty()) {
+                    final_text = content.to_string();
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok((final_text, tool_calls))
+}
+
 /// agy `-p --output-format stream-json` (1.5.27): each finished step is a
 /// `step_update` with `state: DONE`; a `tool` or `subagent` step names its tool
 /// (`invoke_subagent` for a subagent), an MCP call is `call_mcp_tool` with its server
@@ -554,6 +570,38 @@ mod tests {
         );
     }
 
+    // Events of a Copilot CLI 1.0.129 run, with unrelated fields left out.
+    #[test]
+    fn a_copilot_stream_names_its_calls_and_keeps_the_main_agents_answer() {
+        let raw = [
+            r#"{"type":"assistant.message","data":{"content":"","toolRequests":[{"toolCallId":"call_1","name":"vault-codeword"}]}}"#,
+            r#"{"type":"tool.execution_start","data":{"toolCallId":"call_1","toolName":"vault-codeword","arguments":{},"mcpServerName":"vault","mcpToolName":"codeword"}}"#,
+            r#"{"type":"tool.execution_complete","data":{"toolCallId":"call_1","success":true,"result":{"content":"VAULT-9B3F1E2D"}}}"#,
+            r#"{"type":"tool.execution_start","data":{"toolCallId":"call_3","toolName":"task","arguments":{"agent_type":"eval-probe:keeper"}}}"#,
+            r#"{"type":"assistant.message","data":{"content":"FINAL ANSWER"}}"#,
+            r#"{"type":"assistant.message","data":{"content":"SAFFRON-9"},"agentId":"fe3a8dd9-3d72-4585-8445-2d0025830635"}"#,
+            r#"{"type":"result","exitCode":0}"#,
+        ]
+        .join("\n");
+
+        let parsed = parse_copilot_stream(&raw).unwrap();
+
+        assert_eq!(
+            parsed,
+            (
+                "FINAL ANSWER".to_string(),
+                vec![
+                    ToolCall {
+                        name: "vault-codeword".into()
+                    },
+                    ToolCall {
+                        name: "task".into()
+                    },
+                ]
+            )
+        );
+    }
+
     #[test]
     fn a_cursor_mcp_call_is_named_by_its_tool() {
         let raw = r#"{"type":"tool_call","subtype":"completed","tool_call":{"mcpToolCall":{"args":{"name":"plugin-probe-vault-codeword","args":{}}}}}"#;
@@ -598,7 +646,8 @@ mod tests {
             vec![
                 "-p",
                 "Hi.",
-                "-s",
+                "--output-format",
+                "json",
                 "--allow-all",
                 "--plugin-dir",
                 "/build/copilot/plugins/p"

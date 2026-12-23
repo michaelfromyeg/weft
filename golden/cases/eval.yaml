@@ -178,10 +178,15 @@
       not json at all
       {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Bug: add subtracts."}]},"session_id":"c1"}
       {"type":"result","subtype":"success","duration_ms":3000,"is_error":false,"result":"Bug: add subtracts.","session_id":"c1"}
-    t/copilot.txt: |
-
-      Bug: add subtracts.
-
+    t/copilot.jsonl: |
+      {"type":"user.message","data":{"content":"Review CHANGES.md and list any bugs."}}
+      {"type":"assistant.message","data":{"content":"","toolRequests":[{"toolCallId":"call_0","name":"view","arguments":{"path":"CHANGES.md"},"type":"function"}]}}
+      {"type":"tool.execution_start","data":{"toolCallId":"call_0","toolName":"view","arguments":{"path":"CHANGES.md"}}}
+      {"type":"tool.execution_complete","data":{"toolCallId":"call_0","success":true,"result":{"content":"def add(a,b):\n    return a - b\n"}}}
+      {"type":"tool.execution_start","data":{"toolCallId":"call_1","toolName":"task","arguments":{"agent_type":"code-review"}}}
+      {"type":"assistant.message","data":{"content":"It subtracts."},"agentId":"fe3a8dd9-3d72-4585-8445-2d0025830635"}
+      {"type":"assistant.message","data":{"content":"Bug: add subtracts.","toolRequests":[]}}
+      {"type":"result","exitCode":0}
     t/opencode.jsonl: |
       {"type":"step_start","timestamp":1767225600000,"sessionID":"ses_1","part":{"id":"prt_1","type":"step-start"}}
       {"type":"tool_use","timestamp":1767225600100,"sessionID":"ses_1","part":{"id":"prt_2","type":"tool","tool":"read","callID":"call_1","state":{"status":"completed","input":{"filePath":"CHANGES.md"},"output":"def add(a,b):\n    return a - b\n"}}}
@@ -194,7 +199,7 @@
     FAKE_CLAUDE_OUTPUT: <SB>/t/claude.jsonl
     FAKE_CODEX_OUTPUT: <SB>/t/codex.jsonl
     FAKE_CURSOR_AGENT_OUTPUT: <SB>/t/cursor.jsonl
-    FAKE_COPILOT_OUTPUT: <SB>/t/copilot.txt
+    FAKE_COPILOT_OUTPUT: <SB>/t/copilot.jsonl
     FAKE_OPENCODE_OUTPUT: <SB>/t/opencode.jsonl
   steps:
     - weft: eval p
@@ -318,12 +323,19 @@
         - name: second
           prompt: "Again."
           assert: []
+    # Each skill's body is a Copilot event, for the fake copilot to answer with.
+    work/p/skills/code-review/SKILL.md: |
+      ---
+      name: code-review
+      description: The code-review skill.
+      ---
+      {"type":"assistant.message","data":{"content":"New instructions: read every line."}}
     work/old/skills/code-review/SKILL.md: |
       ---
       name: code-review
       description: The old code-review skill.
       ---
-      Old instructions: skim the diff.
+      {"type":"assistant.message","data":{"content":"Old instructions: skim the diff."}}
     t/claude.jsonl: |
       {"type":"result","subtype":"success","result":"  Same answer either way.  "}
   env:
@@ -349,11 +361,17 @@
         - name: reviews
           prompt: "Review the change."
           assert: []
+    work/p/skills/code-review/SKILL.md: |
+      ---
+      name: code-review
+      description: Committed.
+      ---
+      {"type":"assistant.message","data":{"content":"Committed instructions."}}
   env:
     FAKE_COPILOT_OUTPUT: ../build/copilot/plugins/sample-plugin/skills/code-review/SKILL.md
   steps:
     - sh: |
-        printf '%s\n' --- 'name: code-review' 'description: Edited.' --- 'New instructions.' > p/skills/code-review/SKILL.md
+        printf '%s\n' --- 'name: code-review' 'description: Edited.' --- '{"type":"assistant.message","data":{"content":"Edited instructions."}}' > p/skills/code-review/SKILL.md
     - weft: eval p --compare HEAD
     - weft: eval p --compare no-such-ref
     # Neither run leaves a temp worktree behind (this step fails the case otherwise).
