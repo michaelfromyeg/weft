@@ -717,14 +717,24 @@ fn applied_plugin_root(ctx: &ConfigCtx) -> String {
 /// `${CLAUDE_PLUGIN_ROOT}` (and `$CLAUDE_PLUGIN_ROOT`) replaced by `root` in a string,
 /// or in each string of an array or object.
 pub fn replace_plugin_root(v: &mut Value, root: &str) {
+    replace_variable(v, "CLAUDE_PLUGIN_ROOT", root);
+}
+
+/// `${name}` and `$name` replaced by `value` in a string, or in each string of an array
+/// or object.
+pub fn replace_variable(v: &mut Value, name: &str, value: &str) {
     match v {
         Value::String(s) => {
             *s = s
-                .replace("${CLAUDE_PLUGIN_ROOT}", root)
-                .replace("$CLAUDE_PLUGIN_ROOT", root);
+                .replace(&format!("${{{name}}}"), value)
+                .replace(&format!("${name}"), value);
         }
-        Value::Array(items) => items.iter_mut().for_each(|i| replace_plugin_root(i, root)),
-        Value::Object(map) => map.values_mut().for_each(|i| replace_plugin_root(i, root)),
+        Value::Array(items) => items
+            .iter_mut()
+            .for_each(|i| replace_variable(i, name, value)),
+        Value::Object(map) => map
+            .values_mut()
+            .for_each(|i| replace_variable(i, name, value)),
         _ => {}
     }
 }
