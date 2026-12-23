@@ -370,7 +370,7 @@ exit 0
 -- stderr
 |   skip   com.me/dots:agent-env for opencode: OpenCode has no command hooks (its plugins are JavaScript modules)
 |   skip   com.me/dots:settings for opencode: permissions.deny {"fetch":"example.com"}: OpenCode's webfetch permission can't name a domain
-|   skip   com.me/dots:settings for opencode: effort: OpenCode sets reasoning effort per model variant, not as one setting
+|   skip   com.me/dots:settings for opencode: effort: OpenCode sets it per model as `provider/model#variant`, and an unknown variant fails the run; use passthrough.opencode
 |   skip   com.me/dots:settings for opencode: env: OpenCode has no setting for command environment variables
 |   skip   com.me/dots:settings for opencode: attribution: OpenCode has no attribution setting
 |   skip   com.me/dots:reviewer for antigravity: agent reviewer: Antigravity's models are inherit, flash_lite, flash, pro; model sonnet left out
