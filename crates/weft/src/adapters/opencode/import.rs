@@ -95,6 +95,36 @@ fn synthesize_server_json(namespace: &str, name: &str, cfg: &Value) -> Value {
     Value::Object(server)
 }
 
+/// The servers in an opencode.json's `mcp`: OpenCode 1's `mcp.<name>` and OpenCode 2's
+/// `mcp.servers.<name>`, which wins when both name a server. As OpenCode 2 reads it,
+/// `servers` and `timeout` are servers themselves only when they have a server's `type`
+/// (packages/core/src/config/normalize.ts at v2.6.7).
+fn mcp_servers(config: Option<&Value>) -> Map<String, Value> {
+    let is_server = |entry: &Value| {
+        matches!(
+            entry.get("type").and_then(Value::as_str),
+            Some("local" | "remote")
+        )
+    };
+    let mut servers = Map::new();
+    let mut native = Map::new();
+    let mcp = js::prop(config, "mcp").and_then(Value::as_object);
+    for (name, entry) in mcp.into_iter().flatten() {
+        match name.as_str() {
+            "servers" if !is_server(entry) => {
+                native = entry.as_object().cloned().unwrap_or_default();
+            }
+            "timeout" if !is_server(entry) => {}
+            _ => {
+                servers.insert(name.clone(), entry.clone());
+            }
+        }
+    }
+    servers.extend(native);
+    servers.retain(|_, entry| entry.is_object());
+    servers
+}
+
 fn import_plugin(dir: &str, namespace: &str) -> Result<ImportResult> {
     let mut parts = Components::default();
     parts.add_skills(dir)?;
@@ -117,11 +147,15 @@ fn import_plugin(dir: &str, namespace: &str) -> Result<ImportResult> {
     if !subdirs_with(&path::join2(dir, "mcp"), "server.json")?.is_empty() {
         parts.add_verbatim_mcp(dir)?;
     } else {
-        let servers = match js::prop(config.as_ref(), "mcp") {
-            Some(Value::Object(servers)) => servers.clone(),
-            _ => Map::new(),
-        };
-        for (server_name, cfg) in servers.into_iter().filter(|(_, cfg)| cfg.is_object()) {
+        for (server_name, cfg) in mcp_servers(config.as_ref()) {
+            if js::prop(Some(&cfg), "enabled") == Some(&Value::Bool(false))
+                || js::prop(Some(&cfg), "disabled") == Some(&Value::Bool(true))
+            {
+                parts.warn(format!(
+                    "MCP server {server_name} is disabled in opencode.json; skipped"
+                ));
+                continue;
+            }
             let server = synthesize_server_json(namespace, &server_name, &cfg);
             parts.add_mcp_server(&server_name, &server);
         }
@@ -172,6 +206,68 @@ mod tests {
         assert_eq!(
             (&server["command"], &server["args"], &server["env"]),
             (&json!("node"), &json!(["server.js"]), &json!({ "K": "v" }))
+        );
+    }
+
+    /// The components and warnings of importing a plugin that is only this opencode.json.
+    fn import_config(config: Value) -> (Value, Vec<String>) {
+        let dir = fsx::mkdtemp(&path::join2(&fsx::tmpdir(), "weft-opencode-import-")).unwrap();
+        fsx::write(
+            &path::join2(&dir, "opencode.json"),
+            config.to_string().as_bytes(),
+        )
+        .unwrap();
+        match import_plugin(&dir, "com.x").unwrap() {
+            ImportResult::Plugin {
+                plugin, warnings, ..
+            } => (plugin["components"].clone(), warnings),
+            other => panic!("expected a plugin, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn servers_import_from_both_opencode_versions_places() {
+        let imported = import_config(json!({ "mcp": {
+            "docs": { "type": "remote", "url": "https://x/mcp" },
+            "timeout": { "catalog": 5000 },
+            "servers": { "vault": { "type": "local", "command": ["node", "server.js"] } }
+        } }));
+
+        assert_eq!(
+            imported,
+            (
+                json!([{ "mcp": "mcp/docs" }, { "mcp": "mcp/vault" }]),
+                vec![]
+            )
+        );
+    }
+
+    #[test]
+    fn a_disabled_server_is_skipped_with_a_warning() {
+        let imported = import_config(json!({ "mcp": {
+            "old": { "type": "remote", "url": "https://x/mcp", "enabled": false },
+            "servers": { "vault": { "type": "local", "command": ["node"], "disabled": true } }
+        } }));
+
+        assert_eq!(
+            imported,
+            (
+                json!([]),
+                vec![
+                    "MCP server old is disabled in opencode.json; skipped".to_string(),
+                    "MCP server vault is disabled in opencode.json; skipped".to_string(),
+                ]
+            )
+        );
+    }
+
+    #[test]
+    fn a_server_named_servers_is_a_server() {
+        let config = json!({ "mcp": { "servers": { "type": "local", "command": ["node"] } } });
+
+        assert_eq!(
+            mcp_servers(Some(&config)),
+            *config["mcp"].as_object().unwrap()
         );
     }
 
