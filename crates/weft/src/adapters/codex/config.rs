@@ -7,13 +7,13 @@
 use serde_json::{Map, Value};
 
 use crate::core::diagnostics::{Error, Result};
-use crate::kit::HarnessCompat;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, key, passthrough_entries, place_agents_md, place_in_ignored_project_files,
-    place_tree, read_hook_groups, read_mcp_server, read_settings, skip,
+    entries_for, passthrough_entries, permission_mode, place_agents_md, place_hook_groups,
+    place_in_ignored_project_files, place_mcp, place_tree, read_settings, rules, skip,
 };
 use crate::kit::frontmatter;
+use crate::kit::{HarnessCompat, strings};
 use crate::schema::Component;
 
 use super::{COMPAT, agent};
@@ -100,36 +100,15 @@ impl ConfigAdapter for CodexConfig {
                 "Codex has no custom commands since 0.118; ship it as a skill instead",
             )]),
             "instructions" => place_agents_md(component, ctx, ".codex/AGENTS.md"),
-            "mcp" => {
-                let Some(server) = read_mcp_server(ctx, reference)? else {
-                    return Ok(Vec::new());
-                };
-                let Some(table) = codex_mcp_table(&server.launch) else {
-                    return Ok(Vec::new());
-                };
-                Ok(vec![PlaceResult::Place(Placement::entry(
-                    ".codex/config.toml",
-                    ConfigFormat::Toml,
-                    key(&["mcp_servers", &server.name]),
-                    table,
-                ))])
-            }
-            "hook" => {
-                if !reference.ends_with(".json") {
-                    return Ok(Vec::new());
-                }
-                Ok(read_hook_groups(ctx, reference)?
-                    .into_iter()
-                    .map(|(event, group)| {
-                        PlaceResult::Place(Placement::element(
-                            ".codex/hooks.json",
-                            ConfigFormat::Json,
-                            key(&["hooks", &event]),
-                            group,
-                        ))
-                    })
-                    .collect())
-            }
+            "mcp" => place_mcp(
+                ctx,
+                reference,
+                ".codex/config.toml",
+                ConfigFormat::Toml,
+                &["mcp_servers"],
+                codex_mcp_table,
+            ),
+            "hook" => place_hook_groups(ctx, reference, ".codex/hooks.json"),
             "settings" => {
                 let settings = read_settings(ctx, reference)?;
                 Ok(codex_settings(
@@ -200,20 +179,8 @@ fn codex_settings(settings: &Value, namespace: &str, plugin: &str) -> Vec<PlaceR
     let path = ".codex/config.toml";
     let toml = ConfigFormat::Toml;
     let mut out = Vec::new();
-    let permissions = settings.get("permissions");
-    let list = |name: &str| {
-        permissions
-            .and_then(|p| p.get(name))
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default()
-    };
 
-    if let Some(mode) = permissions
-        .and_then(|p| p.get("mode"))
-        .and_then(Value::as_str)
-        .filter(|m| !m.is_empty())
-    {
+    if let Some(mode) = permission_mode(settings) {
         match mode_keys(mode) {
             Some(keys) => out.extend(entries_for(path, toml, &[], Some(&keys))),
             None => out.push(skip(
@@ -222,30 +189,30 @@ fn codex_settings(settings: &Value, namespace: &str, plugin: &str) -> Vec<PlaceR
         }
     }
 
-    let mut rules = Vec::new();
-    for rule in list("allow") {
+    let mut prefix_rules = Vec::new();
+    for rule in rules(settings, "allow") {
         out.push(skip(format!(
             "permissions.allow {}: a Codex allow rule runs the command outside the sandbox, so it isn't written",
-            crate::json::to_js_string(&rule)
+            crate::json::to_js_string(rule)
         )));
     }
     for (name, decision) in [("ask", "prompt"), ("deny", "forbidden")] {
-        for rule in list(name) {
+        for rule in rules(settings, name) {
             match rule.get("shell").and_then(Value::as_str) {
-                Some(shell) => rules.push(prefix_rule(shell, decision)),
+                Some(shell) => prefix_rules.push(prefix_rule(shell, decision)),
                 None => out.push(skip(format!(
                     "permissions.{name} {}: Codex rules match commands only",
-                    crate::json::to_js_string(&rule)
+                    crate::json::to_js_string(rule)
                 ))),
             }
         }
     }
-    if !rules.is_empty() {
+    if !prefix_rules.is_empty() {
         out.push(PlaceResult::Place(Placement::file(
             format!(".codex/rules/{plugin}.rules"),
             format!(
                 "# Written by weft from {namespace}/{plugin}.\n{}\n",
-                rules.join("\n")
+                prefix_rules.join("\n")
             ),
         )));
     }
@@ -281,7 +248,7 @@ fn entry(path: &str, format: ConfigFormat, name: &str, value: Option<Value>) -> 
     PlaceResult::Place(Placement::entry(
         path,
         format,
-        key(&[name]),
+        strings(&[name]),
         value.unwrap_or(Value::Null),
     ))
 }
@@ -395,12 +362,12 @@ mod tests {
             vec![
                 (
                     ".codex/config.toml".into(),
-                    key(&["approval_policy"]),
+                    strings(&["approval_policy"]),
                     json!("never")
                 ),
                 (
                     ".codex/config.toml".into(),
-                    key(&["sandbox_mode"]),
+                    strings(&["sandbox_mode"]),
                     json!("danger-full-access")
                 ),
             ]
@@ -417,7 +384,7 @@ mod tests {
             placed(&out),
             vec![(
                 ".codex/config.toml".into(),
-                key(&["shell_environment_policy", "set", "CI"]),
+                strings(&["shell_environment_policy", "set", "CI"]),
                 json!("1")
             )]
         );

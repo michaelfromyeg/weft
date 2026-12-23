@@ -23,10 +23,11 @@ use serde_json::{Map, Value, json};
 use crate::core::diagnostics::Result;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, Owned, PlaceResult, Placement,
-    entries_for, key, passthrough_entries, place_agents_md, place_file,
-    place_in_ignored_project_files, place_tree, read_hook_groups, read_mcp_server, read_settings,
-    skip,
+    entries_for, passthrough_entries, permission_mode, place_agents_md,
+    place_in_ignored_project_files, place_markdown_file, place_mcp, place_tree, read_hook_groups,
+    read_settings, rules, skip,
 };
+use crate::kit::strings;
 use crate::schema::{Component, TARGETS};
 
 /// Cursor's hooks.json event for a canonical (Claude Code) event: the mapping Cursor
@@ -215,15 +216,7 @@ impl ConfigAdapter for CursorConfig {
                 if placed_by_another_target(component, ctx, &["claude"]) {
                     return Ok(Vec::new());
                 }
-                let files = ctx.files(reference)?;
-                if !(files.len() == 1 && files[0].rel.ends_with(".md")) {
-                    return Ok(Vec::new());
-                }
-                Ok(vec![place_file(
-                    ctx,
-                    reference,
-                    &format!(".cursor/agents/{leaf}.md"),
-                )?])
+                place_markdown_file(ctx, component, ".cursor/agents")
             }
             "command" => {
                 let mut files = ctx.files(reference)?;
@@ -241,17 +234,14 @@ impl ConfigAdapter for CursorConfig {
                 }
                 place_agents_md(component, ctx, "")
             }
-            "mcp" => {
-                let Some(server) = read_mcp_server(ctx, reference)? else {
-                    return Ok(Vec::new());
-                };
-                Ok(vec![PlaceResult::Place(Placement::entry(
-                    ".cursor/mcp.json",
-                    ConfigFormat::Json,
-                    key(&["mcpServers", &server.name]),
-                    cursor_mcp_entry(&server.launch),
-                ))])
-            }
+            "mcp" => place_mcp(
+                ctx,
+                reference,
+                ".cursor/mcp.json",
+                ConfigFormat::Json,
+                &["mcpServers"],
+                |launch| Some(cursor_mcp_entry(launch)),
+            ),
             "hook" => {
                 if !reference.ends_with(".json")
                     || placed_by_another_target(component, ctx, &["claude"])
@@ -262,7 +252,7 @@ impl ConfigAdapter for CursorConfig {
                     ".cursor/hooks.json",
                     Owned::Entry {
                         format: ConfigFormat::Json,
-                        key: key(&["version"]),
+                        key: strings(&["version"]),
                         value: json!(1),
                         shared: true,
                     },
@@ -275,7 +265,7 @@ impl ConfigAdapter for CursorConfig {
                         placements.push(PlaceResult::Place(Placement::element(
                             ".cursor/hooks.json",
                             ConfigFormat::Json,
-                            key(&["hooks", cursor_event]),
+                            strings(&["hooks", cursor_event]),
                             entry,
                         )));
                     }
@@ -336,22 +326,11 @@ fn cursor_settings(settings: &Value, user: bool) -> Vec<PlaceResult> {
     let permissions_file = ".cursor/permissions.json";
     let json = ConfigFormat::Json;
     let element = |path: &str, k: &[&str], value: Value| {
-        PlaceResult::Place(Placement::element(path, json, key(k), value))
-    };
-    let permissions = settings.get("permissions");
-    let list = |name: &str| {
-        permissions
-            .and_then(|p| p.get(name))
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default()
+        PlaceResult::Place(Placement::element(path, json, strings(k), value))
     };
     let mut out = Vec::new();
 
-    let mode = permissions
-        .and_then(|p| p.get("mode"))
-        .and_then(Value::as_str)
-        .filter(|m| !m.is_empty());
+    let mode = permission_mode(settings);
     let cli_mode = mode.and_then(|m| match m {
         "ask" => Some("allowlist"),
         "auto" => Some("auto-review"),
@@ -374,7 +353,7 @@ fn cursor_settings(settings: &Value, user: bool) -> Vec<PlaceResult> {
         (None, _) => {}
     }
 
-    for rule in list("allow") {
+    for rule in rules(settings, "allow") {
         if let Some(shell) = rule.get("shell") {
             out.push(element(
                 permissions_file,
@@ -391,20 +370,20 @@ fn cursor_settings(settings: &Value, user: bool) -> Vec<PlaceResult> {
         }
     }
     for name in ["allow", "deny"] {
-        for rule in list(name) {
-            match cli_rule(&rule) {
+        for rule in rules(settings, name) {
+            match cli_rule(rule) {
                 Some(value) => out.push(element(cli_file, &["permissions", name], value.into())),
                 None => out.push(skip(format!(
                     "permissions.{name} {}: Cursor's CLI matches one-word commands only",
-                    crate::json::to_js_string(&rule)
+                    crate::json::to_js_string(rule)
                 ))),
             }
         }
     }
-    for rule in list("ask") {
+    for rule in rules(settings, "ask") {
         out.push(skip(format!(
             "permissions.ask {}: Cursor has no ask list",
-            crate::json::to_js_string(&rule)
+            crate::json::to_js_string(rule)
         )));
     }
 
@@ -535,7 +514,7 @@ mod tests {
             vec![PlaceResult::Place(Placement::entry(
                 ".cursor/cli-config.json",
                 ConfigFormat::Json,
-                key(&["approvalMode"]),
+                strings(&["approvalMode"]),
                 json!("unrestricted"),
             ))]
         );

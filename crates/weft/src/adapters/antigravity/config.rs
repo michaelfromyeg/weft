@@ -7,8 +7,10 @@ use serde_json::{Map, Value};
 use crate::core::diagnostics::Result;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, key, passthrough_entries, place_tree, read_mcp_server, read_settings, skip,
+    entries_for, passthrough_entries, permission_mode, place_mcp, place_tree, read_settings, rules,
+    skip, unsupported_env_and_attribution,
 };
+use crate::kit::strings;
 use crate::schema::Component;
 
 /// Antigravity's mcp_config.json entry. A remote server's address is `serverUrl` (it
@@ -61,17 +63,14 @@ impl ConfigAdapter for AntigravityConfig {
                 ".gemini/GEMINI.md",
                 ctx.read(reference)?,
             ))]),
-            "mcp" => {
-                let Some(server) = read_mcp_server(ctx, reference)? else {
-                    return Ok(Vec::new());
-                };
-                Ok(vec![PlaceResult::Place(Placement::entry(
-                    ".gemini/config/mcp_config.json",
-                    ConfigFormat::Json,
-                    key(&["mcpServers", &server.name]),
-                    antigravity_mcp_entry(&server.launch),
-                ))])
-            }
+            "mcp" => place_mcp(
+                ctx,
+                reference,
+                ".gemini/config/mcp_config.json",
+                ConfigFormat::Json,
+                &["mcpServers"],
+                |launch| Some(antigravity_mcp_entry(launch)),
+            ),
             "settings" => Ok(antigravity_settings(&read_settings(ctx, reference)?)),
             _ => Ok(Vec::new()),
         }
@@ -129,12 +128,7 @@ fn antigravity_settings(settings: &Value) -> Vec<PlaceResult> {
     let path = ".gemini/antigravity-cli/settings.json";
     let json = ConfigFormat::Json;
     let mut out = Vec::new();
-    let permissions = settings.get("permissions");
-    if let Some(mode) = permissions
-        .and_then(|p| p.get("mode"))
-        .and_then(Value::as_str)
-        .filter(|m| !m.is_empty())
-    {
+    if let Some(mode) = permission_mode(settings) {
         let keys: Map<String, Value> = mode_keys(mode)
             .iter()
             .map(|(k, v)| (k.to_string(), Value::from(*v)))
@@ -142,17 +136,12 @@ fn antigravity_settings(settings: &Value) -> Vec<PlaceResult> {
         out.extend(entries_for(path, json, &[], Some(&Value::Object(keys))));
     }
     for list in ["allow", "ask", "deny"] {
-        for rule in permissions
-            .and_then(|p| p.get(list))
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-        {
+        for rule in rules(settings, list) {
             match antigravity_rule(rule, list) {
                 Some(value) => out.push(PlaceResult::Place(Placement::element(
                     path,
                     json,
-                    key(&["permissions", list]),
+                    strings(&["permissions", list]),
                     value.into(),
                 ))),
                 None => out.push(skip(format!(
@@ -170,18 +159,7 @@ fn antigravity_settings(settings: &Value) -> Vec<PlaceResult> {
     if crate::js::truthy(settings.get("effort")) {
         out.push(skip("effort: Antigravity has no effort setting"));
     }
-    if settings
-        .get("env")
-        .and_then(Value::as_object)
-        .is_some_and(|env| !env.is_empty())
-    {
-        out.push(skip(
-            "env: Antigravity has no setting for command environment variables",
-        ));
-    }
-    if settings.get("attribution") == Some(&Value::Bool(false)) {
-        out.push(skip("attribution: Antigravity has no attribution setting"));
-    }
+    out.extend(unsupported_env_and_attribution(settings, "Antigravity"));
     out.extend(passthrough_entries(
         path,
         json,
@@ -243,13 +221,13 @@ mod tests {
                 PlaceResult::Place(Placement::entry(
                     ".gemini/antigravity-cli/settings.json",
                     ConfigFormat::Json,
-                    key(&["agentMode"]),
+                    strings(&["agentMode"]),
                     json!(""),
                 )),
                 PlaceResult::Place(Placement::entry(
                     ".gemini/antigravity-cli/settings.json",
                     ConfigFormat::Json,
-                    key(&["toolPermission"]),
+                    strings(&["toolPermission"]),
                     json!("request-review"),
                 )),
             ]
