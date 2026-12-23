@@ -30,6 +30,24 @@ pub struct SecretsResult {
     pub path: Option<String>,
 }
 
+/// Add `patterns` to `<base>/.weft/.gitignore`, keeping what it already lists: the
+/// directory also holds files a project commits (the `weft apply` ledger).
+pub fn ignore_in_weft_dir(base: &str, patterns: &[&str]) -> std::io::Result<()> {
+    let ignore = path::join(&[base, ".weft", ".gitignore"]);
+    let current = std::fs::read_to_string(&ignore).unwrap_or_default();
+    let mut lines: Vec<&str> = current.lines().filter(|l| !l.is_empty()).collect();
+    let listed = lines.len();
+    for pattern in patterns {
+        if !lines.contains(pattern) {
+            lines.push(pattern);
+        }
+    }
+    if lines.len() == listed {
+        return Ok(());
+    }
+    fsx::write(&ignore, format!("{}\n", lines.join("\n")).as_bytes())
+}
+
 pub fn resolve_config(plugin: &Plugin, cwd: &str) -> std::io::Result<SecretsResult> {
     let mut resolved = Vec::new();
     let mut values = Map::new();
@@ -65,8 +83,7 @@ pub fn resolve_config(plugin: &Plugin, cwd: &str) -> std::io::Result<SecretsResu
         });
     }
     let dir = path::join2(cwd, ".weft");
-    // Ignore the whole local-config dir so resolved values never get committed.
-    fsx::write(&path::join2(&dir, ".gitignore"), b"*\n")?;
+    ignore_in_weft_dir(cwd, &["secrets.local.json"])?;
     let file = path::join2(&dir, "secrets.local.json");
     fsx::write(
         &file,

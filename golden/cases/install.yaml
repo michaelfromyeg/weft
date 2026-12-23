@@ -45,6 +45,13 @@
   steps:
     - weft: install dots --all --target claude
 
+- name: secrets-keep-ignored-files
+  fixtures: { work/dots: golden/fixtures/dots }
+  files: { work/.weft/.gitignore: "backup/\napplied.local.json\n" }
+  env: { WEATHER_API_KEY: sk-not-a-real-key }
+  steps:
+    - weft: install dots --all --target claude
+
 - name: secrets-missing
   fixtures: { work/dots: golden/fixtures/dots }
   steps:

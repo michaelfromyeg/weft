@@ -156,7 +156,7 @@ exit 0
 -- stdout
 | Signed 4 artifacts -> weft.sig (key kept in .weft/, public key in weft.pub)
 + work/.weft/.gitignore
-| *
+| signing.key
 + work/weft.sig
 | 4ueu8ZtSS5fbTiBEpXAJJkwIFVsE2+SVl7FiO1vUrmJdwmbeIXkFUX8fD3jMUls7u6vm34AwIfyZq9w62IICDw==
 

@@ -294,24 +294,6 @@ pub(super) fn to_record(p: &Placement, targets: Option<Vec<String>>) -> Record {
 /// Backups and the local scope's ledger are one developer's state, never part of a
 /// project's commit.
 pub(super) fn ignore_local_state(base: &str) -> Result<()> {
-    let ignore = path::join(&[base, ".weft", ".gitignore"]);
-    let mut lines: Vec<String> = fs::read_to_string(&ignore)
-        .map(|t| {
-            t.split('\n')
-                .filter(|l| !l.is_empty())
-                .map(String::from)
-                .collect()
-        })
-        .unwrap_or_default();
-    let missing: Vec<String> = ["backup/", "applied.local.json"]
-        .iter()
-        .filter(|w| !lines.iter().any(|l| l == *w))
-        .map(|s| s.to_string())
-        .collect();
-    if missing.is_empty() {
-        return Ok(());
-    }
-    lines.extend(missing);
-    crate::core::fsx::write(&ignore, format!("{}\n", lines.join("\n")).as_bytes())?;
+    crate::core::secrets::ignore_in_weft_dir(base, &["backup/", "applied.local.json"])?;
     Ok(())
 }
