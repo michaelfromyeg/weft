@@ -376,8 +376,8 @@ pub fn place_markdown_file(
 }
 
 /// An MCP server as one entry of the config file at `path`, under `prefix` and the
-/// server's name. No place when its server.json declares no way to launch it, or
-/// `render` has no form for that way.
+/// server's name. No place when its server.json declares no way to launch it. `render`
+/// gives `None` for an SSE server when the harness has no SSE transport; it is skipped.
 pub fn place_mcp(
     ctx: &ConfigCtx,
     reference: &str,
@@ -390,7 +390,7 @@ pub fn place_mcp(
         return Ok(Vec::new());
     };
     let Some(value) = render(&server.launch) else {
-        return Ok(Vec::new());
+        return Ok(vec![skip("SSE MCP servers aren't supported")]);
     };
     let key = [prefix, &[&server.name]].concat();
     Ok(vec![PlaceResult::Place(Placement::entry(
