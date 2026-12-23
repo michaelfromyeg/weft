@@ -376,13 +376,12 @@ exit 0
 | When asked, reply with the word DEMO.
 + work/.weft-out/opencode/plugins/all-kinds/agents/demo-agent.md
 | ---
-| name: demo-agent
 | description: A demo sub-agent used to prove that agent evals run end to end.
+| mode: subagent
 | ---
 | You are a demo agent. Reply DONE.
 + work/.weft-out/opencode/plugins/all-kinds/commands/demo-command.md
 | ---
-| name: demo-command
 | description: A demo slash command used to prove that command evals run.
 | ---
 | Print the word DEMO.

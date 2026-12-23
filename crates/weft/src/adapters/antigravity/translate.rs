@@ -5,7 +5,6 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::core::diagnostics::{Error, Result};
 use crate::kit::frontmatter;
 
 /// Claude Code tool names and Antigravity's, as `agy plugin validate` suggests them.
@@ -71,44 +70,25 @@ impl Translated {
     }
 }
 
-/// A Markdown file's frontmatter (as an object) and body. Claude Code reads frontmatter
-/// that isn't strict YAML (`argument-hint: [name] [--flag <x>]`), so when it doesn't
-/// parse, its `key: value` lines are read as plain strings instead of failing the build.
-pub fn split_markdown(md: &str, reference: &str) -> Result<(Map<String, Value>, String)> {
-    if let Ok(fm) = frontmatter::parse(md) {
-        let data = match fm.data {
-            Value::Object(map) => map,
-            _ => Map::new(),
-        };
-        return Ok((data, fm.body));
-    }
-    let rest = md.strip_prefix("---\n").unwrap_or(md);
-    let Some((head, body)) = rest.split_once("\n---\n") else {
-        return Err(Error::msg(format!("{reference}: frontmatter isn't closed")));
+/// A Markdown file's frontmatter (as an object) and body.
+pub fn split_markdown(md: &str) -> (Map<String, Value>, String) {
+    let fm = frontmatter::parse_lenient(md);
+    let data = match fm.data {
+        Value::Object(map) => map,
+        _ => Map::new(),
     };
-    let data = head
-        .lines()
-        .filter(|line| !line.starts_with(' '))
-        .filter_map(|line| line.split_once(':'))
-        .filter(|(k, _)| !k.is_empty())
-        .map(|(k, v)| {
-            (
-                k.trim().to_string(),
-                Value::from(v.trim().trim_matches('"')),
-            )
-        })
-        .collect();
-    Ok((data, body.to_string()))
+    (data, fm.body)
 }
 
 /// The name Antigravity gives a skill: its SKILL.md's `name` when that is valid, else its
 /// folder's.
 pub fn skill_name(skill_md: &str, leaf: &str) -> String {
-    split_markdown(skill_md, leaf)
-        .ok()
-        .and_then(|(data, _)| data.get("name").and_then(Value::as_str).map(String::from))
+    let (data, _) = split_markdown(skill_md);
+    data.get("name")
+        .and_then(Value::as_str)
         .filter(|n| is_kebab(n))
-        .unwrap_or_else(|| leaf.to_string())
+        .unwrap_or(leaf)
+        .to_string()
 }
 
 /// Antigravity's names: lowercase letters, digits and single hyphens, 1-64 chars.
@@ -125,8 +105,8 @@ fn is_kebab(name: &str) -> bool {
 /// An agent with Antigravity's frontmatter: its name and description, a model only when
 /// it is one of Antigravity's tiers, and its tools under Antigravity's names. An unknown
 /// tool name stays, which makes the agent's tool list stricter, not looser.
-pub fn agent(md: &str, reference: &str, leaf: &str) -> Result<Translated> {
-    let (data, body) = split_markdown(md, reference)?;
+pub fn agent(md: &str, leaf: &str) -> Translated {
+    let (data, body) = split_markdown(md);
     let mut out = Map::new();
     out.insert(
         "name".into(),
@@ -137,9 +117,9 @@ pub fn agent(md: &str, reference: &str, leaf: &str) -> Result<Translated> {
         .and_then(Value::as_str)
         .unwrap_or("");
     if description.trim().is_empty() {
-        return Ok(Translated::left_out(format!(
+        return Translated::left_out(format!(
             "Antigravity requires an agent description; left out agent {leaf}"
-        )));
+        ));
     }
     out.insert("description".into(), description.into());
     let mut notes = Vec::new();
@@ -166,27 +146,22 @@ pub fn agent(md: &str, reference: &str, leaf: &str) -> Result<Translated> {
             .collect();
         out.insert("tools".into(), Value::Array(mapped));
     }
-    Ok(Translated {
+    Translated {
         contents: Some(frontmatter::render(&Value::Object(out), &body)),
         notes,
-    })
+    }
 }
 
 /// A command as a skill the model doesn't pick on its own (`disable-model-invocation`),
 /// so it runs only when the user asks for it by name. `skills` are the names the plugin's
 /// own skills take.
-pub fn command_skill(
-    md: &str,
-    reference: &str,
-    leaf: &str,
-    skills: &[String],
-) -> Result<Translated> {
+pub fn command_skill(md: &str, leaf: &str, skills: &[String]) -> Translated {
     if skills.iter().any(|n| n == leaf) {
-        return Ok(Translated::left_out(format!(
+        return Translated::left_out(format!(
             "command {leaf}: the plugin has a skill of the same name, which Antigravity uses; command left out"
-        )));
+        ));
     }
-    let (data, body) = split_markdown(md, reference)?;
+    let (data, body) = split_markdown(md);
     let description = data
         .get("description")
         .and_then(Value::as_str)
@@ -197,10 +172,10 @@ pub fn command_skill(
         "description": description,
         "disable-model-invocation": true,
     });
-    Ok(Translated {
+    Translated {
         contents: Some(frontmatter::render(&skill, &body)),
         notes: Vec::new(),
-    })
+    }
 }
 
 /// A hook command that reads `CLAUDE_PROJECT_DIR`, which Claude Code, Cursor and Copilot
@@ -219,7 +194,7 @@ fn with_project_dir(command: &str) -> String {
 /// What a hook group adds to its event's list in Antigravity's `hooks.json`: a tool event
 /// takes the group, with Antigravity's tool names in its matcher, and any other event its
 /// handlers alone. An error names an event Antigravity lacks.
-pub fn hook_entries(event: &str, group: &Value) -> std::result::Result<Vec<Value>, String> {
+pub fn hook_entries(event: &str, group: &Value) -> Result<Vec<Value>, String> {
     let Some((_, matched)) = EVENTS.iter().find(|(e, _)| *e == event) else {
         return Err(format!("Antigravity has no {event} hook event; left out"));
     };
@@ -255,7 +230,7 @@ mod tests {
     #[test]
     fn an_agent_without_a_description_is_left_out() {
         assert_eq!(
-            agent("---\nname: planner\n---\nPlan.\n", "planner.md", "planner").unwrap(),
+            agent("---\nname: planner\n---\nPlan.\n", "planner"),
             Translated {
                 contents: None,
                 notes: vec![
@@ -268,7 +243,7 @@ mod tests {
     #[test]
     fn a_command_named_like_a_skill_is_left_out() {
         assert_eq!(
-            command_skill("Ship it.\n", "ship.md", "ship", &["ship".into()]).unwrap(),
+            command_skill("Ship it.\n", "ship", &["ship".into()]),
             Translated {
                 contents: None,
                 notes: vec![

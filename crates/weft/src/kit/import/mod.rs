@@ -19,7 +19,7 @@ use crate::core::diagnostics::Result;
 use crate::js;
 use crate::path;
 
-pub use components::Components;
+pub use components::{Components, with_name};
 pub use hooks::{
     add_canonical_hooks, command_group, from_plugin_root, hook_sources, inside_plugin,
 };

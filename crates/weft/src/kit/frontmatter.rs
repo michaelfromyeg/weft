@@ -52,6 +52,34 @@ pub fn parse(md: &str) -> Result<Frontmatter, YamlError> {
     })
 }
 
+/// `parse`, reading frontmatter that isn't YAML as Claude Code does: it accepts
+/// `argument-hint: [name] [--flag <x>]`, so the top-level `key: value` lines are taken as
+/// plain strings instead of failing.
+pub fn parse_lenient(md: &str) -> Frontmatter {
+    if let Ok(fm) = parse(md) {
+        return fm;
+    }
+    let caps = FM
+        .captures(md)
+        .expect("only a document with frontmatter fails to parse");
+    let data = caps[1]
+        .lines()
+        .filter(|line| !line.starts_with(' '))
+        .filter_map(|line| line.split_once(':'))
+        .filter(|(k, _)| !k.is_empty())
+        .map(|(k, v)| {
+            (
+                k.trim().to_string(),
+                Value::from(v.trim().trim_matches('"')),
+            )
+        })
+        .collect();
+    Frontmatter {
+        data: Value::Object(data),
+        body: md[caps[0].len()..].to_string(),
+    }
+}
+
 /// Frontmatter with each top-level plain value that holds `": "` quoted, as Claude Code
 /// reads it: a description like `Use when: X, Y` loads there (its CHANGELOG, 2.1.69),
 /// though strict YAML rejects it as a nested mapping.
@@ -102,6 +130,20 @@ mod tests {
         assert_eq!(
             fm.data,
             json!({ "name": "reader", "description": "Reads books: claims, arguments" })
+        );
+    }
+
+    #[test]
+    fn frontmatter_that_is_not_yaml_reads_as_its_key_value_lines() {
+        let fm = parse_lenient(
+            "---\ndescription: \"Ships it.\"\nargument-hint: [name] [--flag <x>]\n---\nBody.\n",
+        );
+        assert_eq!(
+            fm,
+            Frontmatter {
+                data: json!({ "description": "Ships it.", "argument-hint": "[name] [--flag <x>]" }),
+                body: "Body.\n".into()
+            }
         );
     }
 

@@ -36,7 +36,7 @@ const SKILL_BODY_LIMIT: usize = 24_000;
 /// to match it), with a warning when the body is past what Antigravity loads.
 fn skill(ctx: &PluginCtx, reference: &str, leaf: &str) -> Result<Vec<Artifact>> {
     let skill_md = ctx.read_string(&format!("{reference}/SKILL.md"))?;
-    let (_, body) = translate::split_markdown(&skill_md, &format!("{reference}/SKILL.md"))?;
+    let (_, body) = translate::split_markdown(&skill_md);
     let name = translate::skill_name(&skill_md, leaf);
     let name = name.as_str();
     if body.len() > SKILL_BODY_LIMIT {
@@ -101,8 +101,7 @@ fn command(ctx: &PluginCtx, reference: &str, leaf: &str) -> Result<Vec<Artifact>
         let skill_md = ctx.read_string(&format!("{}/SKILL.md", c.reference()))?;
         skills.push(translate::skill_name(&skill_md, &c.leaf_name()));
     }
-    let translated =
-        translate::command_skill(&ctx.read_string(reference)?, reference, leaf, &skills)?;
+    let translated = translate::command_skill(&ctx.read_string(reference)?, leaf, &skills);
     Ok(artifacts(
         ctx,
         format!("skills/{leaf}/SKILL.md"),
@@ -292,7 +291,7 @@ impl HarnessAdapter for Antigravity {
             "agent" => Ok(artifacts(
                 ctx,
                 format!("agents/{leaf}.md"),
-                translate::agent(&ctx.read_string(reference)?, reference, &leaf)?,
+                translate::agent(&ctx.read_string(reference)?, &leaf),
                 ArtifactKind::Agent,
             )),
             "command" => command(ctx, reference, &leaf),

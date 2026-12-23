@@ -80,7 +80,7 @@ impl ConfigAdapter for AntigravityConfig {
                 let md = String::from_utf8_lossy(&file.contents);
                 Ok(place_translated(
                     format!("{dir}/agents/{leaf}.md"),
-                    translate::agent(&md, reference, &leaf)?,
+                    translate::agent(&md, &leaf),
                 ))
             }
             "command" => {
@@ -95,10 +95,9 @@ impl ConfigAdapter for AntigravityConfig {
                     format!("{dir}/skills/{leaf}/SKILL.md"),
                     translate::command_skill(
                         &ctx.read_string(reference)?,
-                        reference,
                         &leaf,
                         &skill_names(ctx)?,
-                    )?,
+                    ),
                 ))
             }
             "instructions" => place_agents_md(component, ctx, ".gemini/GEMINI.md"),
