@@ -18,7 +18,7 @@ exit 0
 | name: planner
 | description: Plans a change before it is written.
 | tools:
-|   - view_file
+|   - read_file
 |   - grep_search
 | ---
 | Write a plan.
@@ -71,7 +71,7 @@ exit 0
 |         {
 |           "kind": "file",
 |           "path": ".agents/agents/planner.md",
-|           "hash": "354484c4ffc5dfe15d2fb2d1fef8549aa0421d59d7ec6712032dc02d86856452",
+|           "hash": "ce56bb30821943a4f37538d072df5cd8e4b700c07cad04db2cd5bed9c2ade641",
 |           "targets": [
 |             "antigravity"
 |           ]
@@ -228,7 +228,7 @@ exit 0
 |         {
 |           "kind": "file",
 |           "path": ".agents/agents/planner.md",
-|           "hash": "354484c4ffc5dfe15d2fb2d1fef8549aa0421d59d7ec6712032dc02d86856452",
+|           "hash": "ce56bb30821943a4f37538d072df5cd8e4b700c07cad04db2cd5bed9c2ade641",
 |           "targets": [
 |             "antigravity"
 |           ]

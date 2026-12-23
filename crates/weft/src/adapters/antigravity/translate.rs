@@ -7,13 +7,14 @@ use serde_json::{Map, Value, json};
 
 use crate::kit::frontmatter;
 
-/// Claude Code tool names and Antigravity's, as `agy plugin validate` suggests them.
+/// Claude Code tool names and Antigravity's (antigravity.google/docs/hooks, and the names
+/// `agy plugin validate` suggests).
 const TOOL_NAMES: &[(&str, &str)] = &[
     ("Bash", "run_command"),
-    ("Read", "view_file"),
-    ("Write", "write_to_file"),
-    ("Edit", "replace_file_content"),
-    ("MultiEdit", "multi_replace_file_content"),
+    ("Read", "read_file"),
+    ("Write", "write_file"),
+    ("Edit", "edit_file"),
+    ("MultiEdit", "edit_file"),
     ("Glob", "find_by_name"),
     ("Grep", "grep_search"),
     ("LS", "list_dir"),
@@ -22,6 +23,17 @@ const TOOL_NAMES: &[(&str, &str)] = &[
     ("NotebookEdit", "notebook_edit"),
     ("Task", "invoke_subagent"),
     ("Agent", "invoke_subagent"),
+];
+
+/// The names Antigravity's file tools had before. agy 1.6.3 still lists them for agents
+/// that ask for them, and a hook's matcher only matches the name a call was made with.
+const OLD_TOOL_NAMES: &[(&str, &[&str])] = &[
+    ("read_file", &["view_file"]),
+    ("write_file", &["write_to_file"]),
+    (
+        "edit_file",
+        &["replace_file_content", "multi_replace_file_content"],
+    ),
 ];
 
 /// The hook events Antigravity has, and whether each takes matcher groups (the tool
@@ -43,13 +55,19 @@ fn antigravity_tool(name: &str) -> &str {
         .map_or(name, |(_, agy)| agy)
 }
 
-/// A Claude Code matcher (`Bash|Edit`) with each tool name Antigravity's.
+/// A Claude Code matcher (`Bash|Edit`) with each tool name Antigravity's, old and new.
 fn antigravity_matcher(matcher: &str) -> String {
-    matcher
-        .split('|')
-        .map(antigravity_tool)
-        .collect::<Vec<_>>()
-        .join("|")
+    let mut names: Vec<&str> = Vec::new();
+    for claude in matcher.split('|') {
+        let tool = antigravity_tool(claude);
+        let old = OLD_TOOL_NAMES.iter().find(|(new, _)| *new == tool);
+        for name in std::iter::once(&tool).chain(old.map_or(&[][..], |(_, old)| old)) {
+            if !names.contains(name) {
+                names.push(name);
+            }
+        }
+    }
+    names.join("|")
 }
 
 /// A component rewritten for Antigravity.
@@ -139,12 +157,14 @@ pub fn agent(md: &str, leaf: &str) -> Translated {
         _ => Vec::new(),
     };
     if !tools.is_empty() {
-        let mapped: Vec<Value> = tools
-            .iter()
-            .filter_map(Value::as_str)
-            .map(|t| Value::from(antigravity_tool(t)))
-            .collect();
-        out.insert("tools".into(), Value::Array(mapped));
+        let mut names: Vec<&str> = Vec::new();
+        for tool in tools.iter().filter_map(Value::as_str) {
+            let name = antigravity_tool(tool);
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        out.insert("tools".into(), json!(names));
     }
     Translated {
         contents: Some(frontmatter::render(&Value::Object(out), &body)),
@@ -307,8 +327,28 @@ mod tests {
     #[test]
     fn a_claude_matcher_uses_antigravity_tool_names() {
         assert_eq!(
-            antigravity_matcher("Bash|Edit|mcp__x"),
-            "run_command|replace_file_content|mcp__x"
+            antigravity_matcher("Bash|Read|mcp__x"),
+            "run_command|read_file|view_file|mcp__x"
+        );
+    }
+
+    #[test]
+    fn claude_tools_that_are_one_tool_in_antigravity_are_matched_once() {
+        assert_eq!(
+            antigravity_matcher("Edit|MultiEdit"),
+            "edit_file|replace_file_content|multi_replace_file_content"
+        );
+    }
+
+    #[test]
+    fn an_agents_tools_are_listed_once() {
+        let md = "---\nname: a\ndescription: d\ntools: Edit, MultiEdit, Bash\n---\nx\n";
+
+        let translated = agent(md, "a").contents.unwrap();
+
+        assert_eq!(
+            split_markdown(&translated).0.get("tools"),
+            Some(&json!(["edit_file", "run_command"]))
         );
     }
 }
