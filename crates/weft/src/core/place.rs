@@ -1,8 +1,6 @@
 //! Where compiled artifacts land, with content hashes: a build's output tree, or a
 //! scope's install directories.
 
-use std::fs;
-
 use crate::core::compile::{CompileResult, TargetOutput, synth_marketplace};
 use crate::core::fsx;
 use crate::kit::{ArtifactKind, HarnessAdapter, ResolvedMarketplace};
@@ -118,16 +116,6 @@ pub fn find_conflicts(planned: &[PlannedWrite]) -> Vec<String> {
     conflicts.into_iter().collect()
 }
 
-/// Drop later writes to a path already planned (first wins). Only after
-/// `find_conflicts` confirmed same-path writes are identical.
-pub fn dedupe(planned: Vec<PlannedWrite>) -> Vec<PlannedWrite> {
-    let mut seen = std::collections::HashSet::new();
-    planned
-        .into_iter()
-        .filter(|p| seen.insert(p.abs.clone()))
-        .collect()
-}
-
 pub fn write_planned(planned: &[PlannedWrite]) -> std::io::Result<()> {
     for p in planned {
         fsx::write_mode(&p.abs, &p.contents, p.executable)?;
@@ -139,26 +127,13 @@ pub fn write_planned(planned: &[PlannedWrite]) -> std::io::Result<()> {
 /// (files a previous build wrote that this one wouldn't) aren't detected.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DriftReport {
-    pub clean: bool,
     pub missing: Vec<String>,
     pub stale: Vec<String>,
     pub checked: usize,
 }
 
-pub fn diff_planned(planned: &[PlannedWrite]) -> DriftReport {
-    let mut missing = Vec::new();
-    let mut stale = Vec::new();
-    for p in planned {
-        match fs::read(&p.abs) {
-            Err(_) if !fsx::exists(&p.abs) => missing.push(p.rel_path.clone()),
-            Ok(bytes) if sha256(&bytes) == p.hash => {}
-            _ => stale.push(p.rel_path.clone()),
-        }
-    }
-    DriftReport {
-        clean: missing.is_empty() && stale.is_empty(),
-        missing,
-        stale,
-        checked: planned.len(),
+impl DriftReport {
+    pub fn clean(&self) -> bool {
+        self.missing.is_empty() && self.stale.is_empty()
     }
 }
