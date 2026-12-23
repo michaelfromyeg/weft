@@ -44,6 +44,38 @@ pub const CLI: PluginCli = PluginCli {
     scope_args: |_| Vec::new(),
 };
 
+/// Codex's hook events, under the canonical (Claude Code) names; it ignores any other
+/// without a word (HOOK_EVENT_NAMES in codex-rs/hooks/src/lib.rs, the same in 0.175 and
+/// 0.180).
+pub const HOOK_EVENTS: [&str; 14] = [
+    "PreModelRequest",
+    "PostModelRequest",
+    "PreToolUse",
+    "PermissionRequest",
+    "PostToolUse",
+    "PreCompact",
+    "PostCompact",
+    "SessionStart",
+    "SessionEnd",
+    "UserPromptSubmit",
+    "SubagentStart",
+    "SubagentStop",
+    "Stop",
+    "Interrupt",
+];
+
+/// Canonical hook groups without the events Codex doesn't have.
+fn codex_events(mut groups: Vec<(String, Value)>, ctx: &PluginCtx) -> Map<String, Value> {
+    groups.retain(|(event, _)| {
+        let supported = HOOK_EVENTS.contains(&event.as_str());
+        if !supported {
+            ctx.warn(format!("Codex has no {event} hook event; left out"));
+        }
+        supported
+    });
+    canonical_events(groups)
+}
+
 pub struct Codex;
 
 /// JavaScript's `.` excludes every line terminator, not just `\n`.
@@ -257,7 +289,7 @@ impl HarnessAdapter for Codex {
         // format, and sets CLAUDE_PLUGIN_ROOT for its commands (learn.chatgpt.com/docs/
         // plugins/build, Dec 2026).
         crate::kit::warn_mods_unsupported(ctx, "Codex")?;
-        artifacts.extend(hooks_file(ctx, canonical_events, &[])?);
+        artifacts.extend(hooks_file(ctx, |groups| codex_events(groups, ctx), &[])?);
         Ok(artifacts)
     }
 

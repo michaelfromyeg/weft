@@ -1,0 +1,55 @@
+# apply/hook-event-codex-lacks
+
+$ weft apply p --target codex --verbose
+exit 0
+-- stdout
+|   found  Codex CLI (not installed)
+|   add    ~/.codex/hooks.json hooks.Stop
+| com.me/p: made 1 change(s)
+-- stderr
+|   skip   com.me/p:hooks for codex: Codex has no Notification hook event
++ home/.codex/hooks.json
+| {
+|   "hooks": {
+|     "Stop": [
+|       {
+|         "hooks": [
+|           {
+|             "type": "command",
+|             "command": "echo stop"
+|           }
+|         ]
+|       }
+|     ]
+|   }
+| }
++ home/.weft/applied.json
+| {
+|   "version": 1,
+|   "sources": {
+|     "com.me/p": {
+|       "placements": [
+|         {
+|           "kind": "element",
+|           "path": ".codex/hooks.json",
+|           "format": "json",
+|           "key": [
+|             "hooks",
+|             "Stop"
+|           ],
+|           "value": {
+|             "hooks": [
+|               {
+|                 "type": "command",
+|                 "command": "echo stop"
+|               }
+|             ]
+|           },
+|           "targets": [
+|             "codex"
+|           ]
+|         }
+|       ]
+|     }
+|   }
+| }

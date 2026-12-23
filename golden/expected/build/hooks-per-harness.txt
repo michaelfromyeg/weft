@@ -12,6 +12,8 @@ exit 0
 -- stderr
 |   warn  claude: mods (hooks modules) needs Claude Code 2.1.287 or later (have 2.1.200); left out
 |   warn  codex: Codex can't run Claude Code mods (hooks modules); left out
+|   warn  codex: Codex has no PostToolUseFailure hook event; left out
+|   warn  codex: Codex has no Notification hook event; left out
 |   warn  cursor: Cursor can't run Claude Code mods (hooks modules); left out
 |   warn  cursor: Cursor has no Notification hook event; left out
 |   warn  copilot: Copilot can't run Claude Code mods (hooks modules); left out
@@ -127,26 +129,6 @@ exit 0
 |             "type": "command",
 |             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\"",
 |             "timeout": 5
-|           }
-|         ]
-|       }
-|     ],
-|     "PostToolUseFailure": [
-|       {
-|         "hooks": [
-|           {
-|             "type": "command",
-|             "command": "echo failed"
-|           }
-|         ]
-|       }
-|     ],
-|     "Notification": [
-|       {
-|         "hooks": [
-|           {
-|             "type": "command",
-|             "command": "echo note"
 |           }
 |         ]
 |       }
