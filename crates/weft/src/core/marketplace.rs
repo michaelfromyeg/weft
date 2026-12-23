@@ -88,83 +88,51 @@ fn normalize_source(source: &str) -> &str {
 pub fn dispatch(registry: &Registry, targets: &[String], action: &Action) -> Vec<ActionResult> {
     let mut results = Vec::new();
     for target in targets {
-        let Some(adapter) = registry.get(target) else {
+        let Some(compat) = registry.get(target).and_then(|a| a.harness()) else {
             continue;
         };
-        let Some(compat) = adapter.harness() else {
+        let Some(marketplace) = &compat.marketplace else {
             continue;
         };
-        let Some(mp) = &compat.marketplace else {
-            continue;
-        };
-        let name = compat.name.to_string();
-        match mp {
-            MarketplaceSupport::Gui(steps) => {
-                let message = match action {
-                    Action::Add(source) => format!(
-                        "register in-app -> {steps}, pointing at {}",
-                        normalize_source(source)
-                    ),
-                    Action::Remove(_) => format!("remove in-app -> {steps}"),
-                    Action::Install { .. } => format!("install in-app -> {steps}"),
-                };
+        let (bin, args) = match (marketplace, action) {
+            (MarketplaceSupport::Cli(cli), Action::Add(source)) => {
+                (cli.bin, (cli.add_marketplace)(normalize_source(source)))
+            }
+            (MarketplaceSupport::Cli(cli), Action::Remove(name)) => {
+                (cli.bin, (cli.remove_marketplace)(name))
+            }
+            (
+                MarketplaceSupport::Cli(cli),
+                Action::Install {
+                    plugin,
+                    marketplace,
+                },
+            ) => (cli.bin, (cli.install)(plugin, marketplace)),
+            (MarketplaceSupport::CliRegister { bin, add, .. }, Action::Add(source)) => {
+                (*bin, add(normalize_source(source)))
+            }
+            (MarketplaceSupport::CliRegister { bin, remove, .. }, Action::Remove(name)) => {
+                (*bin, remove(name))
+            }
+            (MarketplaceSupport::CliRegister { install_steps, .. }, Action::Install { .. }) => {
                 results.push(ActionResult {
                     target: target.clone(),
-                    name,
+                    name: compat.name.to_string(),
                     status: Status::Manual,
                     command: None,
-                    message: Some(message),
+                    message: Some(format!("install in-app -> {install_steps}")),
                 });
+                continue;
             }
-            MarketplaceSupport::CliRegister {
-                bin,
-                add,
-                remove,
-                install_steps,
-            } => {
-                let args = match action {
-                    Action::Add(source) => add(normalize_source(source)),
-                    Action::Remove(name) => remove(name),
-                    Action::Install { .. } => {
-                        results.push(ActionResult {
-                            target: target.clone(),
-                            name,
-                            status: Status::Manual,
-                            command: None,
-                            message: Some(format!("install in-app -> {install_steps}")),
-                        });
-                        continue;
-                    }
-                };
-                let (status, message) = run_cli(bin, &args, None);
-                results.push(ActionResult {
-                    target: target.clone(),
-                    name,
-                    status,
-                    command: Some(command_line(bin, &args)),
-                    message,
-                });
-            }
-            MarketplaceSupport::Cli(cli) => {
-                let args = match action {
-                    Action::Add(source) => (cli.add_marketplace)(normalize_source(source)),
-                    Action::Remove(name) => (cli.remove_marketplace)(name),
-                    Action::Install {
-                        plugin,
-                        marketplace,
-                    } => (cli.install)(plugin, marketplace),
-                };
-                let command = command_line(cli.bin, &args);
-                let (status, message) = run_cli(cli.bin, &args, None);
-                results.push(ActionResult {
-                    target: target.clone(),
-                    name,
-                    status,
-                    command: Some(command),
-                    message,
-                });
-            }
-        }
+        };
+        let (status, message) = run_cli(bin, &args, None);
+        results.push(ActionResult {
+            target: target.clone(),
+            name: compat.name.to_string(),
+            status,
+            command: Some(command_line(bin, &args)),
+            message,
+        });
     }
     results
 }

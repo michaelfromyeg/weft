@@ -169,8 +169,7 @@ pub struct ResolvedMarketplace {
     pub native: Vec<Value>,
 }
 
-/// How weft drives a harness's own marketplace: through its CLI, or by telling the
-/// user the in-app steps.
+/// How weft drives a harness's own marketplace through its CLI.
 pub enum MarketplaceSupport {
     Cli(PluginCli),
     /// The CLI registers and removes marketplaces, but plugins install only in the
@@ -182,7 +181,6 @@ pub enum MarketplaceSupport {
         remove: fn(name: &str) -> Vec<String>,
         install_steps: &'static str,
     },
-    Gui(&'static str),
 }
 
 /// The harness CLI an adapter targets and the version range its format was verified
@@ -201,8 +199,6 @@ pub struct HarnessCompat {
 pub struct PluginCtx<'a> {
     pub plugin: &'a Plugin,
     pub fb: &'a FetchedPlugin,
-    /// Fully-qualified id -> bare alias.
-    pub reverse_aliases: Vec<(String, String)>,
     /// The target being compiled.
     pub target: &'a str,
     /// The target harness's version, when declared (`--harness claude@2.1.300`) or
@@ -324,14 +320,6 @@ impl PluginCtx<'_> {
     /// Files under a plugin directory, relative to the plugin root, sorted.
     pub fn list(&self, rel_dir: &str) -> Vec<String> {
         self.fb.list(rel_dir)
-    }
-
-    /// A component's bare alias, or its id when it has none.
-    pub fn alias_for(&self, id: &str) -> String {
-        self.reverse_aliases
-            .iter()
-            .find(|(cid, _)| cid == id)
-            .map_or_else(|| id.to_string(), |(_, leaf)| leaf.clone())
     }
 }
 

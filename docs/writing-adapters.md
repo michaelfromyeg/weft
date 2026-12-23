@@ -59,9 +59,9 @@ always written byte for byte.
 ### `PluginCtx`
 
 `ctx.read(rel)` and `ctx.list(dir)` read the plugin's files (store standards like
-`SKILL.md` and `server.json` verbatim), and `ctx.alias_for(id)` gives a component's bare
-alias. `kit::copy_dir` and `kit::copy_file_or_dir` cover the common case of copying a
-component as-is, and `kit::mcp` derives runnable MCP configs from `server.json`.
+`SKILL.md` and `server.json` verbatim). `kit::copy_dir` and `kit::copy_file_or_dir` cover
+the common case of copying a component as-is, and `kit::mcp` derives runnable MCP configs
+from `server.json`.
 
 ## Two emission modes
 
