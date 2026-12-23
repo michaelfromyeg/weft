@@ -1,0 +1,79 @@
+# build/targeted-skill-and-executable-command
+
+$ sh: chmod +x plugin/commands/run.md
+~ work/plugin/commands/run.md (executable)
+| ---
+| description: Runs the project's checks and reports what failed.
+| ---
+| Run the checks.
+
+$ weft build plugin --target codex,copilot --no-harness-check
+exit 0
+-- stdout
+| Built com.acme/targeted -> .weft-out/
+|   codex: 3 files (catalog at .weft-out/codex)
+|   copilot: 3 files (catalog at .weft-out/copilot)
++ work/.weft-out/codex/.agents/plugins/marketplace.json
+| {
+|   "name": "targeted",
+|   "interface": {
+|     "displayName": "targeted"
+|   },
+|   "plugins": [
+|     {
+|       "name": "targeted",
+|       "source": {
+|         "source": "local",
+|         "path": "./plugins/targeted"
+|       },
+|       "policy": {
+|         "installation": "AVAILABLE",
+|         "authentication": "ON_INSTALL"
+|       },
+|       "category": "Productivity"
+|     }
+|   ]
+| }
++ work/.weft-out/codex/plugins/targeted/.codex-plugin/plugin.json
+| {
+|   "name": "targeted",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme"
+|   },
+|   "interface": {
+|     "displayName": "targeted"
+|   }
+| }
++ work/.weft-out/codex/plugins/targeted/commands/run.md (executable)
+| ---
+| description: Runs the project's checks and reports what failed.
+| ---
+| Run the checks.
++ work/.weft-out/copilot/.github/plugin/marketplace.json
+| {
+|   "name": "targeted",
+|   "owner": {
+|     "name": "Acme"
+|   },
+|   "plugins": [
+|     {
+|       "name": "targeted",
+|       "source": "./plugins/targeted",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/copilot/plugins/targeted/commands/run.md (executable)
+| ---
+| description: Runs the project's checks and reports what failed.
+| ---
+| Run the checks.
++ work/.weft-out/copilot/plugins/targeted/plugin.json
+| {
+|   "name": "targeted",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Acme"
+|   }
+| }

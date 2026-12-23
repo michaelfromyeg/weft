@@ -218,7 +218,7 @@ impl HarnessAdapter for Codex {
             config
         });
         crate::kit::mcp::warn_user_config(ctx, &servers, "Codex");
-        let has_skills = plugin.components.iter().any(|c| c.kind() == "skill");
+        let has_skills = ctx.components().any(|c| c.kind() == "skill");
         let description = plugin.description.as_deref().filter(|d| !d.is_empty());
 
         let mut manifest = manifest_header(plugin);

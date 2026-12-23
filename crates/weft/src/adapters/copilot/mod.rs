@@ -51,11 +51,10 @@ fn copy_file_or_dir(
     kind: ArtifactKind,
 ) -> Result<Vec<Artifact>> {
     if ctx.list(reference).is_empty() {
-        return Ok(vec![Artifact::new(
-            format!("{dest_prefix}{ext}"),
-            ctx.read(reference)?,
-            kind,
-        )]);
+        return Ok(vec![Artifact {
+            executable: ctx.is_executable(reference),
+            ..Artifact::new(format!("{dest_prefix}{ext}"), ctx.read(reference)?, kind)
+        }]);
     }
     copy_dir(ctx, reference, dest_prefix, kind)
 }
