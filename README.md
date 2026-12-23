@@ -61,17 +61,17 @@ harnesses signed in (Dec 2026).
 
 | Harness | Version | Skill | MCP server | Hook | Subagent | Command |
 |---|---|---|---|---|---|---|
-| Claude Code | 2.1.332 | pass | pass | pass | pass | pass |
-| Codex | 0.175.0 | pass | pass | pass | pass | - (1) |
-| Cursor (cursor-agent) | 2026.12.04 | pass | pass | pass | pass | pass |
-| GitHub Copilot CLI | 1.0.124 | pass | pass | pass | pass | pass |
-| OpenCode | 1.19.6 | pass | pass | - (2) | pass | pass (3) |
+| Claude Code | 2.1.357 | pass | pass | pass | pass | pass |
+| Codex | 0.180.0 | pass | pass | pass | pass | - (1) |
+| Cursor (cursor-agent) | 2026.12.15 | pass | pass | pass | pass | pass |
+| GitHub Copilot CLI | 1.0.129 | pass | pass | pass | pass | pass |
+| OpenCode | 2.5.1 | pass | pass | - (2) | pass | - (3) |
 | Antigravity (agy) | 1.5.27 | pass | pass | pass | pass | pass |
 
 1. Codex removed custom commands in 0.118.
 2. OpenCode has no command hooks; its plugins are JavaScript modules.
-3. OpenCode 1 passed. `weft eval` now needs OpenCode 2, which can't run a command
-   headlessly, so this case reports UNTESTED there.
+3. OpenCode 2 can't run a command headlessly, so this case reports UNTESTED. It passed
+   with OpenCode 1.19.6, which `weft eval` no longer runs.
 
 Each run loads only the component under test, without touching the harness's config:
 `--plugin-dir` for Claude Code, Cursor and Copilot, `OPENCODE_CONFIG_DIR` for OpenCode,
