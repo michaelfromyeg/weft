@@ -13,7 +13,7 @@ struct CompareDir {
     worktree: Option<(String, String)>,
 }
 
-/// `git <args>` with stderr discarded, failing the way `execFileSync` reported it.
+/// The output of `git <args>`, with stderr discarded.
 fn git_output(args: &[&str]) -> Result<String> {
     let output = std::process::Command::new("git")
         .args(args)

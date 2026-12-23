@@ -161,7 +161,6 @@ fn run(program: &str, args: &[&str], cwd: Option<&str>) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
-/// Clone (or refresh) a repository into the cache and check out `reference`.
 /// The lock for one cache directory, so only one git runs in it at a time.
 fn cache_lock(dir: &str) -> std::sync::Arc<std::sync::Mutex<()>> {
     static LOCKS: LazyLock<

@@ -27,8 +27,7 @@ fn baseline_file(plugin_dir: &str, component: &str, harness: &str) -> String {
 
 /// The committed baseline score for (component, harness), if there is a readable one.
 ///
-/// A file whose `score` isn't a number counts as no baseline. (TypeScript took any
-/// value there and then failed on it, reporting the harness as an install failure.)
+/// A file whose `score` isn't a number counts as no baseline.
 pub fn load_baseline(plugin_dir: &str, component: &str, harness: &str) -> Option<f64> {
     let text = std::fs::read_to_string(baseline_file(plugin_dir, component, harness)).ok()?;
     let value: serde_json::Value = crate::json::parse(&text).ok()?;

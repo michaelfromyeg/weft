@@ -1,7 +1,6 @@
 //! The golden corpus: end-to-end cases that run a weft CLI in a sandboxed HOME and
 //! working directory and record everything it did (exit code, stdout, stderr, and every
-//! file it added, changed or removed). Recorded from the TypeScript CLI, the corpus is
-//! the spec the Rust port is checked against.
+//! file it added, changed or removed). The corpus is the CLI's end-to-end spec.
 //!
 //! Every case runs at a fixed absolute path (`/private/tmp/weft-golden/<group>/<case>`)
 //! because weft writes absolute paths into files it then hashes (lockfiles, ledgers);
