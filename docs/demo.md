@@ -92,5 +92,4 @@ Eval: com.acme/sample-plugin:code-review
         output: pass (1/1 samples matched)
 ```
 
-A harness with no available CLI is reported `UNTESTED` rather than faked. Copilot,
-which has no structured trace, degrades its `trace` assertions to `output`.
+A harness with no available CLI is reported `UNTESTED` rather than faked.

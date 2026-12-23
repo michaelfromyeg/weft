@@ -64,7 +64,7 @@ impl HarnessAdapter for Claude {
 
     /// Claude Code installs from a local marketplace through its CLI, at the user or
     /// the project scope, and loads the plugin from the marketplace in place (verified
-    /// with Claude Code 2.1.332).
+    /// with Claude Code 2.1.357).
     fn install_method(&self, _scope: Scope, _cwd: &str) -> InstallMethod {
         InstallMethod::Cli(CLI)
     }
