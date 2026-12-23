@@ -6,12 +6,18 @@
 use serde_json::{Map, Value, json};
 
 use crate::kit::mcp::{
-    NO_TRANSPORT, package_command, remote, remote_headers, transport, truthy_field,
+    NO_TRANSPORT, package_command, package_env, remote, remote_headers, transport, truthy_field,
 };
 
 pub fn run_config(server: &Value) -> Value {
     if let Some((command, args)) = package_command(server) {
-        return json!({ "type": "local", "command": command, "args": args, "tools": ["*"] });
+        let mut config =
+            json!({ "type": "local", "command": command, "args": args, "tools": ["*"] });
+        let env = package_env(server);
+        if !env.is_empty() {
+            config["env"] = Value::Object(env);
+        }
+        return config;
     }
 
     if let Some((remote, url)) = remote(server) {
@@ -51,6 +57,23 @@ mod tests {
         assert_eq!(
             run_config(&json!({ "packages": [{ "registryType": "npm", "identifier": "@a/b" }] })),
             json!({ "type": "local", "command": "npx", "args": ["-y", "@a/b"], "tools": ["*"] })
+        );
+    }
+
+    #[test]
+    fn a_package_keeps_its_environment_variables() {
+        assert_eq!(
+            run_config(&json!({ "packages": [{
+                "identifier": "@a/b",
+                "environmentVariables": [{ "name": "PORT", "default": "80" }]
+            }] })),
+            json!({
+                "type": "local",
+                "command": "npx",
+                "args": ["-y", "@a/b"],
+                "tools": ["*"],
+                "env": { "PORT": "80" }
+            })
         );
     }
 
