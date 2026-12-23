@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::core::diagnostics::{Diagnostics, Error, Result};
+use crate::core::diagnostics::{Diagnostics, Result};
 use crate::core::loader::FetchedPlugin;
 use crate::js;
 use crate::kit::frontmatter;
@@ -54,11 +54,6 @@ fn issue_location(location: &str, kind: &str, issue: &crate::schema::zod::Issue)
     }
 }
 
-fn read(fb: &FetchedPlugin, rel: &str) -> Result<String> {
-    fb.read_string(rel)
-        .map_err(|e| Error::msg(format!("{}: {e}", path::join2(&fb.root, rel))))
-}
-
 fn validate_skill(
     fb: &FetchedPlugin,
     reference: &str,
@@ -82,7 +77,7 @@ fn validate_skill(
     }
     let skill_md = path::join2(reference, "SKILL.md");
     let at = format!("{location}.skill");
-    let fm = match frontmatter::parse(&read(fb, &skill_md)?) {
+    let fm = match frontmatter::parse(&fb.require_string(&skill_md)?) {
         Ok(fm) => fm,
         Err(e) => {
             diags.error(
@@ -225,7 +220,7 @@ fn validate_markdown(
         return Ok(());
     }
     let at = format!("{location}.agent");
-    let fm = match frontmatter::parse(&read(fb, reference)?) {
+    let fm = match frontmatter::parse(&fb.require_string(reference)?) {
         Ok(fm) => fm,
         Err(e) => {
             diags.error(&at, format!("frontmatter isn't valid YAML: {}", e.0));
