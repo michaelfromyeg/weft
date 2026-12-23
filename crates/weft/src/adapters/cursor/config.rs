@@ -28,7 +28,7 @@ use crate::kit::config::{
     read_settings, rules, skip,
 };
 use crate::kit::strings;
-use crate::schema::{Component, TARGETS};
+use crate::schema::Component;
 
 /// Cursor's hooks.json event for a canonical (Claude Code) event: the mapping Cursor
 /// applies when it runs Claude Code's own hooks, plus the two native events with the
@@ -175,10 +175,9 @@ pub fn cursor_mcp_entry(launch: &McpLaunch) -> Value {
 /// True when another target in this apply places `component` somewhere Cursor also
 /// reads.
 fn placed_by_another_target(component: &Component, ctx: &ConfigCtx, others: &[&str]) -> bool {
-    let for_component = component.targets_of(TARGETS);
     others
         .iter()
-        .any(|t| ctx.targets.iter().any(|c| c == t) && for_component.iter().any(|c| c == t))
+        .any(|t| ctx.targets.iter().any(|c| c == t) && component.is_for(t))
 }
 
 pub struct CursorConfig;

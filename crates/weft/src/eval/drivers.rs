@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::process;
-use crate::js;
+use crate::js::{self, non_nullish};
 
 /// One tool call seen in a transcript.
 #[derive(Debug, Clone, PartialEq)]
@@ -239,7 +239,7 @@ impl Driver {
     }
 
     /// Run one prompt headlessly in `cwd`. A transcript the parser can't read is an
-    /// error, as it was in TypeScript (see `parse_lines`).
+    /// error (see `parse_lines`).
     pub fn run(&self, prompt: &str, cwd: &str, loaded: &Loaded) -> Result<Transcript, String> {
         let mut command = crate::core::program::command(self.binary);
         command.args(self.args(prompt, loaded)).current_dir(cwd);
@@ -302,23 +302,8 @@ fn parse_lines(raw: &str) -> Result<Vec<Value>, String> {
     Ok(out)
 }
 
-/// A property of a value the way JavaScript reads it: absent on non-objects, and
-/// `null`/`undefined` both count as nullish for `??`.
-fn prop<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
-    v.as_object()?.get(key)
-}
-
-fn non_nullish(v: Option<&Value>) -> Option<&Value> {
-    v.filter(|v| !v.is_null())
-}
-
 fn is_str(v: Option<&Value>, s: &str) -> bool {
     v.and_then(Value::as_str) == Some(s)
-}
-
-/// `String(value)`, where a missing value is `undefined`.
-fn js_string(v: Option<&Value>) -> String {
-    v.map_or_else(|| "undefined".into(), js::to_string)
 }
 
 /// Claude's `--output-format stream-json --verbose`: tool calls are `tool_use` content
@@ -327,17 +312,17 @@ fn parse_claude_stream(raw: &str) -> Parsed {
     let mut tool_calls = Vec::new();
     let mut final_text = String::new();
     for evt in parse_lines(raw)? {
-        if is_str(prop(&evt, "type"), "assistant") {
-            let content = non_nullish(prop(&evt, "message")).and_then(|m| prop(m, "content"));
+        if is_str(evt.get("type"), "assistant") {
+            let content = evt.pointer("/message/content");
             for block in content.and_then(Value::as_array).into_iter().flatten() {
-                if is_str(prop(block, "type"), "tool_use") {
+                if is_str(block.get("type"), "tool_use") {
                     tool_calls.push(ToolCall {
-                        name: js_string(prop(block, "name")),
+                        name: js::to_string_or_undefined(block.get("name")),
                     });
                 }
             }
-        } else if is_str(prop(&evt, "type"), "result")
-            && let Some(result) = prop(&evt, "result").and_then(Value::as_str)
+        } else if is_str(evt.get("type"), "result")
+            && let Some(result) = evt.get("result").and_then(Value::as_str)
         {
             final_text = result.to_string();
         }
@@ -352,24 +337,24 @@ fn parse_codex_stream(raw: &str) -> Parsed {
     let mut tool_calls = Vec::new();
     let mut final_text = String::new();
     for evt in parse_lines(raw)? {
-        if !is_str(prop(&evt, "type"), "item.completed") {
+        if !is_str(evt.get("type"), "item.completed") {
             continue;
         }
-        let Some(item) = prop(&evt, "item").filter(|i| js::truthy(Some(i))) else {
+        let Some(item) = evt.get("item").filter(|i| js::truthy(Some(i))) else {
             continue;
         };
-        let kind = js_string(prop(item, "type"));
+        let kind = js::to_string_or_undefined(item.get("type"));
         if kind == "agent_message" {
             if let Some(text) =
-                non_nullish(prop(item, "text")).or_else(|| non_nullish(prop(item, "message")))
+                non_nullish(item.get("text")).or_else(|| non_nullish(item.get("message")))
             {
                 final_text = js::to_string(text);
             }
         } else if kind != "reasoning" && kind != "error" {
             // An `error` item reports a failure (Codex 0.175), not a tool call.
             let name = if kind == "mcp_tool_call" {
-                non_nullish(prop(item, "tool"))
-                    .or_else(|| non_nullish(prop(item, "name")))
+                non_nullish(item.get("tool"))
+                    .or_else(|| non_nullish(item.get("name")))
                     .map_or(kind, js::to_string)
             } else {
                 kind
@@ -382,7 +367,7 @@ fn parse_codex_stream(raw: &str) -> Parsed {
 
 /// Best-effort tool name of a Cursor `tool_call` event (`{readToolCall: {}}` -> `read`).
 fn cursor_tool_name(evt: &Value) -> String {
-    let tc = non_nullish(prop(evt, "tool_call")).or_else(|| non_nullish(prop(evt, "toolCall")));
+    let tc = non_nullish(evt.get("tool_call")).or_else(|| non_nullish(evt.get("toolCall")));
     if let Some(map) = tc.and_then(Value::as_object) {
         if let Some(key) = map.keys().find(|k| k.ends_with("ToolCall")) {
             // An MCP call names its tool in its args (`plugin-<plugin>-<server>-<tool>`
@@ -398,7 +383,7 @@ fn cursor_tool_name(evt: &Value) -> String {
             return name.to_string();
         }
     }
-    prop(evt, "name")
+    evt.get("name")
         .and_then(Value::as_str)
         .unwrap_or("tool")
         .to_string()
@@ -410,15 +395,15 @@ fn parse_cursor_stream(raw: &str) -> Parsed {
     let mut tool_calls = Vec::new();
     let mut final_text = String::new();
     for evt in parse_lines(raw)? {
-        let subtype = prop(&evt, "subtype");
-        if is_str(prop(&evt, "type"), "tool_call")
+        let subtype = evt.get("subtype");
+        if is_str(evt.get("type"), "tool_call")
             && (subtype.is_none() || is_str(subtype, "completed"))
         {
             tool_calls.push(ToolCall {
                 name: cursor_tool_name(&evt),
             });
-        } else if is_str(prop(&evt, "type"), "result")
-            && let Some(result) = prop(&evt, "result").and_then(Value::as_str)
+        } else if is_str(evt.get("type"), "result")
+            && let Some(result) = evt.get("result").and_then(Value::as_str)
         {
             final_text = result.to_string();
         }
@@ -474,13 +459,13 @@ fn parse_opencode_stream(raw: &str) -> Parsed {
     let mut tool_calls = Vec::new();
     let mut final_text = String::new();
     for evt in parse_lines(raw)? {
-        if is_str(prop(&evt, "type"), "tool_use") {
-            let part = non_nullish(prop(&evt, "part")).unwrap_or(&evt);
-            let name = non_nullish(prop(part, "tool")).map_or_else(|| "tool".into(), js::to_string);
+        if is_str(evt.get("type"), "tool_use") {
+            let part = non_nullish(evt.get("part")).unwrap_or(&evt);
+            let name = non_nullish(part.get("tool")).map_or_else(|| "tool".into(), js::to_string);
             tool_calls.push(ToolCall { name });
-        } else if is_str(prop(&evt, "type"), "text") {
-            let text = non_nullish(prop(&evt, "text"))
-                .or_else(|| prop(&evt, "part").and_then(|p| non_nullish(prop(p, "text"))));
+        } else if is_str(evt.get("type"), "text") {
+            let text =
+                non_nullish(evt.get("text")).or_else(|| non_nullish(evt.pointer("/part/text")));
             if let Some(text) = text {
                 final_text.push_str(&js::to_string(text));
             }

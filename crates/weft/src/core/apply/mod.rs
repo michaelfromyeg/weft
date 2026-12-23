@@ -23,7 +23,6 @@ use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, Owned, PlaceResult, Placement, Platform,
 };
 use crate::path;
-use crate::schema::TARGETS;
 
 pub use ledger::applied_sources;
 use ledger::{placement_id, read_ledger};
@@ -201,7 +200,7 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
         let installed = check.as_ref().and_then(|c| c.version.clone());
         harnesses.extend(check);
         for (rc, in_projects) in selected.iter().zip(&project_checkouts) {
-            if !rc.component.targets_of(TARGETS).iter().any(|t| t == target) {
+            if !rc.component.is_for(target) {
                 continue;
             }
             let results = match in_projects {
