@@ -335,16 +335,14 @@ pub(super) fn scratch_dir(prefix: &str) -> crate::core::diagnostics::Result<Stri
 pub fn run_eval(opts: &RunEvalOptions) -> crate::core::diagnostics::Result<EvalReport> {
     let mut harnesses = Vec::new();
     for harness in &opts.eval_file.harnesses {
-        let driver = driver_for(harness);
-        let Some(driver) = driver.filter(Driver::available) else {
-            let reason = if driver.is_some() {
-                "CLI not installed or not headless-capable"
-            } else {
-                "no driver for this harness"
-            };
-            harnesses.push(untested(harness, reason.into()));
+        let Some(driver) = driver_for(harness) else {
+            harnesses.push(untested(harness, "no driver for this harness".into()));
             continue;
         };
+        if let Some(reason) = driver.unavailable() {
+            harnesses.push(untested(harness, reason));
+            continue;
+        }
         if let Some(reason) = driver.cannot_load(opts.component_kind) {
             harnesses.push(untested(harness, reason.into()));
             continue;

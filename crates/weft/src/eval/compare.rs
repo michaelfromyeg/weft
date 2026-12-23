@@ -79,7 +79,7 @@ pub fn compare_versions(
 ) -> Result<Vec<CompareReport>> {
     let mut reports = Vec::new();
     for harness in &eval_file.harnesses {
-        let Some(driver) = driver_for(harness).filter(Driver::available) else {
+        let Some(driver) = driver_for(harness).filter(|d| d.unavailable().is_none()) else {
             continue;
         };
         let before = run_side(before_dir, component_leaf, &driver, registry, eval_file)?;
