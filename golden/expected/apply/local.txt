@@ -158,7 +158,7 @@ exit 0
 | com.acme/repo: 3 change(s)
 - home/.claude.json
 - work/repo/.claude/settings.local.json
-~ work/repo/.codex/config.toml
+- work/repo/.codex/config.toml
 ~ work/repo/.weft/applied.local.json
 | {
 |   "version": 1,

@@ -2150,7 +2150,7 @@ exit 0
 - home/.claude/skills/greet/scripts/wave.sh
 - home/.codex/AGENTS.md
 - home/.codex/agents/reviewer.toml
-~ home/.codex/config.toml
+- home/.codex/config.toml
 - home/.codex/hooks.json
 - home/.codex/rules/dots.rules
 - home/.config/opencode/AGENTS.md
@@ -2169,7 +2169,7 @@ exit 0
 - home/.omp/agent/AGENTS.md
 - home/.omp/agent/agents/reviewer.md
 - home/.omp/agent/commands/ship.md
-~ home/.omp/agent/config.yml
+- home/.omp/agent/config.yml
 - home/.omp/agent/mcp.json
 - home/.omp/agent/skills/greet/SKILL.md
 - home/.omp/agent/skills/greet/scripts/wave.sh

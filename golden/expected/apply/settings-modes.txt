@@ -425,12 +425,12 @@ exit 0
 |   remove ~/.gemini/antigravity-cli/settings.json permissions.deny
 | com.me/modes: 22 change(s)
 - home/.claude/settings.json
-~ home/.codex/config.toml
+- home/.codex/config.toml
 - home/.codex/rules/modes.rules
 - home/.config/opencode/opencode.json
 - home/.cursor/cli-config.json
 - home/.gemini/antigravity-cli/settings.json
-~ home/.omp/agent/config.yml
+- home/.omp/agent/config.yml
 - home/.pi/agent/settings.json
 ~ home/.weft/applied.json
 | {
