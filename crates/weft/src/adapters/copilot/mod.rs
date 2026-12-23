@@ -30,6 +30,8 @@ pub static COMPAT: HarnessCompat = HarnessCompat {
 pub const CLI: PluginCli = PluginCli {
     bin: "copilot",
     add_marketplace: |source| strings(&["plugin", "marketplace", "add", source]),
+    // "Marketplace "x" already registered", exit 1 (Copilot CLI 1.0.124 and 1.0.129).
+    already_added: Some("already registered"),
     remove_marketplace: |name| strings(&["plugin", "marketplace", "remove", name]),
     install: |plugin, mkt| strings(&["plugin", "install", &format!("{plugin}@{mkt}")]),
     // Copilot uninstalls by bare name.

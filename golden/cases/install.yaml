@@ -132,3 +132,10 @@
     - weft: install plugin --scope user --target claude,codex
     - weft: install plugin --scope user --target codex
     - weft: uninstall --scope user
+
+- name: reinstall-copilot
+  fixtures: { work/plugin: fixtures/sample-plugin }
+  harnesses: [copilot]
+  steps:
+    - weft: install plugin --scope user --target copilot
+    - weft: install plugin --scope user --target copilot

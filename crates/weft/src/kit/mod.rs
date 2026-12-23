@@ -134,9 +134,11 @@ pub enum InstallMethod {
 #[derive(Clone, Copy)]
 pub struct PluginCli {
     pub bin: &'static str,
-    /// Register a marketplace: a local directory or a repository (repeating it is
-    /// harmless).
+    /// Register a marketplace: a local directory or a repository.
     pub add_marketplace: fn(source: &str) -> Vec<String>,
+    /// What the CLI says when it refuses to register a marketplace it already has, for
+    /// one that does. The others accept it again.
+    pub already_added: Option<&'static str>,
     pub remove_marketplace: fn(name: &str) -> Vec<String>,
     /// Install `plugin` from `marketplace` (repeating it is harmless).
     pub install: fn(plugin: &str, marketplace: &str) -> Vec<String>,

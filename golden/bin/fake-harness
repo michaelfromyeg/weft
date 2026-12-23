@@ -22,6 +22,12 @@ if [ "$1" = "--version" ]; then
   echo "$version"
   exit 0
 fi
+# Copilot refuses to register a marketplace it already has.
+if [ "$name $1 $2 $3" = "copilot plugin marketplace add" ] &&
+  grep -qxF "$name $*" "$HOME/.fake-harness.log" 2> /dev/null; then
+  echo "Marketplace \"$(basename "$4")\" already registered" >&2
+  exit 1
+fi
 echo "$name $*" >> "$HOME/.fake-harness.log"
 output=$(eval "printf '%s' \"\${${var_prefix}_OUTPUT}\"")
 if [ -n "$output" ]; then
