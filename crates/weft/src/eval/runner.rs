@@ -14,7 +14,7 @@ use super::{Assertion, Case, EvalFile};
 use crate::adapters::Registry;
 use crate::core::api::load_resolved;
 use crate::core::apply::{ApplyOptions, apply};
-use crate::core::compile::compile;
+use crate::core::compile::compile_checked;
 use crate::core::diagnostics::Error;
 use crate::core::fsx;
 use crate::core::place::{plan_build, write_planned};
@@ -248,10 +248,10 @@ pub(super) fn load_into_scratch(
 ) -> crate::core::diagnostics::Result<(Loaded, String)> {
     if driver.load == Load::ProjectConfig {
         let eval_dir = path::join(&[crate::core::home().as_str(), ".weft", "eval"]);
-        let lock = lock_dir(&eval_dir, driver.target).map_err(|e| Error::msg(e.to_string()))?;
+        let lock = lock_dir(&eval_dir, driver.target)?;
         let project = path::join2(&eval_dir, driver.target);
         let _ = std::fs::remove_dir_all(&project);
-        std::fs::create_dir_all(&project).map_err(|e| Error::msg(e.to_string()))?;
+        std::fs::create_dir_all(&project)?;
         apply_to_scratch(plugin_dir, component_leaf, driver.target, &project)?;
         let loaded = Loaded {
             plugin_root: None,
@@ -260,28 +260,22 @@ pub(super) fn load_into_scratch(
         return Ok((loaded, project));
     }
     let project = path::join2(scratch, "project");
-    std::fs::create_dir_all(&project).map_err(|e| Error::msg(e.to_string()))?;
+    std::fs::create_dir_all(&project)?;
     let (fb, _) = load_resolved(plugin_dir)?;
-    let mut result = compile(
+    let mut result = compile_checked(
         fb,
         registry,
         Some(&[driver.target.to_string()]),
         Some(&[component_leaf.to_string()]),
         &HashMap::new(),
     )?;
-    if result.diagnostics.has_errors() {
-        return Err(Error::compile(
-            "compile failed",
-            result.diagnostics.errors(),
-        ));
-    }
     let out = path::join2(scratch, "build");
-    write_planned(&plan_build(&mut result, &out, false)).map_err(|e| Error::msg(e.to_string()))?;
+    write_planned(&plan_build(&mut result, &out, false))?;
     let name = &result.fb.plugin.name;
     let plugin_root = path::join(&[out.as_str(), driver.target, "plugins", name]);
     if let Load::ProjectPlugins(dir) = driver.load {
         let dest = path::join(&[project.as_str(), dir, name]);
-        fsx::copy_tree(&plugin_root, &dest, &|_| true).map_err(|e| Error::msg(e.to_string()))?;
+        fsx::copy_tree(&plugin_root, &dest, &|_| true)?;
         return Ok((Loaded::default(), project));
     }
     let loaded = Loaded {
@@ -333,8 +327,7 @@ fn apply_to_scratch(
 
 /// A fresh scratch directory under the system temp dir.
 pub(super) fn scratch_dir(prefix: &str) -> crate::core::diagnostics::Result<String> {
-    fsx::mkdtemp(&path::join2(&fsx::tmpdir(), prefix))
-        .map_err(|e| crate::core::diagnostics::Error::msg(e.to_string()))
+    Ok(fsx::mkdtemp(&path::join2(&fsx::tmpdir(), prefix))?)
 }
 
 /// Drive each harness headlessly and assert over what it did. A harness with no

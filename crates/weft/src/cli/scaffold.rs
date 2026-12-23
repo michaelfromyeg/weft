@@ -29,8 +29,7 @@ fn kebab(s: &str) -> String {
 /// Never clobbers an existing plugin.
 pub fn scaffold(dir: &str, name: Option<&str>, namespace: Option<&str>) -> Result<Scaffolded> {
     let dir = path::resolve1(dir);
-    let io = |e: std::io::Error| Error::msg(e.to_string());
-    fs::create_dir_all(&dir).map_err(io)?;
+    fs::create_dir_all(&dir)?;
     let manifest_path = path::join2(&dir, "weft.yaml");
     if std::path::Path::new(&manifest_path).exists() {
         return Err(Error::msg(format!(
@@ -45,15 +44,14 @@ pub fn scaffold(dir: &str, name: Option<&str>, namespace: Option<&str>) -> Resul
     let weft_yaml = format!(
         "name: {name}\nversion: 0.1.0\nowner:\n  name: Your Name\n  namespace: {namespace}\ndescription: A Weft plugin.\ncomponents:\n  - skill: skills/hello\n"
     );
-    fs::write(&manifest_path, weft_yaml).map_err(io)?;
+    fs::write(&manifest_path, weft_yaml)?;
     let skill_dir = path::join(&[&dir, "skills", "hello"]);
-    fs::create_dir_all(&skill_dir).map_err(io)?;
+    fs::create_dir_all(&skill_dir)?;
     let skill_path = path::join2(&skill_dir, "SKILL.md");
     fs::write(
         &skill_path,
         "---\nname: hello\ndescription: Greet the user and explain what this skill does.\n---\n\nWhen invoked, greet the user warmly and summarize the task at hand.\n",
-    )
-    .map_err(io)?;
+    )?;
     let files = vec![
         path::relative(&dir, &manifest_path),
         path::relative(&dir, &skill_path),

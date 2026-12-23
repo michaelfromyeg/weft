@@ -183,7 +183,7 @@ fn git_fetch(url: &str, reference: Option<&str>) -> Result<(String, String)> {
 /// directory under `cache`, returning it and the commit checked out.
 fn git_fetch_into(cache: &str, url: &str, reference: Option<&str>) -> Result<(String, String)> {
     static SHA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[0-9a-f]{40}$").unwrap());
-    std::fs::create_dir_all(cache).map_err(|e| Error::msg(e.to_string()))?;
+    std::fs::create_dir_all(cache)?;
     let dir = path::join2(
         cache,
         &crate::core::place::sha256(format!("{url}@{}", reference.unwrap_or("default")).as_bytes())
@@ -214,7 +214,7 @@ fn git_fetch_into(cache: &str, url: &str, reference: Option<&str>) -> Result<(St
         run("git", &["checkout", "--detach", "FETCH_HEAD"], Some(&dir))?;
     } else if let Some(sha) = reference.filter(|r| SHA.is_match(r)) {
         // Just that commit where the server allows it (GitHub does), else everything.
-        std::fs::create_dir_all(&dir).map_err(|e| Error::msg(e.to_string()))?;
+        std::fs::create_dir_all(&dir)?;
         run("git", &["init", "-q"], Some(&dir))?;
         run("git", &["remote", "add", "origin", url], Some(&dir))?;
         if run("git", &["fetch", "--depth", "1", "origin", sha], Some(&dir)).is_err() {
@@ -256,7 +256,7 @@ fn npm_fetch(package: &str, version: Option<&str>) -> Result<(String, String)> {
     {
         return Ok((package_dir, v.to_string()));
     }
-    std::fs::create_dir_all(&dir).map_err(|e| Error::msg(e.to_string()))?;
+    std::fs::create_dir_all(&dir)?;
     let stdout = run(
         "npm",
         &["pack", &spec, "--pack-destination", &dir, "--json"],

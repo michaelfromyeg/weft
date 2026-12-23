@@ -15,24 +15,22 @@ pub(super) fn sign(dir: &str) -> Result<()> {
         log::error("no weft.lock found (run `weft install` first)");
         exit(1);
     };
-    let io = |e: std::io::Error| Error::msg(e.to_string());
     let weft_dir = path::join2(dir, ".weft");
-    std::fs::create_dir_all(&weft_dir).map_err(io)?;
-    std::fs::write(path::join2(&weft_dir, ".gitignore"), "*\n").map_err(io)?;
+    std::fs::create_dir_all(&weft_dir)?;
+    std::fs::write(path::join2(&weft_dir, ".gitignore"), "*\n")?;
     let key_path = path::join2(&weft_dir, "signing.key");
     let key = if crate::core::fsx::exists(&key_path) {
-        read_private_key(&std::fs::read_to_string(&key_path).map_err(io)?)?
+        read_private_key(&std::fs::read_to_string(&key_path)?)?
     } else {
         let key = generate_key()?;
-        std::fs::write(&key_path, private_key_pem(&key)?).map_err(io)?;
-        std::fs::write(path::join2(dir, "weft.pub"), public_key_pem(&key)?).map_err(io)?;
+        std::fs::write(&key_path, private_key_pem(&key)?)?;
+        std::fs::write(path::join2(dir, "weft.pub"), public_key_pem(&key)?)?;
         key
     };
     std::fs::write(
         path::join2(dir, "weft.sig"),
         format!("{}\n", sign_lock(&lock, &key)),
-    )
-    .map_err(io)?;
+    )?;
     log::info(&format!(
         "Signed {} artifacts -> weft.sig (key kept in .weft/, public key in weft.pub)",
         lock.artifacts.len()

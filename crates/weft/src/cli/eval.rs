@@ -47,8 +47,7 @@ fn resolve_compare_dir(reference: &str, current_dir: &str) -> Result<CompareDir>
     let wt = crate::core::fsx::mkdtemp(&path::join2(
         &crate::core::fsx::tmpdir(),
         "weft-compare-wt-",
-    ))
-    .map_err(|e| Error::msg(e.to_string()))?;
+    ))?;
     // Owned before `git worktree add` runs, so its temp dir is removed even if that fails.
     let compare_dir = CompareDir {
         dir: path::join2(&wt, &rel),

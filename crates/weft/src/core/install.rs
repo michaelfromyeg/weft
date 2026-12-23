@@ -11,9 +11,9 @@ use std::collections::HashMap;
 
 use crate::adapters::Registry;
 use crate::core::api::{load_marketplace, load_resolved, resolve_marketplace_entry};
-use crate::core::compile::{CompileResult, compile, synth_marketplace};
+use crate::core::compile::{CompileResult, compile_checked, synth_marketplace};
 use crate::core::deps::{DependencyRecord, resolve_dependencies};
-use crate::core::diagnostics::{Diagnostic, Error, Result, Severity};
+use crate::core::diagnostics::{Diagnostic, Error, Result};
 use crate::core::fsx;
 use crate::core::loader::FetchedPlugin;
 use crate::core::lockfile::{
@@ -32,10 +32,6 @@ pub const PLACED: &str = "copy";
 /// `ArtifactRecord::placement` for files in a local marketplace weft registered with
 /// the harness's CLI.
 pub const MARKETPLACE: &str = "marketplace";
-
-fn io(e: std::io::Error) -> Error {
-    Error::msg(e.to_string())
-}
 
 #[derive(Clone)]
 pub struct InstallOptions<'a> {
@@ -286,7 +282,8 @@ fn unregister(
 }
 
 fn write_file(f: &PlannedFile) -> Result<()> {
-    fsx::write_mode(&f.record.path, &f.contents, f.executable).map_err(io)
+    fsx::write_mode(&f.record.path, &f.contents, f.executable)?;
+    Ok(())
 }
 
 /// Keep a project's marketplaces out of git: they hold absolute paths and copies of
@@ -299,7 +296,8 @@ fn ignore_project_marketplaces(scope: Scope, cwd: &str) -> Result<()> {
     if fsx::exists(&ignore) {
         return Ok(());
     }
-    fsx::write(&ignore, b"*\n").map_err(io)
+    fsx::write(&ignore, b"*\n")?;
+    Ok(())
 }
 
 fn managed_block(allow: Option<&[String]>, namespace: &str) -> Option<String> {
@@ -312,25 +310,18 @@ fn managed_block(allow: Option<&[String]>, namespace: &str) -> Option<String> {
     })
 }
 
-fn compile_checked<'r>(
+fn compile_for_install<'r>(
     fb: FetchedPlugin,
     registry: &'r Registry,
     opts: &InstallOptions,
 ) -> Result<CompileResult<'r>> {
-    let result = compile(
+    compile_checked(
         fb,
         registry,
         opts.targets.as_deref(),
         opts.only.as_deref(),
         &HashMap::new(),
-    )?;
-    if result.diagnostics.has_errors() {
-        return Err(Error::compile(
-            "compile failed",
-            result.diagnostics.errors(),
-        ));
-    }
-    Ok(result)
+    )
 }
 
 /// Compile a resolved plugin and install it for each target (the lockfile is written
@@ -343,18 +334,14 @@ fn install_resolved<'r>(
     reference: &str,
     sha: &str,
 ) -> Result<(PluginInstall<'r>, HarnessReport)> {
-    let result = compile_checked(fb, registry, opts)?;
+    let result = compile_for_install(fb, registry, opts)?;
     if let Some(blocked) = managed_block(
         opts.allow_namespaces.as_deref(),
         &result.fb.plugin.owner.namespace,
     ) {
         return Err(Error::compile(
             "install blocked by managed policy",
-            vec![Diagnostic {
-                severity: Severity::Error,
-                location: "managed".into(),
-                message: blocked,
-            }],
+            vec![Diagnostic::error("managed", blocked)],
         ));
     }
     let (plans, skipped) = plan(&result, opts.scope, opts.cwd);
@@ -376,7 +363,7 @@ fn install_resolved<'r>(
         }
         records.extend(p.files.into_iter().map(|f| f.record));
     }
-    let secrets = resolve_config(&result.fb.plugin, opts.cwd).map_err(io)?;
+    let secrets = resolve_config(&result.fb.plugin, opts.cwd)?;
     let entry = build_lock_entry(&result, records, reference, sha, dependencies);
     Ok((
         PluginInstall {
@@ -390,9 +377,9 @@ fn install_resolved<'r>(
 
 fn commit_lock(scope: Scope, cwd: &str, entries: Vec<LockEntry>) -> Result<(Lockfile, String)> {
     let dir = lock_dir_for_scope(scope, cwd);
-    std::fs::create_dir_all(&dir).map_err(io)?;
+    std::fs::create_dir_all(&dir)?;
     let lockfile = merge_lock(read_lock(&dir), entries, &now_iso());
-    let lock_path = write_lock(&dir, &lockfile).map_err(io)?;
+    let lock_path = write_lock(&dir, &lockfile)?;
     Ok((lockfile, lock_path))
 }
 
@@ -447,11 +434,7 @@ pub fn install_marketplace<'r>(
         let resolved = resolve_marketplace_entry(entry, &marketplace.root).map_err(|err| {
             Error::compile(
                 format!("marketplace entry \"{}\" failed", entry.plugin),
-                vec![Diagnostic {
-                    severity: Severity::Error,
-                    location: "plugins".into(),
-                    message: err.to_string(),
-                }],
+                vec![Diagnostic::error("plugins", err.to_string())],
             )
         })?;
         let mut fb = resolved.fb;
@@ -540,11 +523,10 @@ pub fn uninstall(registry: &Registry, dir: &str, plugin: Option<&str>) -> Result
     let Some(lock) = read_lock(dir) else {
         return Err(Error::compile(
             "nothing to uninstall",
-            vec![Diagnostic {
-                severity: Severity::Error,
-                location: "weft.lock".into(),
-                message: format!("no weft.lock found in {dir}"),
-            }],
+            vec![Diagnostic::error(
+                "weft.lock",
+                format!("no weft.lock found in {dir}"),
+            )],
         ));
     };
     let ids: Vec<String> = lock
@@ -558,11 +540,10 @@ pub fn uninstall(registry: &Registry, dir: &str, plugin: Option<&str>) -> Result
     {
         return Err(Error::compile(
             format!("plugin \"{m}\" is not installed here"),
-            vec![Diagnostic {
-                severity: Severity::Error,
-                location: "weft.lock".into(),
-                message: format!("no plugin matching \"{m}\""),
-            }],
+            vec![Diagnostic::error(
+                "weft.lock",
+                format!("no plugin matching \"{m}\""),
+            )],
         ));
     }
     let mut harness = HarnessReport::default();
@@ -613,8 +594,7 @@ pub fn uninstall(registry: &Registry, dir: &str, plugin: Option<&str>) -> Result
                 artifacts,
                 ..lock
             },
-        )
-        .map_err(io)?;
+        )?;
     }
     Ok(UninstallResult {
         removed,
@@ -643,7 +623,7 @@ pub fn update(
     let lock_dir = lock_dir_for_scope(opts.scope, opts.cwd);
     let prev = read_lock(&lock_dir);
     let (fb, dependencies) = load_resolved(plugin_dir)?;
-    let result = compile_checked(fb, registry, opts)?;
+    let result = compile_for_install(fb, registry, opts)?;
     let prev_artifacts: Vec<&ArtifactRecord> = prev
         .as_ref()
         .map(|l| {
@@ -696,9 +676,9 @@ pub fn update(
     prune_empty_dirs(&removed);
     let (reference, sha) = git_info(plugin_dir);
     let entry = build_lock_entry(&result, records, &reference, &sha, &dependencies);
-    std::fs::create_dir_all(&lock_dir).map_err(io)?;
+    std::fs::create_dir_all(&lock_dir)?;
     let lockfile = merge_lock(prev, vec![entry], &now_iso());
-    write_lock(&lock_dir, &lockfile).map_err(io)?;
+    write_lock(&lock_dir, &lockfile)?;
     Ok(UpdateResult {
         id: result.id,
         changed,

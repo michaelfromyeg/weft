@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::process::{Command, Stdio};
 
+use super::VersionSkip;
 use super::ledger::placement_id;
-use super::{VersionSkip, error};
 use crate::core::compile::ResolvedComponent;
 use crate::core::diagnostics::{Diagnostic, Error, Result};
 use crate::core::harness::HarnessCheck;
@@ -79,7 +79,7 @@ pub(super) fn fail_on_version_problems(
         .iter()
         .filter(|h| h.satisfied == Some(false))
         .map(|h| {
-            error(
+            Diagnostic::error(
                 &h.target,
                 format!(
                     "{} {} is outside the range weft has verified ({})",
@@ -91,7 +91,7 @@ pub(super) fn fail_on_version_problems(
         })
         .collect();
     problems.extend(skips.iter().map(|s| {
-        error(
+        Diagnostic::error(
             &s.path,
             format!(
                 "{} needs {} {} or newer; {} is installed",
@@ -125,7 +125,7 @@ pub(super) fn select_components(
         let available: Vec<&str> = resolved.iter().map(|r| r.leaf.as_str()).collect();
         return Err(Error::compile(
             "unknown component",
-            vec![error(
+            vec![Diagnostic::error(
                 "only",
                 format!(
                     "no component named {}; available: {}",
@@ -160,7 +160,7 @@ pub(super) fn unique_placements(placements: Vec<Placement>) -> Result<Vec<Placem
         let id = placement_id(&p);
         match unique.iter().find(|(i, _)| *i == id) {
             None => unique.push((id, p)),
-            Some((_, prev)) if !same_placement(prev, &p) => conflicts.push(error(
+            Some((_, prev)) if !same_placement(prev, &p) => conflicts.push(Diagnostic::error(
                 &p.path,
                 format!("two targets place different content at {}", describe(&p)),
             )),
