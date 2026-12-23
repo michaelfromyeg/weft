@@ -74,9 +74,9 @@ Each component is one object discriminated by which key is present:
 Shared optional fields on every kind except `passthrough`:
 
 - `targets: [claude, codex, cursor, copilot, opencode]`, which harnesses to emit for
-  (default: all). Only targets with a registered adapter are emitted. `pi`, `omp`,
-  `antigravity` and `claude-desktop` have no plugin format and are reached only by
-  `weft apply` (user or project config).
+  (default: all). Only targets with a registered adapter are emitted. `pi`, `omp` and
+  `claude-desktop` have no plugin format and are reached only by `weft apply` (user or
+  project config).
 - `evals: path/to/cases.yaml`.
 
 `agent` and `mcp` components also take `native`: a harness's own keys, by harness,
