@@ -18,10 +18,12 @@ use serde_json::{Map, Value, json};
 use crate::core::compile::{load_or_fail, static_pass};
 use crate::core::diagnostics::{Diagnostic, Error, Result};
 use crate::core::harness::{HarnessCheck, check_harness};
+use crate::core::loader::FetchedPlugin;
 use crate::core::version::coerce;
 use crate::kit::config::{
     ApplyScope, ConfigAdapter, ConfigCtx, Owned, PlaceResult, Placement, Platform,
 };
+use crate::kit::native;
 use crate::path;
 
 pub use ledger::applied_sources;
@@ -251,31 +253,8 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
                         reason: Some(reason),
                     }),
                     PlaceResult::Place(p) => placed.push(match rc.component.native_for(target) {
-                        Some(native) if rc.component.kind() == "agent" => {
-                            with_native_agent(p, native, &fb)?
-                        }
-                        // An MCP server's entry in the harness's config file.
-                        Some(native) if rc.component.kind() == "mcp" => match p.owned {
-                            Owned::Entry {
-                                format,
-                                key,
-                                value: serde_json::Value::Object(mut entry),
-                                shared,
-                            } => {
-                                crate::kit::native::merge(&mut entry, native);
-                                Placement {
-                                    owned: Owned::Entry {
-                                        format,
-                                        key,
-                                        value: serde_json::Value::Object(entry),
-                                        shared,
-                                    },
-                                    ..p
-                                }
-                            }
-                            owned => Placement { owned, ..p },
-                        },
-                        _ => p,
+                        Some(native) => with_native(p, rc.kind, native, &fb)?,
+                        None => p,
                     }),
                 }
             }
@@ -385,30 +364,49 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
     })
 }
 
-/// An agent placement with the component's `native` keys for its harness merged in. A
-/// link to the source becomes a copy, since the placed file now differs from it.
-fn with_native_agent(
+/// A placement with the component's `native` keys for its harness merged in: into an
+/// agent's file, or an MCP server's entry in the harness's config file. A link to an
+/// agent's source becomes a copy, since the placed file now differs from it.
+fn with_native(
     p: Placement,
-    native: &serde_json::Map<String, serde_json::Value>,
-    fb: &crate::core::loader::FetchedPlugin,
+    kind: &str,
+    native: &Map<String, Value>,
+    fb: &FetchedPlugin,
 ) -> Result<Placement> {
-    let contents = match &p.owned {
-        Owned::File { contents, .. } => contents.clone(),
-        Owned::Link { source } => fb.read(source).map_err(|e| {
+    let agent_file = |contents: &[u8]| -> Result<Owned> {
+        Ok(Owned::File {
+            contents: native::merge_into_file(&p.path, contents, native)?,
+            executable: false,
+        })
+    };
+    let owned = match (kind, p.owned) {
+        ("agent", Owned::File { contents, .. }) => agent_file(&contents)?,
+        ("agent", Owned::Link { source }) => agent_file(&fb.read(&source).map_err(|e| {
             Error::msg(format!(
                 "{}: native needs an agent file, not a directory ({e})",
-                path::join2(&fb.root, source)
+                path::join2(&fb.root, &source)
             ))
-        })?,
-        _ => return Ok(p),
+        })?)?,
+        (
+            "mcp",
+            Owned::Entry {
+                format,
+                key,
+                value: Value::Object(mut entry),
+                shared,
+            },
+        ) => {
+            native::merge(&mut entry, native);
+            Owned::Entry {
+                format,
+                key,
+                value: Value::Object(entry),
+                shared,
+            }
+        }
+        (_, owned) => owned,
     };
-    Ok(Placement {
-        owned: Owned::File {
-            contents: crate::kit::native::merge_into_file(&p.path, &contents, native)?,
-            executable: false,
-        },
-        ..p
-    })
+    Ok(Placement { owned, ..p })
 }
 
 /// Remove everything a source's earlier applies placed.
