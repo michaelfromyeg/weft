@@ -53,7 +53,7 @@ exit 0
 | name: reviewer
 | description: Reviews a diff for correctness bugs before it is committed.
 | tools:
-|   - view_file
+|   - read_file
 |   - grep_search
 |   - run_command
 | ---
@@ -150,7 +150,7 @@ exit 0
 |         {
 |           "kind": "file",
 |           "path": ".gemini/config/agents/reviewer.md",
-|           "hash": "f8d625200112cc010ae51d8aa9f97b82280503e8a0ccbe20f8c17644b0f9f12e",
+|           "hash": "3da7ee87256949606f04afa1ffd929ea79df895dd1260f29269638b719a7d3f5",
 |           "targets": [
 |             "antigravity"
 |           ]
@@ -560,7 +560,7 @@ exit 0
 |         {
 |           "kind": "file",
 |           "path": ".gemini/config/agents/reviewer.md",
-|           "hash": "f8d625200112cc010ae51d8aa9f97b82280503e8a0ccbe20f8c17644b0f9f12e",
+|           "hash": "3da7ee87256949606f04afa1ffd929ea79df895dd1260f29269638b719a7d3f5",
 |           "targets": [
 |             "antigravity"
 |           ]
