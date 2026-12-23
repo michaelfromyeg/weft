@@ -67,6 +67,20 @@ pub fn author(name: &str, email: Option<&str>) -> Value {
     }
 }
 
+/// The fields most plugin manifests start with: `name`, `version`, `author`, then
+/// `description` when set.
+pub fn manifest_header(plugin: &Plugin) -> Map<String, Value> {
+    let mut manifest = Map::new();
+    manifest.insert("name".into(), plugin.name.clone().into());
+    manifest.insert("version".into(), plugin.version.clone().into());
+    manifest.insert(
+        "author".into(),
+        author(&plugin.owner.name, plugin.owner.email.as_deref()),
+    );
+    insert_opt(&mut manifest, "description", plugin.description.as_deref());
+    manifest
+}
+
 /// Insert a string when it is present and non-empty (JavaScript's `if (value)`).
 pub fn insert_opt(map: &mut Map<String, Value>, key: &str, value: Option<&str>) {
     if let Some(v) = value.filter(|v| !v.is_empty()) {
@@ -218,17 +232,26 @@ impl PluginCtx<'_> {
         })
     }
 
-    /// Every canonical hooks file (`hook: <file>.json`) compiled for this target,
-    /// merged as `(event, group)` pairs in order.
+    /// Every canonical hooks file (`hook: <file>.json`) compiled for this target, parsed,
+    /// with its plugin-relative path.
+    fn read_hooks_files(&self) -> Result<Vec<(&str, Value)>> {
+        self.components()
+            .filter(|c| c.kind() == "hook" && c.reference().ends_with(".json"))
+            .map(|c| {
+                let path = c.reference();
+                let file = crate::json::parse(&self.read_string(path)?)
+                    .map_err(|e| Error::msg(format!("{path}: {e}")))?;
+                Ok((path, file))
+            })
+            .collect()
+    }
+
+    /// The groups of every canonical hooks file compiled for this target, merged as
+    /// `(event, group)` pairs in order.
     pub fn hook_groups(&self) -> Result<Vec<(String, Value)>> {
         let mut out = Vec::new();
-        for c in self
-            .components()
-            .filter(|c| c.kind() == "hook" && c.reference().ends_with(".json"))
-        {
-            let raw = crate::json::parse(&self.read_string(c.reference())?)
-                .map_err(|e| Error::msg(format!("{}: {e}", c.reference())))?;
-            for (event, groups) in raw
+        for (_, file) in self.read_hooks_files()? {
+            for (event, groups) in file
                 .get("hooks")
                 .and_then(Value::as_object)
                 .into_iter()
@@ -246,14 +269,9 @@ impl PluginCtx<'_> {
     /// plugin-relative paths (a module path is relative to its hooks file).
     pub fn hook_modules(&self) -> Result<Vec<String>> {
         let mut out: Vec<String> = Vec::new();
-        for c in self
-            .components()
-            .filter(|c| c.kind() == "hook" && c.reference().ends_with(".json"))
-        {
-            let raw = crate::json::parse(&self.read_string(c.reference())?)
-                .map_err(|e| Error::msg(format!("{}: {e}", c.reference())))?;
-            let dir = crate::path::dirname(c.reference());
-            for m in raw
+        for (path, file) in self.read_hooks_files()? {
+            let dir = crate::path::dirname(path);
+            for m in file
                 .get("modules")
                 .and_then(Value::as_array)
                 .into_iter()
@@ -281,25 +299,15 @@ impl PluginCtx<'_> {
         self.warnings.borrow_mut().push(message.into());
     }
 
-    /// Whether the target harness has a feature that arrived in `since`: true when its
-    /// version is at least that, false when it is older. An unknown version counts as
-    /// new enough, with a warning that the output needs `since`.
+    /// `version_has` for the target harness's version, warning in the build.
     pub fn harness_has(&self, feature: &str, harness: &str, since: &str) -> bool {
-        match &self.harness_version {
-            Some(v) if !crate::core::harness::satisfies(v, &format!(">={since}")) => {
-                self.warn(format!(
-                    "{feature} needs {harness} {since} or later (have {v}); left out"
-                ));
-                false
-            }
-            Some(_) => true,
-            None => {
-                self.warn(format!(
-                    "{feature} needs {harness} {since} or later; declare the version with --harness to check"
-                ));
-                true
-            }
-        }
+        version_has(
+            self.harness_version.as_deref(),
+            feature,
+            harness,
+            since,
+            |message| self.warn(message),
+        )
     }
 
     pub fn read(&self, rel: &str) -> Result<Vec<u8>> {
@@ -320,6 +328,33 @@ impl PluginCtx<'_> {
     /// Files under a plugin directory, relative to the plugin root, sorted.
     pub fn list(&self, rel_dir: &str) -> Vec<String> {
         self.fb.list(rel_dir)
+    }
+}
+
+/// Whether `harness`, at `version`, has a feature that arrived in `since`: true when the
+/// version is at least that, false (with a warning) when it is older. An unknown version
+/// counts as new enough, with a warning that the output needs `since`.
+pub fn version_has(
+    version: Option<&str>,
+    feature: &str,
+    harness: &str,
+    since: &str,
+    warn: impl FnOnce(String),
+) -> bool {
+    match version {
+        Some(v) if !crate::core::harness::satisfies(v, &format!(">={since}")) => {
+            warn(format!(
+                "{feature} needs {harness} {since} or later (have {v}); left out"
+            ));
+            false
+        }
+        Some(_) => true,
+        None => {
+            warn(format!(
+                "{feature} needs {harness} {since} or later; declare the version with --harness to check"
+            ));
+            true
+        }
     }
 }
 
@@ -458,6 +493,20 @@ pub fn place_file(ctx: &PluginCtx, reference: &str, kind: ArtifactKind) -> Resul
         }]);
     }
     copy_dir(ctx, &reference, &reference, kind)
+}
+
+/// Place a `passthrough` component, one file as it is, in `dir` under its own name. It
+/// is recorded disabled until the user opts in (spec §11).
+pub fn place_passthrough(ctx: &PluginCtx, reference: &str, dir: &str) -> Result<Vec<Artifact>> {
+    Ok(vec![Artifact {
+        passthrough: true,
+        executable: ctx.is_executable(reference),
+        ..Artifact::new(
+            format!("{dir}/{}", crate::path::basename(reference)),
+            ctx.read(reference)?,
+            ArtifactKind::Hook,
+        )
+    }])
 }
 
 /// Place a component that is a single Markdown file or a directory.

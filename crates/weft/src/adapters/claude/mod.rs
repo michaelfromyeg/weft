@@ -10,8 +10,8 @@ use crate::core::diagnostics::Result;
 use crate::kit::{
     Artifact, ArtifactKind, HarnessAdapter, HarnessCompat, InstallMethod, MarketplaceSupport,
     PluginCli, PluginCtx, ResolvedMarketplace, Scope, author, canonical_events, catalog_plugin,
-    copy_dir, copy_file_or_dir, dot_relative, hooks_file, insert_opt, json_file, place_hook,
-    strings,
+    copy_dir, copy_file_or_dir, dot_relative, hooks_file, insert_opt, json_file, manifest_header,
+    place_hook, place_passthrough, strings, version_has,
 };
 use crate::path;
 use crate::schema::{Component, Plugin};
@@ -94,30 +94,13 @@ impl HarnessAdapter for Claude {
             "file" => crate::kit::place_file(ctx, reference, ArtifactKind::Hook),
             // A verbatim provenance copy; the runnable config goes inline in plugin.json.
             "mcp" => copy_dir(ctx, reference, &format!("mcp/{leaf}"), ArtifactKind::Mcp),
-            "passthrough" => Ok(vec![Artifact {
-                passthrough: true,
-                executable: ctx.is_executable(reference),
-                ..Artifact::new(
-                    format!("hooks/{}", path::basename(reference)),
-                    ctx.read(reference)?,
-                    ArtifactKind::Hook,
-                )
-            }]),
+            "passthrough" => place_passthrough(ctx, reference, "hooks"),
             _ => Ok(Vec::new()),
         }
     }
 
     fn emit_manifest(&self, plugin: &Plugin, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
-        let mut manifest = Map::new();
-        manifest.insert("name".into(), plugin.name.clone().into());
-        manifest.insert("version".into(), plugin.version.clone().into());
-        manifest.insert(
-            "author".into(),
-            author(&plugin.owner.name, plugin.owner.email.as_deref()),
-        );
-        if let Some(d) = plugin.description.as_ref().filter(|d| !d.is_empty()) {
-            manifest.insert("description".into(), d.clone().into());
-        }
+        let mut manifest = manifest_header(plugin);
         let servers = mcp_servers(ctx);
         if !servers.is_empty() {
             manifest.insert("mcpServers".into(), Value::Object(servers));
@@ -200,21 +183,8 @@ impl HarnessAdapter for Claude {
         let (Some(kind), Some(since)) = (kind, since) else {
             return Some(entry.clone());
         };
-        match version {
-            Some(v) if !crate::core::harness::satisfies(v, &format!(">={since}")) => {
-                warn(format!(
-                    "a {kind} source needs Claude Code {since} or later (have {v}); left out"
-                ));
-                None
-            }
-            Some(_) => Some(entry.clone()),
-            None => {
-                warn(format!(
-                    "a {kind} source needs Claude Code {since} or later; declare the version with --harness to check"
-                ));
-                Some(entry.clone())
-            }
-        }
+        let feature = format!("a {kind} source");
+        version_has(version, &feature, "Claude Code", since, warn).then(|| entry.clone())
     }
 }
 
