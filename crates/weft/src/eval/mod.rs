@@ -111,7 +111,6 @@ pub struct DiscoveredEval {
     pub component_leaf: String,
     /// The component's kind (`skill`, `mcp`, `hook`, ...).
     pub component_kind: &'static str,
-    pub evals_path: String,
     pub eval_file: EvalFile,
 }
 
@@ -150,7 +149,6 @@ pub fn discover_evals(plugin_dir: &str) -> Result<Vec<DiscoveredEval>> {
         out.push(DiscoveredEval {
             component_leaf: c.leaf_name(),
             component_kind: c.kind(),
-            evals_path: evals_rel.to_string(),
             eval_file,
         });
     }

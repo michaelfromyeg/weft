@@ -5,6 +5,8 @@
 use saphyr_parser::{Event, Parser, ScalarStyle, Span, Tag};
 use serde_json::{Map, Value};
 
+use crate::json::number;
+
 /// A YAML syntax or structure error, already formatted with its position and the
 /// offending line.
 #[derive(Debug, Clone, PartialEq)]
@@ -243,14 +245,14 @@ pub fn resolve_plain(text: &str) -> Value {
         return int_value(text.parse::<i128>().ok(), text);
     }
     match unsigned {
-        ".inf" | ".Inf" | ".INF" => return float_value(f64::INFINITY, text),
+        ".inf" | ".Inf" | ".INF" => return number(f64::INFINITY),
         _ => {}
     }
     if matches!(text, ".nan" | ".NaN" | ".NAN") {
-        return float_value(f64::NAN, text);
+        return number(f64::NAN);
     }
     if is_float(unsigned) {
-        return float_value(text.parse::<f64>().unwrap_or(f64::NAN), text);
+        return number(text.parse::<f64>().unwrap_or(f64::NAN));
     }
     Value::String(text.to_string())
 }
@@ -290,15 +292,10 @@ fn int_value(n: Option<i128>, text: &str) -> Value {
     match n {
         Some(n) => match i64::try_from(n) {
             Ok(i) if i.unsigned_abs() <= (1 << 53) => Value::Number(i.into()),
-            _ => float_value(n as f64, text),
+            _ => number(n as f64),
         },
-        None => float_value(text.parse::<f64>().unwrap_or(f64::NAN), text),
+        None => number(text.parse::<f64>().unwrap_or(f64::NAN)),
     }
-}
-
-/// A JS number: integral values stay integers so they print without `.0`.
-fn float_value(f: f64, _text: &str) -> Value {
-    crate::json::number(f)
 }
 
 /// Mapping keys become strings, as JS object keys do.

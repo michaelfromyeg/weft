@@ -1,6 +1,6 @@
 //! The `weft.index/1` metadata index (spec §10): which plugins exist, at which
 //! versions, with which badges. It never hosts plugin contents. An index is kept as
-//! its JSON value, in the key order TypeScript wrote.
+//! its JSON value, in the key order it is written.
 
 mod federation;
 mod publish;
@@ -9,9 +9,8 @@ mod scan;
 use serde_json::{Map, Value, json};
 
 use crate::core::compile::lint;
-use crate::core::diagnostics::{Error, Result};
+use crate::core::diagnostics::Result;
 use crate::core::resolve::git_info;
-use crate::schema::{defs, validate};
 
 pub use federation::{
     DEFAULT_REGISTRY, federate, fetch_mcp_registry, mcp_servers_to_entries, parse_servers,
@@ -95,62 +94,6 @@ pub fn index_from_plugin_dirs(dirs: &[String]) -> Result<Value> {
     Ok(build_index(&inputs, &[]))
 }
 
-/// Parse and validate a serialized index.
-pub fn load_index(text: &str) -> Result<Value> {
-    let raw: Value = crate::json::parse(text).map_err(|e| Error::msg(e.to_string()))?;
-    validate(&defs::INDEX_FILE, &raw).map_err(|issues| {
-        let messages: Vec<String> = issues
-            .iter()
-            .map(|i| format!("{}: {}", i.path, i.message))
-            .collect();
-        Error::msg(messages.join("\n"))
-    })
-}
-
-fn plugins(index: &Value) -> &[Value] {
-    index["plugins"].as_array().map_or(&[], Vec::as_slice)
-}
-
-pub fn find_plugin<'a>(index: &'a Value, id: &str) -> Option<&'a Value> {
-    plugins(index).iter().find(|p| p["id"] == id)
-}
-
-/// The last-listed version of an entry (publish order).
-pub fn latest_version(entry: &Value) -> Option<&Value> {
-    entry["versions"].as_array()?.last()
-}
-
-/// Entries whose latest version carries `badge`.
-pub fn plugins_with_badge<'a>(index: &'a Value, badge: &str) -> Vec<&'a Value> {
-    plugins(index)
-        .iter()
-        .filter(|p| {
-            latest_version(p)
-                .and_then(|v| v["badges"].as_array())
-                .is_some_and(|b| b.iter().any(|x| x == badge))
-        })
-        .collect()
-}
-
-/// Opt-in, aggregate-only install telemetry: one more install for `id`. A count,
-/// never identity.
-pub fn record_install(index: &Value, id: &str) -> Value {
-    let mut index = index.clone();
-    if let Some(list) = index["plugins"].as_array_mut() {
-        for p in list.iter_mut().filter(|p| p["id"] == id) {
-            let count = |key: &str| p["telemetry"][key].as_f64().unwrap_or(0.0);
-            let telemetry = json!({
-                "installs": crate::json::number(count("installs") + 1.0),
-                "activeUsage": crate::json::number(count("activeUsage")),
-            });
-            p.as_object_mut()
-                .unwrap()
-                .insert("telemetry".into(), telemetry);
-        }
-    }
-    index
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,29 +126,5 @@ mod tests {
             serde_json::to_string(&index).unwrap(),
             r#"{"schema":"weft.index/1","plugins":[]}"#
         );
-    }
-
-    #[test]
-    fn plugins_with_badge_reads_the_latest_version() {
-        let mut old = input("a/x", "1.0.0");
-        old.badges = vec!["tested".into()];
-        let index = build_index(&[old, input("a/x", "1.1.0")], &[]);
-        assert_eq!(plugins_with_badge(&index, "tested").len(), 0);
-    }
-
-    #[test]
-    fn record_install_counts_up_from_zero() {
-        let index = build_index(&[input("a/x", "1.0.0")], &[]);
-        let index = record_install(&record_install(&index, "a/x"), "a/x");
-        assert_eq!(
-            find_plugin(&index, "a/x").unwrap()["telemetry"],
-            json!({ "installs": 2, "activeUsage": 0 })
-        );
-    }
-
-    #[test]
-    fn load_index_rejects_an_unknown_badge() {
-        let text = r#"{"schema":"weft.index/1","plugins":[{"id":"a","source":"s","versions":[{"version":"1","ref":"r","sha":"","badges":["shiny"],"harnessCoverage":[]}]}]}"#;
-        assert!(load_index(text).is_err());
     }
 }

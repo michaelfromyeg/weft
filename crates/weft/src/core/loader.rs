@@ -14,7 +14,6 @@ pub struct FetchedPlugin {
     pub plugin: Plugin,
     /// The directory as given (relative paths stay relative, as they are printed).
     pub root: String,
-    pub manifest_path: String,
 }
 
 impl FetchedPlugin {
@@ -38,7 +37,6 @@ impl FetchedPlugin {
 pub struct FetchedMarketplace {
     pub marketplace: Value,
     pub root: String,
-    pub manifest_path: String,
 }
 
 fn walk_files(root: &str, dir: &str) -> Vec<String> {
@@ -134,7 +132,6 @@ pub fn load_plugin_dir(dir: &str) -> Result<FetchedPlugin, Vec<ParseIssue>> {
     Ok(FetchedPlugin {
         plugin,
         root: dir.to_string(),
-        manifest_path,
     })
 }
 
@@ -170,6 +167,5 @@ pub fn load_marketplace_dir(dir: &str) -> Result<FetchedMarketplace, Vec<ParseIs
     Ok(FetchedMarketplace {
         marketplace,
         root: dir.to_string(),
-        manifest_path,
     })
 }

@@ -88,7 +88,6 @@ pub struct PluginInstall<'r> {
 pub struct InstallResult<'r> {
     pub install: PluginInstall<'r>,
     pub harness: HarnessReport,
-    pub lockfile: Lockfile,
     pub lock_path: String,
 }
 
@@ -375,12 +374,12 @@ fn install_resolved<'r>(
     ))
 }
 
-fn commit_lock(scope: Scope, cwd: &str, entries: Vec<LockEntry>) -> Result<(Lockfile, String)> {
+/// Merge `entries` into the scope's `weft.lock`, returning its path.
+fn commit_lock(scope: Scope, cwd: &str, entries: Vec<LockEntry>) -> Result<String> {
     let dir = lock_dir_for_scope(scope, cwd);
     std::fs::create_dir_all(&dir)?;
     let lockfile = merge_lock(read_lock(&dir), entries, &now_iso());
-    let lock_path = write_lock(&dir, &lockfile)?;
-    Ok((lockfile, lock_path))
+    Ok(write_lock(&dir, &lockfile)?)
 }
 
 /// Compile a plugin, install it for each target, resolve its config, and record it in
@@ -393,11 +392,10 @@ pub fn install<'r>(
     let (fb, dependencies) = load_resolved(plugin_dir)?;
     let (reference, sha) = git_info(plugin_dir);
     let (install, harness) = install_resolved(fb, &dependencies, registry, opts, &reference, &sha)?;
-    let (lockfile, lock_path) = commit_lock(opts.scope, opts.cwd, vec![install.entry.clone()])?;
+    let lock_path = commit_lock(opts.scope, opts.cwd, vec![install.entry.clone()])?;
     Ok(InstallResult {
         install,
         harness,
-        lockfile,
         lock_path,
     })
 }
@@ -448,7 +446,7 @@ pub fn install_marketplace<'r>(
         harness.extend(report);
     }
     let entries = installs.iter().map(|i| i.entry.clone()).collect();
-    let (_, lock_path) = commit_lock(opts.scope, opts.cwd, entries)?;
+    let lock_path = commit_lock(opts.scope, opts.cwd, entries)?;
     Ok(InstallMarketplaceResult {
         skipped,
         name: marketplace.name,

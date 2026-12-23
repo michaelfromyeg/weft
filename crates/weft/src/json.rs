@@ -43,11 +43,6 @@ pub fn number(f: f64) -> Value {
     Number::from_f64(f).map_or(Value::Null, Value::Number)
 }
 
-/// A JSON value's number as JavaScript would see it.
-pub fn as_f64(value: &Value) -> Option<f64> {
-    value.as_f64()
-}
-
 fn write_value(out: &mut String, value: &Value, indent: Option<&str>) {
     match value {
         Value::Null => out.push_str("null"),
