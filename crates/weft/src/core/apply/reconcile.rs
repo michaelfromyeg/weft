@@ -3,14 +3,14 @@
 
 use std::collections::BTreeSet;
 
+use super::ApplyAction;
 use super::config_files::edit_config_files;
 use super::files::{Io, remove_file, remove_link, write_file, write_link};
 use super::ledger::{
     Ledger, LedgerSource, Record, RecordKind, placement_id, read_ledger, to_record, write_ledger,
 };
 use super::plan::describe;
-use super::{ApplyAction, error};
-use crate::core::diagnostics::{Error, Result};
+use crate::core::diagnostics::{Diagnostic, Error, Result};
 use crate::kit::config::{ApplyScope, Owned, Placement};
 
 pub(super) struct Reconcile {
@@ -138,7 +138,7 @@ fn check_ownership(ledger: &Ledger, id: &str, desired: &[&Placement]) -> Result<
             .find(|(_, s)| s.placements.iter().any(|r| r.id() == pid))
             .map(|(source, _)| source);
         if let Some(other) = other {
-            conflicts.push(error(
+            conflicts.push(Diagnostic::error(
                 &p.path,
                 format!("{} is already applied by {other}", describe(p)),
             ));

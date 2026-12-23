@@ -3,8 +3,8 @@
 
 use std::fs;
 
+use super::ApplyAction;
 use super::ledger::ignore_local_state;
-use super::{ApplyAction, io};
 use crate::core::diagnostics::Result;
 use crate::core::place::sha256;
 use crate::path;
@@ -26,9 +26,9 @@ impl Io {
         if self.dry_run {
             return Ok(());
         }
-        crate::core::fsx::write(p, contents).map_err(io)?;
+        crate::core::fsx::write(p, contents)?;
         if let Some(exec) = executable {
-            crate::core::fsx::set_executable(p, exec).map_err(io)?;
+            crate::core::fsx::set_executable(p, exec)?;
         }
         Ok(())
     }
@@ -38,8 +38,9 @@ impl Io {
             return Ok(());
         }
         remove_any(p);
-        fs::create_dir_all(path::dirname(p)).map_err(io)?;
-        crate::core::fsx::symlink(target, p).map_err(io)
+        fs::create_dir_all(path::dirname(p))?;
+        crate::core::fsx::symlink(target, p)?;
+        Ok(())
     }
 
     pub(super) fn remove(&self, p: &str, base: &str) -> Result<()> {
@@ -58,7 +59,8 @@ impl Io {
         }
         ignore_local_state(base)?;
         let dest = path::join(&[base, ".weft", "backup", &path::relative(base, p)]);
-        crate::core::fsx::copy_tree(p, &dest, &|_| true).map_err(io)
+        crate::core::fsx::copy_tree(p, &dest, &|_| true)?;
+        Ok(())
     }
 }
 

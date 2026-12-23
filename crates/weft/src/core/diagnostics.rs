@@ -4,7 +4,6 @@
 pub enum Severity {
     Error,
     Warning,
-    Info,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -15,38 +14,50 @@ pub struct Diagnostic {
     pub message: String,
 }
 
+impl Diagnostic {
+    pub fn error(location: impl Into<String>, message: impl Into<String>) -> Self {
+        Diagnostic {
+            severity: Severity::Error,
+            location: location.into(),
+            message: message.into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Diagnostics {
     pub items: Vec<Diagnostic>,
 }
 
 impl Diagnostics {
-    fn push(&mut self, severity: Severity, location: &str, message: impl Into<String>) {
-        self.items.push(Diagnostic {
-            severity,
-            location: location.to_string(),
-            message: message.into(),
-        });
-    }
-
     pub fn error(&mut self, location: &str, message: impl Into<String>) {
-        self.push(Severity::Error, location, message);
+        self.items.push(Diagnostic::error(location, message));
     }
 
     pub fn warn(&mut self, location: &str, message: impl Into<String>) {
-        self.push(Severity::Warning, location, message);
+        self.items.push(Diagnostic {
+            severity: Severity::Warning,
+            location: location.to_string(),
+            message: message.into(),
+        });
     }
 
     pub fn has_errors(&self) -> bool {
         self.items.iter().any(|d| d.severity == Severity::Error)
     }
 
-    pub fn errors(&self) -> Vec<Diagnostic> {
-        self.items
+    /// Fail with `message` and every error, if there are any.
+    pub fn fail_on_errors(&self, message: impl Into<String>) -> Result<()> {
+        if !self.has_errors() {
+            return Ok(());
+        }
+        let errors = self
+            .items
             .iter()
             .filter(|d| d.severity == Severity::Error)
             .cloned()
-            .collect()
+            .collect();
+        Err(Error::compile(message, errors))
     }
 }
 
@@ -97,5 +108,13 @@ impl std::fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// The error's own text. It doesn't say which file, so where that isn't obvious, map
+/// the error to a message with the path instead.
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
+        Error::Message(e.to_string())
+    }
+}
 
 pub type Result<T> = std::result::Result<T, Error>;

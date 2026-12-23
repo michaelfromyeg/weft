@@ -6,7 +6,7 @@ use std::fs;
 use serde_json::{Map, Value, json};
 
 use super::files::link_target;
-use super::{io, resolve_path};
+use super::resolve_path;
 use crate::core::diagnostics::{Error, Result};
 use crate::core::place::sha256;
 use crate::kit::config::{ApplyScope, ConfigFormat, Owned, Placement};
@@ -232,8 +232,8 @@ pub(super) fn write_ledger(base: &str, scope: ApplyScope, ledger: &Ledger) -> Re
     crate::core::fsx::write(
         &p,
         crate::json::to_pretty_file(&json!({ "version": 1, "sources": sources })).as_bytes(),
-    )
-    .map_err(io)
+    )?;
+    Ok(())
 }
 
 /// `String.prototype.localeCompare` for plugin ids: case-insensitive first.
@@ -312,5 +312,6 @@ pub(super) fn ignore_local_state(base: &str) -> Result<()> {
         return Ok(());
     }
     lines.extend(missing);
-    crate::core::fsx::write(&ignore, format!("{}\n", lines.join("\n")).as_bytes()).map_err(io)
+    crate::core::fsx::write(&ignore, format!("{}\n", lines.join("\n")).as_bytes())?;
+    Ok(())
 }

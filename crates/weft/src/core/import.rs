@@ -55,10 +55,6 @@ pub struct ImportedPlugin {
     pub file_count: usize,
 }
 
-fn io(e: std::io::Error) -> Error {
-    Error::msg(e.to_string())
-}
-
 fn name_of(document: &Value) -> String {
     document["name"].as_str().unwrap_or_default().to_string()
 }
@@ -96,15 +92,13 @@ fn clean_owner_email(document: &mut Value, warnings: &mut Vec<String>) {
 /// Write an imported plugin's `weft.yaml` and component files under `out_dir`.
 fn write_plugin(out_dir: &str, plugin: &Value, files: &[Artifact]) -> Result<String> {
     let manifest_path = path::join2(out_dir, "weft.yaml");
-    crate::core::fsx::write(&manifest_path, crate::yaml::stringify(plugin).as_bytes())
-        .map_err(io)?;
+    crate::core::fsx::write(&manifest_path, crate::yaml::stringify(plugin).as_bytes())?;
     for f in files {
         crate::core::fsx::write_mode(
             &path::join2(out_dir, &f.rel_path),
             &f.contents,
             f.executable,
-        )
-        .map_err(io)?;
+        )?;
     }
     Ok(manifest_path)
 }
@@ -163,8 +157,7 @@ pub fn import_to_scratch(
         return Ok(None);
     };
     let out =
-        crate::core::fsx::scratch_dir(&path::join2(&crate::core::fsx::tmpdir(), "weft-native-"))
-            .map_err(io)?;
+        crate::core::fsx::scratch_dir(&path::join2(&crate::core::fsx::tmpdir(), "weft-native-"))?;
     write_plugin(&out, &plugin, &files)?;
     Ok(Some(out))
 }
@@ -194,7 +187,7 @@ pub fn import_native_plugin(
             adapter.target()
         )));
     };
-    fs::create_dir_all(out_dir).map_err(io)?;
+    fs::create_dir_all(out_dir)?;
 
     match result {
         ImportResult::Marketplace(imported) => {
@@ -367,7 +360,7 @@ fn import_marketplace(
     let mut marketplace = Value::Object(marketplace);
     clean_owner_email(&mut marketplace, &mut warnings);
     let manifest_path = path::join2(out_dir, "marketplace.yaml");
-    fs::write(&manifest_path, crate::yaml::stringify(&marketplace)).map_err(io)?;
+    fs::write(&manifest_path, crate::yaml::stringify(&marketplace))?;
     Ok(ImportOutput {
         kind: ImportKind::Marketplace,
         name: name_of(&marketplace),

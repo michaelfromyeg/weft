@@ -5,9 +5,11 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use crate::adapters::Registry;
-use crate::core::compile::{CompileResult, compile, issues_to_error, load_or_fail};
+use crate::core::compile::{
+    CompileResult, compile, compile_checked, issues_to_error, load_or_fail,
+};
 use crate::core::deps::{DependencyRecord, resolve_dependencies};
-use crate::core::diagnostics::{Diagnostic, Error, Result, Severity};
+use crate::core::diagnostics::{Diagnostic, Error, Result};
 use crate::core::harness::{HarnessCheck, check_harness};
 use crate::core::loader::{FetchedPlugin, load_marketplace_dir};
 use crate::core::place::{
@@ -107,12 +109,11 @@ fn conflict_error(conflicts: Vec<String>) -> Error {
         "bare build target conflict",
         conflicts
             .into_iter()
-            .map(|rel| Diagnostic {
-                severity: Severity::Error,
-                message: format!(
+            .map(|rel| {
+                let message = format!(
                     "more than one target or plugin writes different content to \"{rel}\"; build the conflicting targets to separate --out directories instead"
-                ),
-                location: rel,
+                );
+                Diagnostic::error(rel, message)
             })
             .collect(),
     )
@@ -128,7 +129,7 @@ fn finish(planned: Vec<PlannedWrite>, check: bool) -> Result<(Vec<Written>, Opti
     if check {
         return Ok((written, Some(diff_planned(&planned))));
     }
-    write_planned(&planned).map_err(|e| Error::msg(e.to_string()))?;
+    write_planned(&planned)?;
     Ok((written, None))
 }
 
@@ -141,19 +142,13 @@ pub fn build<'r>(
 ) -> Result<BuildResult<'r>> {
     let (fb, _) = load_resolved(plugin_dir)?;
     let harness_checks = check_targets(registry, opts.targets.as_deref(), &opts.harness);
-    let mut result = compile(
+    let mut result = compile_checked(
         fb,
         registry,
         opts.targets.as_deref(),
         None,
         &known_versions(&harness_checks),
     )?;
-    if result.diagnostics.has_errors() {
-        return Err(Error::compile(
-            "compile failed",
-            result.diagnostics.errors(),
-        ));
-    }
     let planned = union_plan(plan_build(&mut result, opts.out_dir, opts.bare))?;
     let (written, drift) = finish(planned, opts.check)?;
     Ok(BuildResult {
@@ -229,11 +224,7 @@ pub fn load_marketplace(dir: &str) -> Result<Marketplace> {
             format!("failed to load marketplace in {dir}"),
             problems
                 .into_iter()
-                .map(|(i, message)| Diagnostic {
-                    severity: Severity::Error,
-                    location: format!("plugins[{i}]"),
-                    message: message.into(),
-                })
+                .map(|(i, message)| Diagnostic::error(format!("plugins[{i}]"), message))
                 .collect(),
         ));
     }
@@ -298,11 +289,7 @@ pub fn compile_marketplace_entry<'r>(
     let resolved = resolve_marketplace_entry(entry, root).map_err(|err| {
         Error::compile(
             format!("marketplace entry \"{}\" failed", entry.plugin),
-            vec![Diagnostic {
-                severity: Severity::Error,
-                location: "plugins".into(),
-                message: err.to_string(),
-            }],
+            vec![Diagnostic::error("plugins", err.to_string())],
         )
     })?;
     let mut fb = resolved.fb.clone();
@@ -311,12 +298,9 @@ pub fn compile_marketplace_entry<'r>(
     }
     let (merged, deps) = resolve_dependencies(fb)?;
     let result = compile(merged, registry, targets, None, versions)?;
-    if result.diagnostics.has_errors() {
-        return Err(Error::compile(
-            format!("plugin \"{}\" failed", result.id),
-            result.diagnostics.errors(),
-        ));
-    }
+    result
+        .diagnostics
+        .fail_on_errors(format!("plugin \"{}\" failed", result.id))?;
     Ok((result, resolved, deps))
 }
 
@@ -549,8 +533,7 @@ impl StreamedOutput {
                     _ => self.stale.push(w.rel_path),
                 }
             } else if self.conflicts.is_empty() {
-                crate::core::fsx::write_mode(&w.abs, &w.contents, w.executable)
-                    .map_err(|e| Error::msg(e.to_string()))?;
+                crate::core::fsx::write_mode(&w.abs, &w.contents, w.executable)?;
             }
         }
         Ok(())

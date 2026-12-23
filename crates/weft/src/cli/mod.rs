@@ -499,7 +499,7 @@ fn docs(out: Option<&str>) -> Result<()> {
     let md = render_cli_reference();
     match out {
         Some(p) => {
-            std::fs::write(p, md).map_err(|e| Error::msg(e.to_string()))?;
+            std::fs::write(p, md)?;
             log::info(&format!("Wrote CLI reference to {p}"));
         }
         None => print!("{md}"),

@@ -15,7 +15,7 @@ use std::fs;
 use serde_json::{Map, Value};
 
 use super::{Artifact, ArtifactKind};
-use crate::core::diagnostics::{Error, Result};
+use crate::core::diagnostics::Result;
 use crate::js;
 use crate::path;
 
@@ -100,10 +100,6 @@ pub enum PluginSource {
 /// An adapter's importer: `None` when `dir` holds nothing it recognizes.
 pub type Importer = fn(dir: &str, opts: &ImportOptions) -> Result<Option<ImportResult>>;
 
-fn io(e: std::io::Error) -> Error {
-    Error::msg(e.to_string())
-}
-
 /// `JSON.parse(readFileSync(path, "utf8"))`, or `None` when it can't be read or
 /// parsed, or is `null`.
 pub fn read_json(path: &str) -> Option<Value> {
@@ -114,7 +110,7 @@ pub fn read_json(path: &str) -> Option<Value> {
 
 /// `readFileSync(path)`.
 pub fn read_file(path: &str) -> Result<Vec<u8>> {
-    fs::read(path).map_err(io)
+    Ok(fs::read(path)?)
 }
 
 /// `existsSync(path) && statSync(path).isDirectory()`.
@@ -124,16 +120,12 @@ pub fn is_dir(path: &str) -> bool {
 
 /// `statSync(path).isDirectory()`, which throws for a dangling entry.
 fn stat_is_dir(path: &str) -> Result<bool> {
-    Ok(fs::metadata(path).map_err(io)?.is_dir())
+    Ok(fs::metadata(path)?.is_dir())
 }
 
 fn read_dir_names(dir: &str) -> Result<Vec<String>> {
-    fs::read_dir(dir)
-        .map_err(io)?
-        .map(|e| {
-            e.map(|e| e.file_name().to_string_lossy().into_owned())
-                .map_err(io)
-        })
+    fs::read_dir(dir)?
+        .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
         .collect()
 }
 
@@ -175,7 +167,7 @@ pub fn files_with_ext(dir: &str, ext: &str) -> Result<Vec<String>> {
     }
     let mut out = Vec::new();
     for name in read_dir_names(dir)? {
-        if name.ends_with(ext) && fs::metadata(path::join2(dir, &name)).map_err(io)?.is_file() {
+        if name.ends_with(ext) && fs::metadata(path::join2(dir, &name))?.is_file() {
             out.push(name);
         }
     }

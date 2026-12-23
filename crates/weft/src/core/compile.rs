@@ -1,6 +1,6 @@
 //! The compile pipeline (spec §9.1).
 
-use crate::core::diagnostics::{Diagnostics, Error, Result};
+use crate::core::diagnostics::{Diagnostic, Diagnostics, Error, Result};
 use crate::core::loader::{FetchedPlugin, load_plugin_dir};
 use crate::core::namespace::{AliasInput, resolve_aliases};
 use crate::core::validate::validate_plugin;
@@ -79,11 +79,7 @@ pub fn issues_to_error(message: String, issues: Vec<ParseIssue>) -> Error {
         message,
         issues
             .into_iter()
-            .map(|i| crate::core::diagnostics::Diagnostic {
-                severity: crate::core::diagnostics::Severity::Error,
-                location: i.path,
-                message: i.message,
-            })
+            .map(|i| Diagnostic::error(i.path, i.message))
             .collect(),
     )
 }
@@ -255,6 +251,19 @@ pub fn compile<'r>(
         diagnostics,
         targets: outputs,
     })
+}
+
+/// `compile`, failing when the plugin has any error.
+pub fn compile_checked<'r>(
+    fb: FetchedPlugin,
+    registry: &'r crate::adapters::Registry,
+    targets: Option<&[String]>,
+    only: Option<&[String]>,
+    versions: &std::collections::HashMap<String, String>,
+) -> Result<CompileResult<'r>> {
+    let result = compile(fb, registry, targets, only, versions)?;
+    result.diagnostics.fail_on_errors("compile failed")?;
+    Ok(result)
 }
 
 /// A one-entry marketplace wrapping a single plugin, for a plugin's own build.

@@ -116,13 +116,12 @@ pub fn resolve_dependencies(fb: FetchedPlugin) -> Result<(FetchedPlugin, Vec<Dep
         visit(dep, &fb.root, &mut stack, &mut nodes)?;
     }
 
-    let io = |e: std::io::Error| Error::msg(e.to_string());
-    let merged = fsx::scratch_dir(&path::join2(&fsx::tmpdir(), "weft-merged-")).map_err(io)?;
-    fsx::copy_tree(&fb.root, &merged, &not_git).map_err(io)?;
+    let merged = fsx::scratch_dir(&path::join2(&fsx::tmpdir(), "weft-merged-"))?;
+    fsx::copy_tree(&fb.root, &merged, &not_git)?;
     let mut components = fb.plugin.components.clone();
     for node in &nodes {
         let dest = path::join2("_deps", &node.fb.plugin.name);
-        fsx::copy_tree(&node.fb.root, &path::join2(&merged, &dest), &not_git).map_err(io)?;
+        fsx::copy_tree(&node.fb.root, &path::join2(&merged, &dest), &not_git)?;
         for c in &node.fb.plugin.components {
             if node
                 .want

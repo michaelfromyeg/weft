@@ -10,7 +10,6 @@ fn format_diagnostic(d: &Diagnostic) -> String {
     let tag = match d.severity {
         Severity::Error => "error",
         Severity::Warning => "warn",
-        Severity::Info => "info",
     };
     let location = if d.location.is_empty() {
         String::new()

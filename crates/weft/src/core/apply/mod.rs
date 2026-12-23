@@ -16,7 +16,7 @@ use std::fs;
 use serde_json::{Map, Value, json};
 
 use crate::core::compile::{load_or_fail, static_pass};
-use crate::core::diagnostics::{Diagnostic, Error, Result, Severity};
+use crate::core::diagnostics::{Diagnostic, Error, Result};
 use crate::core::harness::{HarnessCheck, check_harness};
 use crate::core::version::coerce;
 use crate::kit::config::{
@@ -125,10 +125,6 @@ pub struct ApplyOptions<'a> {
     pub strict: bool,
 }
 
-fn io(e: std::io::Error) -> Error {
-    Error::msg(e.to_string())
-}
-
 fn resolve_path(base: &str, p: &str) -> String {
     if path::is_absolute(p) {
         p.to_string()
@@ -137,25 +133,12 @@ fn resolve_path(base: &str, p: &str) -> String {
     }
 }
 
-fn error(location: &str, message: String) -> Diagnostic {
-    Diagnostic {
-        severity: Severity::Error,
-        location: location.to_string(),
-        message,
-    }
-}
-
 pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
     let base = opts.base;
     let scope = opts.scope;
     let fb = load_or_fail(opts.plugin_dir)?;
     let pass = static_pass(&fb)?;
-    if pass.diagnostics.has_errors() {
-        return Err(Error::compile(
-            "validation failed",
-            pass.diagnostics.errors(),
-        ));
-    }
+    pass.diagnostics.fail_on_errors("validation failed")?;
     let link = crate::core::fsx::SYMLINKS
         && scope == ApplyScope::Project
         && is_within(&real_location(&fb.root), &real_location(base));
@@ -331,7 +314,7 @@ pub fn apply(opts: &ApplyOptions) -> Result<ApplyResult> {
                     if fs::read(&p.path).ok().as_deref() != Some(contents.as_slice()) {
                         return Err(Error::compile(
                             "placement overwrites a source file",
-                            vec![error(
+                            vec![Diagnostic::error(
                                 &p.path,
                                 format!(
                                     "{} for {target} would overwrite this plugin's own source file; move the source elsewhere (instructions belong in AGENTS.md)",
