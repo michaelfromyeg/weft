@@ -5,7 +5,9 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::kit::mcp::{NO_TRANSPORT, package_command, remote, remote_headers, truthy_field};
+use crate::kit::mcp::{
+    NO_TRANSPORT, package_command, remote, remote_headers, transport, truthy_field,
+};
 
 pub fn run_config(server: &Value) -> Value {
     if let Some((command, args)) = package_command(server) {
@@ -13,14 +15,8 @@ pub fn run_config(server: &Value) -> Value {
     }
 
     if let Some((remote, url)) = remote(server) {
-        // The registry's "streamable-http" is Copilot's "http".
-        let kind = if remote.get("type").and_then(Value::as_str) == Some("sse") {
-            "sse"
-        } else {
-            "http"
-        };
         let mut config = Map::new();
-        config.insert("type".into(), kind.into());
+        config.insert("type".into(), transport(remote).into());
         config.insert("url".into(), url.into());
         config.insert("tools".into(), json!(["*"]));
         if let Some(headers) = remote_headers(remote) {

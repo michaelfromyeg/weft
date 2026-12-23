@@ -2,34 +2,14 @@
 //! `server.json`. Codex infers the transport from the keys present (`command` -> stdio,
 //! `url` -> http); there is no `transport` key (harness-research.md, Codex MCP).
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
-use crate::kit::mcp::{NO_TRANSPORT, package_command, remote, truthy_field};
+use crate::kit::mcp;
 
 pub fn run_config(server: &Value) -> Value {
-    if let Some((command, args)) = package_command(server) {
-        return json!({ "command": command, "args": args });
-    }
-
-    if let Some((_, url)) = remote(server) {
-        // Codex http servers carry only `url` here; headers and bearer tokens live
-        // under documented sub-keys weft doesn't synthesize without provenance.
-        return json!({ "url": url });
-    }
-
-    if let Some(command) = truthy_field(server, "command") {
-        let mut config = Map::new();
-        config.insert("command".into(), command.clone());
-        if let Some(args) = truthy_field(server, "args") {
-            config.insert("args".into(), args.clone());
-        }
-        if let Some(env) = truthy_field(server, "env") {
-            config.insert("env".into(), env.clone());
-        }
-        return Value::Object(config);
-    }
-
-    json!({ "command": "echo", "args": [NO_TRANSPORT] })
+    // Codex http servers carry only `url` here; headers and bearer tokens live under
+    // documented sub-keys weft doesn't synthesize without provenance.
+    mcp::run_config(server, |_, url| json!({ "url": url }))
 }
 
 #[cfg(test)]

@@ -1,48 +1,26 @@
 //! A runnable Claude `mcpServers` entry from an MCP-standard `server.json`.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
-use crate::kit::mcp::{NO_TRANSPORT, package_command, remote, remote_headers, truthy_field};
+use crate::kit::mcp;
 
 pub fn run_config(server: &Value) -> Value {
-    if let Some((command, args)) = package_command(server) {
-        return json!({ "command": command, "args": args });
-    }
-
-    if let Some((remote, url)) = remote(server) {
-        // Claude accepts stdio|sse|http; the standard's "streamable-http" is Claude's
-        // "http" (`claude mcp add` normalizes it the same way).
-        let kind = if remote.get("type").and_then(Value::as_str) == Some("sse") {
-            "sse"
-        } else {
-            "http"
-        };
+    mcp::run_config(server, |remote, url| {
         let mut config = Map::new();
-        config.insert("type".into(), kind.into());
+        // `claude mcp add` also turns the standard's "streamable-http" into "http".
+        config.insert("type".into(), mcp::transport(remote).into());
         config.insert("url".into(), url.into());
-        if let Some(headers) = remote_headers(remote) {
+        if let Some(headers) = mcp::remote_headers(remote) {
             config.insert("headers".into(), Value::Object(headers));
         }
-        return Value::Object(config);
-    }
-
-    if let Some(command) = truthy_field(server, "command") {
-        let mut config = Map::new();
-        config.insert("command".into(), command.clone());
-        if let Some(args) = truthy_field(server, "args") {
-            config.insert("args".into(), args.clone());
-        }
-        if let Some(env) = truthy_field(server, "env") {
-            config.insert("env".into(), env.clone());
-        }
-        return Value::Object(config);
-    }
-
-    json!({ "command": "echo", "args": [NO_TRANSPORT] })
+        Value::Object(config)
+    })
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
