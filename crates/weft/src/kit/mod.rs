@@ -225,11 +225,10 @@ pub struct PluginCtx<'a> {
 impl PluginCtx<'_> {
     /// The plugin's components compiled for this target, in order.
     pub fn components(&self) -> impl Iterator<Item = &Component> {
-        self.plugin.components.iter().filter(|c| {
-            c.targets_of(crate::schema::TARGETS)
-                .iter()
-                .any(|t| t == self.target)
-        })
+        self.plugin
+            .components
+            .iter()
+            .filter(|c| c.is_for(self.target))
     }
 
     /// Every canonical hooks file (`hook: <file>.json`) compiled for this target, parsed,

@@ -202,12 +202,7 @@ pub fn compile<'r>(
         };
         let mut artifacts = Vec::new();
         for rc in &selected {
-            if !rc
-                .component
-                .targets_of(crate::schema::TARGETS)
-                .iter()
-                .any(|t| t == target)
-            {
+            if !rc.component.is_for(target) {
                 continue;
             }
             for mut artifact in adapter.transform(&rc.component, &ctx)? {

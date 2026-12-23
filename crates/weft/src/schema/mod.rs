@@ -151,34 +151,19 @@ impl Component {
         )
     }
 
-    /// The component's own `targets`, if it names any.
-    pub fn own_targets(&self) -> Option<Vec<String>> {
-        let list = self.0.get("targets")?.as_array()?;
-        Some(
-            list.iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect(),
-        )
-    }
-
-    /// Harnesses this component targets: a passthrough's `target` (one or a list), its
-    /// own non-empty `targets`, or `all`.
-    pub fn targets_of<'a>(&'a self, all: &'a [&'a str]) -> Vec<String> {
+    /// Whether this component is for `target`: a passthrough's `target` (one or a list)
+    /// names it, or its own `targets` do. Without either, it is for every harness.
+    pub fn is_for(&self, target: &str) -> bool {
         if self.kind() == "passthrough" {
             match self.0.get("target") {
-                Some(Value::String(t)) => return vec![t.clone()],
-                Some(Value::Array(list)) => {
-                    return list
-                        .iter()
-                        .filter_map(|v| v.as_str().map(String::from))
-                        .collect();
-                }
+                Some(Value::String(only)) => return only == target,
+                Some(Value::Array(list)) => return list.iter().any(|t| t == target),
                 _ => {}
             }
         }
-        match self.own_targets() {
-            Some(t) if !t.is_empty() => t,
-            _ => all.iter().map(|s| s.to_string()).collect(),
+        match self.0.get("targets").and_then(Value::as_array) {
+            Some(list) if !list.is_empty() => list.iter().any(|t| t == target),
+            _ => true,
         }
     }
 
@@ -434,6 +419,39 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plugin.id(), "com.me/p");
+    }
+
+    #[test]
+    fn a_component_with_targets_is_for_only_those() {
+        let c = Component(
+            json!({ "skill": "s", "targets": ["claude"] })
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        assert_eq!((c.is_for("claude"), c.is_for("codex")), (true, false));
+    }
+
+    #[test]
+    fn a_component_with_empty_targets_is_for_every_harness() {
+        let c = Component(
+            json!({ "skill": "s", "targets": [] })
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        assert!(c.is_for("codex"));
+    }
+
+    #[test]
+    fn a_passthrough_is_for_the_targets_it_lists() {
+        let c = Component(
+            json!({ "passthrough": "p", "target": ["claude", "cursor"] })
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        assert_eq!((c.is_for("cursor"), c.is_for("codex")), (true, false));
     }
 
     #[test]
