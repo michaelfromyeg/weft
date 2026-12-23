@@ -245,13 +245,11 @@ pub struct ConfigCtx<'a> {
 
 impl ConfigCtx<'_> {
     pub fn read(&self, rel: &str) -> Result<Vec<u8>> {
-        self.fb
-            .read(rel)
-            .map_err(|e| Error::msg(format!("{}: {e}", path::join2(&self.fb.root, rel))))
+        self.fb.require(rel)
     }
 
     pub fn read_string(&self, rel: &str) -> Result<String> {
-        Ok(String::from_utf8_lossy(&self.read(rel)?).into_owned())
+        self.fb.require_string(rel)
     }
 
     /// Every file under a plugin directory, or the single file `reference` names.

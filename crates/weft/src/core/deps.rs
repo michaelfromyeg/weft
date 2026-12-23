@@ -5,6 +5,7 @@
 use std::sync::LazyLock;
 
 use regex::Regex;
+use serde::{Deserialize, Serialize};
 
 use crate::core::diagnostics::{Error, Result};
 use crate::core::fsx;
@@ -12,10 +13,12 @@ use crate::core::loader::FetchedPlugin;
 use crate::core::resolve::resolve_plugin_ref;
 use crate::path;
 
-#[derive(Debug, Clone, PartialEq)]
+/// One dependency vendored into a plugin, as `weft.lock` records it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DependencyRecord {
     pub id: String,
     pub range: String,
+    #[serde(rename = "resolvedSha")]
     pub resolved_sha: String,
 }
 

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::core::compile::CompileResult;
+use crate::core::deps::DependencyRecord;
 use crate::core::version::WEFT_VERSION;
 use crate::kit::Scope;
 use crate::path;
@@ -25,21 +26,13 @@ pub struct ArtifactRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DependencyLock {
-    pub id: String,
-    pub range: String,
-    #[serde(rename = "resolvedSha")]
-    pub resolved_sha: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PluginLock {
     pub id: String,
     pub version: String,
     #[serde(rename = "ref")]
     pub reference: String,
     pub sha: String,
-    pub dependencies: Vec<DependencyLock>,
+    pub dependencies: Vec<DependencyRecord>,
     /// Bare leaf -> fully-qualified id.
     pub aliases: Map<String, Value>,
 }
@@ -78,7 +71,7 @@ pub fn build_lock_entry(
     artifacts: Vec<ArtifactRecord>,
     reference: &str,
     sha: &str,
-    dependencies: &[crate::core::deps::DependencyRecord],
+    dependencies: &[DependencyRecord],
 ) -> LockEntry {
     let mut adapters = Map::new();
     for t in &result.targets {
@@ -98,14 +91,7 @@ pub fn build_lock_entry(
             version: result.fb.plugin.version.clone(),
             reference: reference.to_string(),
             sha: sha.to_string(),
-            dependencies: dependencies
-                .iter()
-                .map(|d| DependencyLock {
-                    id: d.id.clone(),
-                    range: d.range.clone(),
-                    resolved_sha: d.resolved_sha.clone(),
-                })
-                .collect(),
+            dependencies: dependencies.to_vec(),
             aliases: result
                 .aliases
                 .iter()

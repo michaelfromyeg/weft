@@ -4,6 +4,7 @@ use std::fs;
 
 use serde_json::Value;
 
+use crate::core::diagnostics::{self, Error};
 use crate::core::globs::expand_globs;
 use crate::path;
 use crate::schema::{self, Component, ParseIssue, Plugin, defs};
@@ -24,6 +25,17 @@ impl FetchedPlugin {
 
     pub fn read_string(&self, rel: &str) -> std::io::Result<String> {
         Ok(String::from_utf8_lossy(&self.read(rel)?).into_owned())
+    }
+
+    /// `read` for a file the plugin can't do without: the error is a message naming it.
+    pub fn require(&self, rel: &str) -> diagnostics::Result<Vec<u8>> {
+        self.read(rel)
+            .map_err(|e| Error::msg(format!("{}: {e}", path::join2(&self.root, rel))))
+    }
+
+    /// `read_string` with `require`'s error.
+    pub fn require_string(&self, rel: &str) -> diagnostics::Result<String> {
+        Ok(String::from_utf8_lossy(&self.require(rel)?).into_owned())
     }
 
     /// Every file under a plugin directory, relative to `root`, in sorted order.

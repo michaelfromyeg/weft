@@ -16,19 +16,13 @@ use crate::core::place::sha256;
 /// the compiled artifacts, in an order-independent way.
 pub fn artifact_digest(lock: &Lockfile) -> Vec<u8> {
     use sha2::{Digest, Sha256};
-    let mut lines: Vec<Vec<u16>> = lock
+    let mut lines: Vec<String> = lock
         .artifacts
         .iter()
-        .map(|a| {
-            format!("{}\t{}\t{}", a.component, a.target, a.hash)
-                .encode_utf16()
-                .collect()
-        })
+        .map(|a| format!("{}\t{}\t{}", a.component, a.target, a.hash))
         .collect();
-    // JavaScript sorts strings by UTF-16 code units.
-    lines.sort();
-    let joined: Vec<String> = lines.iter().map(|l| String::from_utf16_lossy(l)).collect();
-    Sha256::digest(joined.join("\n").as_bytes()).to_vec()
+    crate::js::sort_strings(&mut lines);
+    Sha256::digest(lines.join("\n").as_bytes()).to_vec()
 }
 
 pub fn generate_key() -> Result<SigningKey> {

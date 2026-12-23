@@ -310,9 +310,7 @@ impl PluginCtx<'_> {
     }
 
     pub fn read(&self, rel: &str) -> Result<Vec<u8>> {
-        self.fb
-            .read(rel)
-            .map_err(|e| Error::msg(format!("{}: {e}", crate::path::join2(&self.fb.root, rel))))
+        self.fb.require(rel)
     }
 
     /// Whether a plugin file has its executable bit set.
@@ -321,7 +319,7 @@ impl PluginCtx<'_> {
     }
 
     pub fn read_string(&self, rel: &str) -> Result<String> {
-        Ok(String::from_utf8_lossy(&self.read(rel)?).into_owned())
+        self.fb.require_string(rel)
     }
 
     /// Files under a plugin directory, relative to the plugin root, sorted.
