@@ -323,7 +323,13 @@ mod tests {
             .spawn()
             .unwrap();
         let mut stdin = child.stdin.take().unwrap();
-        stdin.write_all(input.to_string().as_bytes()).unwrap();
+        // Antigravity escapes &, < and > in the JSON it sends.
+        let input = input
+            .to_string()
+            .replace('&', r"\u0026")
+            .replace('<', r"\u003c")
+            .replace('>', r"\u003e");
+        stdin.write_all(input.as_bytes()).unwrap();
         drop(stdin);
         let output = child.wait_with_output().unwrap();
         let answer = serde_json::from_slice(&output.stdout).unwrap_or(Value::Null);
