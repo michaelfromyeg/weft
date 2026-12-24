@@ -14,7 +14,7 @@ use serde_json::{Map, Value, json};
 
 use super::COMPAT;
 use super::config::antigravity_mcp_entry;
-use super::translate::{self, Translated};
+use super::translate::{self, HookScript, Translated};
 use crate::core::diagnostics::Result;
 use crate::kit::config::{McpLaunch, mcp_launch, replace_plugin_root};
 use crate::kit::{
@@ -112,11 +112,12 @@ fn command(ctx: &PluginCtx, reference: &str, leaf: &str) -> Result<Vec<Artifact>
 
 /// The plugin's hooks as Antigravity's `hooks.json`: one group named after the plugin.
 /// Events Antigravity lacks are left out with a warning.
-fn hooks(plugin: &str, ctx: &PluginCtx) -> Result<Option<Artifact>> {
+fn hooks(plugin: &str, ctx: &PluginCtx) -> Result<Vec<Artifact>> {
+    let script = HookScript::file(plugin);
     let mut events = Map::new();
     for (event, mut group) in ctx.hook_groups()? {
         replace_plugin_root(&mut group, ".");
-        let entries = match translate::hook_entries(&event, &group) {
+        let entries = match translate::hook_entries(&event, &group, &script) {
             Ok(entries) => entries,
             Err(reason) => {
                 ctx.warn(reason);
@@ -131,13 +132,15 @@ fn hooks(plugin: &str, ctx: &PluginCtx) -> Result<Option<Artifact>> {
         }
     }
     if events.is_empty() {
-        return Ok(None);
+        return Ok(Vec::new());
     }
-    Ok(Some(Artifact::new(
-        "hooks.json",
-        json_file(&json!({ plugin: events })),
-        ArtifactKind::Hook,
-    )))
+    let hooks_json = json_file(&json!({ plugin: events }));
+    Ok(script
+        .contents()
+        .into_iter()
+        .map(|(path, contents)| Artifact::new(path, contents, ArtifactKind::Hook))
+        .chain([Artifact::new("hooks.json", hooks_json, ArtifactKind::Hook)])
+        .collect())
 }
 
 /// Antigravity expands `${PLUGIN_ROOT}` in a server's args, cwd and env but not its

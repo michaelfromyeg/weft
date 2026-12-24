@@ -351,10 +351,13 @@
   fixtures: { work/dots: golden/fixtures/dots }
   files:
     work/proj/.gitignore: ".agents/mcp_config.json\n"
-  git: [work/proj]
+    work/ignored/.gitignore: ".agents/hooks.json\n"
+  git: [work/proj, work/ignored]
   steps:
     - weft: apply ../dots --scope local --only tldraw,agent-env,greet --target antigravity
       cwd: work/proj
+    - weft: apply ../dots --scope local --only agent-env --target antigravity
+      cwd: work/ignored
 
 - name: settings-modes
   files:
