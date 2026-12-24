@@ -1,0 +1,137 @@
+# build/native-version-reaches-the-catalog
+
+$ weft build mkt --target claude,cursor,copilot --no-harness-check
+exit 0
+-- stdout
+| Built marketplace mkt (1 plugins) -> .weft-out/
+|   claude: 3 files
+|   cursor: 3 files
+|   copilot: 3 files
+-- stderr
+| com.me/tools:
+|   warn  components[0].skill: description is very short; harnesses route on it -- make it specific
++ work/.weft-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "mkt",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "tools",
+|       "source": "./plugins/tools",
+|       "description": "Some tools."
+|     }
+|   ]
+| }
++ work/.weft-out/claude/plugins/tools/.claude-plugin/plugin.json
+| {
+|   "name": "tools",
+|   "description": "Some tools.",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/.weft-out/claude/plugins/tools/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: Says hello.
+| ---
+| Say hello.
++ work/.weft-out/copilot/.github/plugin/marketplace.json
+| {
+|   "name": "mkt",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "tools",
+|       "source": "./plugins/tools",
+|       "description": "Some tools.",
+|       "version": "1.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/copilot/plugins/tools/plugin.json
+| {
+|   "name": "tools",
+|   "version": "1.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "description": "Some tools."
+| }
++ work/.weft-out/copilot/plugins/tools/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: Says hello.
+| ---
+| Say hello.
++ work/.weft-out/cursor/.cursor-plugin/marketplace.json
+| {
+|   "name": "mkt",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "tools",
+|       "source": "plugins/tools",
+|       "description": "Some tools.",
+|       "version": "2.0.0"
+|     }
+|   ]
+| }
++ work/.weft-out/cursor/plugins/tools/.cursor-plugin/plugin.json
+| {
+|   "name": "tools",
+|   "version": "2.0.0",
+|   "author": {
+|     "name": "Me"
+|   },
+|   "description": "Some tools."
+| }
++ work/.weft-out/cursor/plugins/tools/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: Says hello.
+| ---
+| Say hello.
+
+$ weft build mkt/p --target claude --out plugin-out --no-harness-check
+exit 0
+-- stdout
+| Built com.me/tools -> plugin-out/
+|   claude: 3 files (catalog at plugin-out/claude)
+-- stderr
+|   warn  components[0].skill: description is very short; harnesses route on it -- make it specific
++ work/plugin-out/claude/.claude-plugin/marketplace.json
+| {
+|   "name": "tools",
+|   "owner": {
+|     "name": "Me"
+|   },
+|   "plugins": [
+|     {
+|       "name": "tools",
+|       "source": "./plugins/tools",
+|       "description": "Some tools."
+|     }
+|   ],
+|   "description": "Some tools."
+| }
++ work/plugin-out/claude/plugins/tools/.claude-plugin/plugin.json
+| {
+|   "name": "tools",
+|   "description": "Some tools.",
+|   "author": {
+|     "name": "Me"
+|   }
+| }
++ work/plugin-out/claude/plugins/tools/skills/hello/SKILL.md
+| ---
+| name: hello
+| description: Says hello.
+| ---
+| Say hello.

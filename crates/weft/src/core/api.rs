@@ -371,7 +371,7 @@ pub fn build_marketplace<'r>(
                     name: p.name.clone(),
                     source: format!("./plugins/{}", p.name),
                     description: p.description.clone().filter(|d| !d.is_empty()),
-                    version: Some(entry.version.clone().unwrap_or_else(|| p.version.clone())),
+                    version: p.catalog_version(target),
                     category: entry.category.clone().filter(|c| !c.is_empty()),
                     tags: entry.tags.clone(),
                 });

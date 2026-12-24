@@ -49,6 +49,10 @@ plugin is enabled, read as `${user_config.KEY}`), which the Claude Code adapter 
 out when the declared or detected Claude Code version predates it; other targets warn
 that they can't fill `${user_config.*}`.
 
+`version` applies to the marketplace entry too. `claude: { version: null }` leaves it out
+of both, and Claude Code then treats every commit to the marketplace's repository as an
+update instead of waiting for a new version.
+
 A component's fully-qualified id is `{owner.namespace}/{plugin.name}:{leaf}`, for example
 `com.acme/sample-plugin:code-review`. The `leaf` is the basename of the component
 path, minus a known extension; a hook script keeps its whole path

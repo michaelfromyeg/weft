@@ -81,7 +81,6 @@ pub fn plan_catalog(
 /// with a one-entry catalog; `bare` writes straight to `<out>`.
 pub fn plan_build(result: &mut CompileResult, out_dir: &str, bare: bool) -> Vec<PlannedWrite> {
     let plugin = &result.fb.plugin;
-    let marketplace = synth_marketplace(plugin);
     let mut planned = Vec::new();
     for t in &mut result.targets {
         let base = if bare {
@@ -90,7 +89,11 @@ pub fn plan_build(result: &mut CompileResult, out_dir: &str, bare: bool) -> Vec<
             path::join2(out_dir, t.target)
         };
         planned.extend(plan_plugin_artifacts(t, &base, &plugin.name));
-        planned.extend(plan_catalog(t.adapter, &marketplace, &base));
+        planned.extend(plan_catalog(
+            t.adapter,
+            &synth_marketplace(plugin, t.target),
+            &base,
+        ));
     }
     planned
 }
