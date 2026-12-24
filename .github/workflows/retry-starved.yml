@@ -1,0 +1,37 @@
+name: Retry starved runners
+
+# GitHub cancels a job that no hosted runner picks up within 15 minutes, which happens
+# to macOS jobs when capacity is short. The run then fails though nothing is broken (and
+# a release would ship without its macOS binaries), so re-run the jobs that never
+# started, up to three times.
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] checks out and runs nothing from the triggering run
+    workflows: [CI, Release]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # re-run the jobs
+      checks: read # the annotation that says why a job was cancelled
+    steps:
+      - name: Re-run if a job never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          summary="$(gh run view "${RUN_ID}")"
+          if grep -q "not acquired by Runner" <<< "${summary}"; then
+            gh run rerun "${RUN_ID}" --failed
+          else
+            echo "Every job got a runner, so this is a real failure or a manual cancel."
+          fi
