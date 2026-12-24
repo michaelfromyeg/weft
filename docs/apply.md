@@ -215,9 +215,22 @@ Antigravity's sub-agents, commands and hooks are translated as they are in its p
 its own tool names, only its own model tiers, and only the hook events it has
 (`SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`). It runs a hook in the directory
 that holds `hooks.json`, not in the project, so a hook that needs the project should use
-`$CLAUDE_PROJECT_DIR`, which weft sets from the hook's input. A `PreToolUse` hook blocks
-a call there by printing `{"decision": "deny"}` and exiting 0; exit code 2, which blocks
-in Claude Code, lets the call through.
+`$CLAUDE_PROJECT_DIR`.
+
+Antigravity's hooks also get different JSON on stdin and answer in different JSON, so weft
+runs each one through a small script (`weft-hooks/<plugin>.sh`, next to `hooks.json`; it
+needs `sh` and `awk`). A hook written for Claude Code then works as it does there:
+
+- It gets `tool_name` and `tool_input` (for `Bash`, `Read`, `Write` and `Edit`, with
+  Claude Code's argument names) and `$CLAUDE_PROJECT_DIR`.
+- In `PreToolUse`, exit code 2 or a `permissionDecision` of `deny` blocks the call, and
+  `ask` asks the user.
+- In `Stop`, exit code 2 or `"decision": "block"` keeps the agent going.
+- In `SessionStart`, what it prints, or its `additionalContext`, reaches the model.
+
+What a `PostToolUse` hook prints is ignored, a changed input (`updatedInput`) is too, and a
+matcher for MCP tools (`mcp__...`) doesn't match. On Windows, Antigravity runs hooks with
+`cmd.exe`, so `weft apply` writes the command as it is: a guard doesn't block there.
 
 A component a harness has no place for is skipped and listed with `--verbose`.
 Notable gaps: Codex, pi and Antigravity don't speak SSE MCP servers; pi and omp hooks are

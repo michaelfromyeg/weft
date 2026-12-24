@@ -12,12 +12,12 @@
 use serde_json::{Map, Value};
 
 use super::COMPAT;
-use super::translate::{self, Translated};
+use super::translate::{self, HookScript, Translated};
 use crate::adapters::SHARED_SKILLS_TARGETS;
 use crate::core::diagnostics::Result;
 use crate::kit::config::{
-    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, PlaceResult, Placement,
-    entries_for, passthrough_entries, permission_mode, place_agents_md,
+    ApplyScope, ConfigAdapter, ConfigCtx, ConfigFormat, McpLaunch, Os, PlaceResult, Placement,
+    entries_for, git_ignored_only, passthrough_entries, permission_mode, place_agents_md,
     place_in_ignored_project_files, place_mcp, place_tree, placed_by_another_target,
     read_hook_groups, read_settings, rules, skip, unsupported_env_and_attribution,
 };
@@ -64,7 +64,14 @@ impl ConfigAdapter for AntigravityConfig {
     fn place(&self, component: &Component, ctx: &ConfigCtx) -> Result<Vec<PlaceResult>> {
         // Antigravity has no per-developer variant of a project's files.
         if ctx.scope == ApplyScope::Local {
-            return place_in_ignored_project_files(self, component, ctx, &["mcp", "hook"]);
+            if component.kind() == "hook" && component.reference().ends_with(".json") {
+                // Git may ignore hooks.json but not a script beside it.
+                let project = ctx.with_scope(ApplyScope::Project);
+                let script = hook_script(ctx, HookScript::Inline);
+                return place_hooks(&project, component.reference(), ".agents", &script)
+                    .map(git_ignored_only);
+            }
+            return place_in_ignored_project_files(self, component, ctx, &["mcp"]);
         }
         let user = ctx.scope == ApplyScope::User;
         let dir = if user { ".gemini/config" } else { ".agents" };
@@ -119,7 +126,10 @@ impl ConfigAdapter for AntigravityConfig {
                     launch => Some(antigravity_mcp_entry(launch)),
                 },
             ),
-            "hook" if reference.ends_with(".json") => place_hooks(ctx, reference, dir),
+            "hook" if reference.ends_with(".json") => {
+                let script = hook_script(ctx, HookScript::file(&ctx.plugin.name));
+                place_hooks(ctx, reference, dir, &script)
+            }
             "settings" if user => Ok(antigravity_settings(&read_settings(ctx, reference)?)),
             _ => Ok(Vec::new()),
         }
@@ -167,12 +177,26 @@ fn place_translated(path: String, translated: Translated) -> Vec<PlaceResult> {
         .collect()
 }
 
+/// `script`, except on Windows, where Antigravity can't run it.
+fn hook_script(ctx: &ConfigCtx, script: HookScript) -> HookScript {
+    if ctx.platform.os == Os::Win32 {
+        HookScript::None
+    } else {
+        script
+    }
+}
+
 /// A hooks file's handlers in `<dir>/hooks.json`, in a group named after the plugin.
 /// Antigravity runs them in `dir`.
-fn place_hooks(ctx: &ConfigCtx, reference: &str, dir: &str) -> Result<Vec<PlaceResult>> {
+fn place_hooks(
+    ctx: &ConfigCtx,
+    reference: &str,
+    dir: &str,
+    script: &HookScript,
+) -> Result<Vec<PlaceResult>> {
     let mut out = Vec::new();
     for (event, group) in read_hook_groups(ctx, reference, dir)? {
-        match translate::hook_entries(&event, &group) {
+        match translate::hook_entries(&event, &group, script) {
             Ok(entries) => out.extend(entries.into_iter().map(|entry| {
                 PlaceResult::Place(Placement::element(
                     format!("{dir}/hooks.json"),
@@ -183,6 +207,14 @@ fn place_hooks(ctx: &ConfigCtx, reference: &str, dir: &str) -> Result<Vec<PlaceR
             })),
             Err(reason) => out.push(skip(reason)),
         }
+    }
+    if let Some((path, contents)) = script.contents()
+        && out.iter().any(|r| matches!(r, PlaceResult::Place(_)))
+    {
+        out.push(PlaceResult::Place(Placement::file(
+            format!("{dir}/{path}"),
+            contents,
+        )));
     }
     Ok(out)
 }

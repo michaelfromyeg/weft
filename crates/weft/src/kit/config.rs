@@ -463,8 +463,14 @@ pub fn place_in_ignored_project_files(
     if !kinds.contains(&component.kind()) {
         return Ok(Vec::new());
     }
-    Ok(adapter
-        .place(component, &ctx.with_scope(ApplyScope::Project))?
+    adapter
+        .place(component, &ctx.with_scope(ApplyScope::Project))
+        .map(git_ignored_only)
+}
+
+/// The placements, each made only where git ignores its file.
+pub fn git_ignored_only(placed: Vec<PlaceResult>) -> Vec<PlaceResult> {
+    placed
         .into_iter()
         .map(|r| match r {
             PlaceResult::Place(p) => PlaceResult::Place(Placement {
@@ -473,7 +479,7 @@ pub fn place_in_ignored_project_files(
             }),
             skip => skip,
         })
-        .collect())
+        .collect()
 }
 
 /// A settings component's file (YAML or JSON), validated.

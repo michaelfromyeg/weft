@@ -198,23 +198,56 @@ pub fn command_skill(md: &str, leaf: &str, skills: &[String]) -> Translated {
     }
 }
 
-/// A hook command that reads `CLAUDE_PROJECT_DIR`, which Claude Code, Cursor and Copilot
-/// set and Antigravity doesn't: agy runs hooks in the directory that holds
-/// hooks.json and passes the project only as `cwd` in the JSON on stdin (agy 1.5.27). The command first exports
-/// that `cwd`, then gets the same input on its own stdin.
-fn with_project_dir(command: &str) -> String {
-    if !command.contains("CLAUDE_PROJECT_DIR") {
-        return command.to_string();
+/// Runs a Claude Code hook in Antigravity: gives it Claude Code's input, and turns its
+/// answer (exit code 2, a `permissionDecision`, text at session start) into Antigravity's.
+const CLAUDE_HOOK: &str = include_str!("claude-hook.sh");
+
+/// How a hooks.json reaches `CLAUDE_HOOK`.
+pub enum HookScript {
+    /// A file at this path, relative to the directory that holds hooks.json, which
+    /// Antigravity runs hooks in.
+    File(String),
+    /// Inside each command, for a hooks.json that can't have a file next to it.
+    Inline,
+    /// Not at all: Antigravity on Windows runs hooks with cmd.exe. The hook gets
+    /// Antigravity's input and its answer goes unread.
+    None,
+}
+
+impl HookScript {
+    /// The script file for a plugin's hooks. Each plugin has its own, so that removing one
+    /// plugin leaves the others' hooks working.
+    pub fn file(plugin: &str) -> Self {
+        HookScript::File(format!("weft-hooks/{plugin}.sh"))
     }
-    format!(
-        r#"input=$(cat); export CLAUDE_PROJECT_DIR="$(printf '%s' "$input" | sed -n 's/.*"cwd": *"\([^"]*\)".*/\1/p')"; printf '%s' "$input" | {{ {command}; }}"#
-    )
+
+    /// The path and contents of the file the commands need next to hooks.json, if any.
+    pub fn contents(&self) -> Option<(&str, &'static str)> {
+        match self {
+            HookScript::File(path) => Some((path, CLAUDE_HOOK)),
+            HookScript::Inline | HookScript::None => None,
+        }
+    }
+
+    fn command(&self, event: &str, command: &str) -> String {
+        let script = match self {
+            HookScript::File(path) => format!("./{path}"),
+            HookScript::Inline => format!("-c {} claude-hook.sh", shell_quote(CLAUDE_HOOK)),
+            HookScript::None => return command.to_string(),
+        };
+        format!("sh {script} {event} {}", shell_quote(command))
+    }
+}
+
+fn shell_quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
 }
 
 /// What a hook group adds to its event's list in Antigravity's `hooks.json`: a tool event
 /// takes the group, with Antigravity's tool names in its matcher, and any other event its
-/// handlers alone. An error names an event Antigravity lacks.
-pub fn hook_entries(event: &str, group: &Value) -> Result<Vec<Value>, String> {
+/// handlers alone. Its commands run through `script`. An error names an event Antigravity
+/// lacks.
+pub fn hook_entries(event: &str, group: &Value, script: &HookScript) -> Result<Vec<Value>, String> {
     let Some((_, matched)) = EVENTS.iter().find(|(e, _)| *e == event) else {
         return Err(format!("Antigravity has no {event} hook event; left out"));
     };
@@ -225,7 +258,7 @@ pub fn hook_entries(event: &str, group: &Value) -> Result<Vec<Value>, String> {
         .unwrap_or_default();
     for handler in &mut handlers {
         if let Some(Value::String(c)) = handler.get_mut("command") {
-            *c = with_project_dir(c);
+            *c = script.command(event, c);
         }
     }
     if !*matched {
@@ -273,42 +306,133 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_hook_reading_the_project_dir_gets_it_from_stdin() {
-        let command = with_project_dir("touch \"$CLAUDE_PROJECT_DIR/x\"");
-
-        let out = std::process::Command::new("sh")
-            .args(["-c", &format!("cd /tmp && {command} && echo ok")])
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
+    /// Run a Claude Code hook command the way Antigravity runs the one in its hooks.json:
+    /// its exit code and the JSON it answers with.
+    #[cfg(unix)]
+    fn run_hook(event: &str, command: &str, input: Value) -> (Option<i32>, Value) {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+        let group = json!({ "hooks": [{ "type": "command", "command": command }] });
+        let entries = hook_entries(event, &group, &HookScript::Inline).unwrap();
+        let handler = entries[0].pointer("/hooks/0").unwrap_or(&entries[0]);
+        let mut child = Command::new("sh")
+            .args(["-c", handler["command"].as_str().unwrap()])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
             .spawn()
-            .and_then(|mut child| {
-                use std::io::Write;
-                let dir = crate::core::fsx::mkdtemp(&crate::path::join2(
-                    &crate::core::fsx::tmpdir(),
-                    "weft-agy-hook-",
-                ))
-                .unwrap();
-                write!(
-                    child.stdin.take().unwrap(),
-                    r#"{{"cwd":"{dir}","hookEventName":"SessionStart"}}"#
-                )?;
-                let output = child.wait_with_output()?;
-                let created = std::path::Path::new(&dir).join("x").exists();
-                let _ = std::fs::remove_dir_all(&dir);
-                Ok((
-                    String::from_utf8_lossy(&output.stdout).trim().to_string(),
-                    created,
-                ))
-            })
             .unwrap();
-
-        assert_eq!(out, ("ok".to_string(), true));
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(input.to_string().as_bytes()).unwrap();
+        drop(stdin);
+        let output = child.wait_with_output().unwrap();
+        let answer = serde_json::from_slice(&output.stdout).unwrap_or(Value::Null);
+        (output.status.code(), answer)
     }
 
+    #[cfg(unix)]
+    fn tool_call(name: &str, args: Value) -> Value {
+        json!({ "cwd": "/repo", "toolCall": { "id": "1", "name": name, "args": args } })
+    }
+
+    #[cfg(unix)]
     #[test]
-    fn a_hook_without_the_project_dir_is_unchanged() {
-        assert_eq!(with_project_dir("./scripts/check.sh"), "./scripts/check.sh");
+    fn a_guard_that_exits_2_denies_the_call_with_its_stderr() {
+        let guard = r#"printf 'use "make"\nnot npm\n' >&2; exit 2"#;
+
+        let ran = run_hook("PreToolUse", guard, tool_call("run_command", json!({})));
+
+        assert_eq!(
+            ran,
+            (
+                Some(0),
+                json!({ "decision": "deny", "reason": "use \"make\"\nnot npm" })
+            )
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_guard_reads_the_shell_command_where_claude_code_puts_it() {
+        let guard =
+            r#"grep -q '"tool_name":"Bash","tool_input":{"command":"rm \\"a\\""}' && exit 2"#;
+        let call = tool_call("run_command", json!({ "CommandLine": "rm \"a\"" }));
+
+        let (_, answer) = run_hook("PreToolUse", guard, call);
+
+        assert_eq!(answer["decision"], "deny");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_guard_reads_an_edit_where_claude_code_puts_it() {
+        let guard = r#"grep -q '"tool_name":"Edit","tool_input":{"file_path":"a","new_string":"y","old_string":"x"}' && exit 2"#;
+        let call = tool_call(
+            "edit_file",
+            json!({ "Path": "a", "Replacement": "y", "Target": "x" }),
+        );
+
+        let (_, answer) = run_hook("PreToolUse", guard, call);
+
+        assert_eq!(answer["decision"], "deny");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_permission_decision_becomes_antigravitys() {
+        let guard = r#"echo '{"hookSpecificOutput":{"permissionDecision":"ask","permissionDecisionReason":"sure?"}}'"#;
+
+        let (_, answer) = run_hook("PreToolUse", guard, tool_call("run_command", json!({})));
+
+        assert_eq!(answer, json!({ "decision": "ask", "reason": "sure?" }));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_hook_that_lets_the_call_through_answers_with_no_decision() {
+        let ran = run_hook(
+            "PreToolUse",
+            "echo checked",
+            tool_call("run_command", json!({})),
+        );
+
+        assert_eq!(ran, (Some(0), json!({})));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn text_printed_at_session_start_reaches_the_model() {
+        let ran = run_hook(
+            "SessionStart",
+            r#"echo "in $CLAUDE_PROJECT_DIR""#,
+            json!({ "cwd": "/a & b" }),
+        );
+
+        assert_eq!(
+            ran,
+            (
+                Some(0),
+                json!({ "injectSteps": [{ "systemMessage": { "systemMessage": "in /a & b" } }] })
+            )
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stop_hook_that_blocks_keeps_the_agent_going() {
+        let ran = run_hook(
+            "Stop",
+            "echo run the tests >&2; exit 2",
+            json!({ "cwd": "/repo" }),
+        );
+
+        assert_eq!(
+            ran,
+            (
+                Some(0),
+                json!({ "decision": "continue", "reason": "run the tests" })
+            )
+        );
     }
 
     #[test]
