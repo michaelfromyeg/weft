@@ -88,6 +88,17 @@ impl Plugin {
             .unwrap_or_default()
     }
 
+    /// The version `target`'s catalog lists: the one its plugin manifest carries once
+    /// `native` is merged in. A harness reads the catalog's when the manifest has none,
+    /// so a version `native` removes has to be gone from both.
+    pub fn catalog_version(&self, target: &str) -> Option<String> {
+        match self.native_fields(target).get("version") {
+            Some(serde_json::Value::Null) => None,
+            Some(serde_json::Value::String(version)) => Some(version.clone()),
+            _ => Some(self.version.clone()),
+        }
+    }
+
     /// `{namespace}/{name}`.
     pub fn id(&self) -> String {
         format!("{}/{}", self.owner.namespace, self.name)

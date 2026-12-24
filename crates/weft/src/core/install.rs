@@ -194,7 +194,7 @@ fn plan(result: &CompileResult, scope: Scope, cwd: &str) -> (Vec<TargetPlan>, Ve
             })
             .collect();
         if let Some(reg) = &registration {
-            let mut catalog = synth_marketplace(&result.fb.plugin);
+            let mut catalog = synth_marketplace(&result.fb.plugin, t.target);
             catalog.name = reg.marketplace.clone();
             for a in t.adapter.emit_catalog(&catalog) {
                 files.push(PlannedFile {

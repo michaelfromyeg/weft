@@ -468,6 +468,35 @@
     - weft: build p --target claude,codex,cursor,copilot,opencode,antigravity --no-harness-check
     - weft: validate p
 
+# Claude Code versions a plugin by its commit when neither its manifest nor its catalog
+# entry has a version, so removing it from the manifest removes it from the catalog too.
+- name: native-version-reaches-the-catalog
+  files:
+    work/mkt/marketplace.yaml: |
+      name: mkt
+      owner: { name: Me, namespace: com.me }
+      plugins:
+        - plugin: ./p
+    work/mkt/p/weft.yaml: |
+      name: tools
+      version: "1.0.0"
+      owner: { name: Me, namespace: com.me }
+      description: Some tools.
+      components:
+        - skill: skills/hello
+      native:
+        claude: { version: null }
+        cursor: { version: "2.0.0" }
+    work/mkt/p/skills/hello/SKILL.md: |
+      ---
+      name: hello
+      description: Says hello.
+      ---
+      Say hello.
+  steps:
+    - weft: build mkt --target claude,cursor,copilot --no-harness-check
+    - weft: build mkt/p --target claude --out plugin-out --no-harness-check
+
 - name: native-agent-fields
   files:
     work/p/weft.yaml: |

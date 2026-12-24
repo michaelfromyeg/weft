@@ -261,8 +261,11 @@ pub fn compile_checked<'r>(
     Ok(result)
 }
 
-/// A one-entry marketplace wrapping a single plugin, for a plugin's own build.
-pub fn synth_marketplace(plugin: &crate::schema::Plugin) -> crate::kit::ResolvedMarketplace {
+/// A one-entry marketplace for `target` wrapping a single plugin, for a plugin's own build.
+pub fn synth_marketplace(
+    plugin: &crate::schema::Plugin,
+    target: &str,
+) -> crate::kit::ResolvedMarketplace {
     let description = plugin.description.clone().filter(|d| !d.is_empty());
     crate::kit::ResolvedMarketplace {
         native: Vec::new(),
@@ -273,7 +276,7 @@ pub fn synth_marketplace(plugin: &crate::schema::Plugin) -> crate::kit::Resolved
             name: plugin.name.clone(),
             source: format!("./plugins/{}", plugin.name),
             description,
-            version: Some(plugin.version.clone()),
+            version: plugin.catalog_version(target),
             category: None,
             tags: None,
         }],
