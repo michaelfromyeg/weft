@@ -574,7 +574,9 @@ subagents), `agy plugin validate`, and `agy changelog`. weft's output is checked
   `${CLAUDE_PLUGIN_ROOT}` isn't set. Matchers use Antigravity's tool names
   (`run_command`, `read_file`, `write_file`, `edit_file`, ...) exactly as the call was
   made. The file tools' old names (`view_file`, `write_to_file`, `replace_file_content`,
-  `multi_replace_file_content`) are retired, though agy 1.6.3 still lists them.
+  `multi_replace_file_content`) are retired, though agy 1.6.3 still lists them. The
+  changelog calls `edit_file` the built-in edit tool in 1.5.22, and has fixes to
+  `write_file` in 1.5.29 and `read_file` in 1.5.31.
 - `mcp_config.json`: `{"mcpServers": {name: {command, args, env, cwd} | {serverUrl,
   headers}}}`, no `type`, no SSE. `${PLUGIN_ROOT}` and `${PLUGIN_DATA}` expand in args,
   cwd and env, not in command; other `${VAR}`s expand only when the server declares
